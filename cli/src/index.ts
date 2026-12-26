@@ -5,6 +5,7 @@ import { build } from "./commands/build.js";
 import { check } from "./commands/check.js";
 import { dev } from "./commands/dev.js";
 import { init } from "./commands/init.js";
+import { login, logout } from "./commands/login.js";
 import { mcp } from "./commands/mcp.js";
 import { publish } from "./commands/publish.js";
 
@@ -12,7 +13,7 @@ interface Command {
   summary: string;
   usage?: string;
   options?: NonNullable<ParseArgsConfig["options"]>;
-  run?: (dir: string, values: any) => number | Promise<number>;
+  run: (dir: string, values: any) => number | Promise<number>;
 }
 
 const string = { type: "string" } as const;
@@ -34,15 +35,22 @@ const commands: Record<string, Command> = {
   },
   dev: { summary: "Preview the page locally", usage: "dev [dir] [--port <n>]", options: { port: string }, run: dev },
   mcp: { summary: "Start a local stdio MCP server for this Quod", usage: "mcp [dir]", run: mcp },
-  login: { summary: "Sign in to quod.bio" },
-  logout: { summary: "Sign out of quod.bio" },
+  login: {
+    summary: "Sign in to quod.bio",
+    usage: "login [--auth-url <url>] [--no-browser] [--timeout <seconds>]",
+    options: { "auth-url": string, "no-browser": boolean, timeout: string },
+    run: (_dir, values) => login(values),
+  },
+  logout: { summary: "Sign out of quod.bio", usage: "logout", run: logout },
   publish: {
     summary: "Publish to GitHub Pages or quod.bio",
     usage:
-      "publish [dir] --to <github-pages|quod> [--branch <name>] [--remote <name>] [--base <path>] [--workflow] [--dry-run] [--skip-check] [--force]",
+      "publish [dir] --to <github-pages|quod> [--dry-run] [--skip-check]\n" +
+      "  github-pages: [--branch <name>] [--remote <name>] [--base <path>] [--workflow] [--force]\n" +
+      "  quod:         [--slug <slug>] [--url <publishUrl>]",
     options: {
       to: string, branch: string, remote: string, base: string,
-      workflow: boolean, "dry-run": boolean, "skip-check": boolean, force: boolean,
+      workflow: boolean, "dry-run": boolean, "skip-check": boolean, force: boolean, slug: string, url: string,
     },
     run: publish,
   },
@@ -59,9 +67,7 @@ ${Object.entries(commands)
 
 Options:
   -h, --help     Show this help
-  -v, --version  Show the version
-
-login, logout and publish --to quod are not implemented yet.`;
+  -v, --version  Show the version`;
 
 async function main(args: string[]): Promise<number> {
   const [first, ...rest] = args;
@@ -78,10 +84,6 @@ async function main(args: string[]): Promise<number> {
     return 1;
   }
   const { summary, usage, options, run } = commands[first]!;
-  if (!run) {
-    console.error(`quod-bio ${first} is not implemented yet.`);
-    return 1;
-  }
   const { values, positionals } = parseArgs({
     args: rest,
     options: { ...options, help: { type: "boolean", short: "h" } },

@@ -180,10 +180,13 @@ test("--workflow serves a user site from the root", () => {
   assert.ok(readFileSync(join(dir, ".github/workflows/quod-pages.yml"), "utf8").includes('build --base /"'));
 });
 
-test("--to is required and --to quod is not implemented yet", () => {
-  const quod = run("publish", temp, "--to", "quod");
+test("--to is required and --to quod needs a login", () => {
+  const quod = spawnSync(process.execPath, [cli, "publish", temp, "--to", "quod"], {
+    encoding: "utf8",
+    env: { ...env, QUOD_CONFIG_DIR: join(temp, "signed-out") },
+  });
   assert.equal(quod.status, 1);
-  assert.match(quod.stderr, /not implemented yet/);
+  assert.match(quod.stderr, /Not signed in/);
   assert.match(run("publish", temp).stderr, /--to is required/);
   assert.match(run("publish", temp, "--to", "ftp").stderr, /unknown target/);
   assert.match(run("publish", "--help").stdout, /--to <github-pages\|quod>/);

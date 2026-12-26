@@ -7,4 +7,6 @@ export interface PublishOptions {
   "dry-run"?: boolean;
   "skip-check"?: boolean;
   force?: boolean;
+  slug?: string;
+  url?: string;
 }

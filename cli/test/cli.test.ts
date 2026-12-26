@@ -20,7 +20,10 @@ test("--help lists the v0.1 commands", () => {
   for (const name of ["init", "check", "build", "dev", "mcp", "login", "logout", "publish"]) {
     assert.match(stdout, new RegExp(`^  ${name}\\s`, "m"));
   }
+  assert.doesNotMatch(stdout, /not implemented/);
   assert.match(run("build", "--help").stdout, /--skip-check/);
+  assert.match(run("login", "--help").stdout, /--no-browser/);
+  assert.match(run("publish", "--help").stdout, /--slug <slug>.*--url/);
 });
 
 test("--version prints the package version", () => {
@@ -29,7 +32,7 @@ test("--version prints the package version", () => {
   assert.equal(stdout.trim(), pkg.version);
 });
 
-test("unimplemented commands, unknown commands and unknown flags fail", () => {
+test("a missing target, unknown commands and unknown flags fail", () => {
   assert.equal(run("publish").status, 1);
   assert.equal(run("nope").status, 1);
   assert.equal(run("check", "--nope").status, 1);
