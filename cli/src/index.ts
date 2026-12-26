@@ -1,15 +1,41 @@
 #!/usr/bin/env node
+import { parseArgs, type ParseArgsConfig } from "node:util";
 import pkg from "../../package.json" with { type: "json" };
+import { build } from "./commands/build.js";
+import { check } from "./commands/check.js";
+import { dev } from "./commands/dev.js";
+import { init } from "./commands/init.js";
+import { mcp } from "./commands/mcp.js";
 
-const commands: Record<string, string> = {
-  init: "Start a new Quod from a paper and its data",
-  check: "Validate a Quod against the spec",
-  build: "Build the static page",
-  dev: "Preview the page locally",
-  mcp: "Start a local stdio MCP server for this Quod",
-  login: "Sign in to quod.bio",
-  logout: "Sign out of quod.bio",
-  publish: "Publish to GitHub Pages or quod.bio",
+interface Command {
+  summary: string;
+  usage?: string;
+  options?: NonNullable<ParseArgsConfig["options"]>;
+  run?: (dir: string, values: any) => number | Promise<number>;
+}
+
+const string = { type: "string" } as const;
+const boolean = { type: "boolean" } as const;
+
+const commands: Record<string, Command> = {
+  init: {
+    summary: "Start a new Quod from a paper and its data",
+    usage: "init [dir] [--slug <slug>] [--title <title>] [--doi <doi>] [--force]",
+    options: { slug: string, title: string, doi: string, force: boolean },
+    run: init,
+  },
+  check: { summary: "Validate a Quod against the spec", usage: "check [dir] [--json]", options: { json: boolean }, run: check },
+  build: {
+    summary: "Build the static page",
+    usage: "build [dir] [--out <dir>] [--base <path>] [--skip-check]",
+    options: { out: string, base: string, "skip-check": boolean },
+    run: build,
+  },
+  dev: { summary: "Preview the page locally", usage: "dev [dir] [--port <n>]", options: { port: string }, run: dev },
+  mcp: { summary: "Start a local stdio MCP server for this Quod", usage: "mcp [dir]", run: mcp },
+  login: { summary: "Sign in to quod.bio" },
+  logout: { summary: "Sign out of quod.bio" },
+  publish: { summary: "Publish to GitHub Pages or quod.bio" },
 };
 
 const help = `quod-bio ${pkg.version}
@@ -18,18 +44,18 @@ Usage: quod-bio <command> [options]
 
 Commands:
 ${Object.entries(commands)
-  .map(([name, summary]) => `  ${name.padEnd(9)}${summary}`)
+  .map(([name, { summary }]) => `  ${name.padEnd(9)}${summary}`)
   .join("\n")}
 
 Options:
   -h, --help     Show this help
   -v, --version  Show the version
 
-The commands are placeholders and are not implemented yet.`;
+login, logout and publish are not implemented yet.`;
 
-function main(args: string[]): number {
-  const [first] = args;
-  if (first === undefined || args.includes("--help") || args.includes("-h")) {
+async function main(args: string[]): Promise<number> {
+  const [first, ...rest] = args;
+  if (first === undefined || first === "--help" || first === "-h") {
     console.log(help);
     return 0;
   }
@@ -37,12 +63,31 @@ function main(args: string[]): number {
     console.log(pkg.version);
     return 0;
   }
-  if (Object.hasOwn(commands, first)) {
-    console.error(`quod-bio ${first} is not implemented yet.`);
-  } else {
+  if (!Object.hasOwn(commands, first)) {
     console.error(`Unknown command: ${first}\nRun quod-bio --help for usage.`);
+    return 1;
   }
-  return 1;
+  const { summary, usage, options, run } = commands[first]!;
+  if (!run) {
+    console.error(`quod-bio ${first} is not implemented yet.`);
+    return 1;
+  }
+  const { values, positionals } = parseArgs({
+    args: rest,
+    options: { ...options, help: { type: "boolean", short: "h" } },
+    allowPositionals: true,
+  });
+  if (values.help) {
+    console.log(`Usage: quod-bio ${usage}\n\n${summary}.`);
+    return 0;
+  }
+  if (positionals.length > 1) throw new Error(`too many arguments\nUsage: quod-bio ${usage}`);
+  return run(positionals[0] ?? ".", values);
 }
 
-process.exitCode = main(process.argv.slice(2));
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  console.error(`quod-bio: ${(error as Error).message}`);
+  process.exitCode = 1;
+}

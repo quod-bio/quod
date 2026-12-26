@@ -1,0 +1,185 @@
+import { createHash } from "node:crypto";
+import {
+  closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync,
+  writeFileSync, writeSync,
+} from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import * as page from "virtual:quod-page";
+import { compileCroissant, compileLlmsTxt, tableNames, type Schemas } from "../core/compilers.js";
+import { byId, loadCrate, refIds } from "../core/crate.js";
+import { formatIssue, readTable, type TableSchema } from "../core/csv.js";
+import { emitFallbackPage, type PageInput } from "../core/page.js";
+import { validateCrate } from "../core/validate.js";
+import { printReport } from "./check.js";
+
+const MANIFEST = ".quod-build.json";
+
+const inside = (parent: string, child: string) => {
+  const path = relative(parent, child);
+  return path === "" || (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path));
+};
+
+/** Resolves links in the part of the path that already exists. */
+const real = (path: string): string =>
+  existsSync(path) ? realpathSync(path) : join(real(dirname(path)), relative(dirname(path), path));
+
+function assertSafeOut(dir: string, out: string): void {
+  const [source, target] = [real(dir), real(out)];
+  if (inside(target, source) || inside(join(source, "data"), target) || inside(join(source, "graphs"), target)) {
+    throw new Error(`refusing to build into ${out}: it would overwrite the crate's own files`);
+  }
+  for (const path of [out, join(out, "data"), join(out, "graphs")]) {
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new Error(`refusing to build into ${path}: it is a symbolic link`);
+    }
+  }
+}
+
+/** Deletes only what an earlier build recorded, never other files in the folder. */
+function removePreviousBuild(out: string): void {
+  let previous: unknown;
+  try {
+    previous = JSON.parse(readFileSync(join(out, MANIFEST), "utf8"));
+  } catch {
+    return;
+  }
+  if (!Array.isArray(previous)) return;
+  for (const name of previous) {
+    if (typeof name !== "string") continue;
+    const path = resolve(out, name);
+    // Compare resolved paths so a linked subfolder cannot lead the delete outside.
+    if (lstatSync(path, { throwIfNoEntry: false })?.isFile() && inside(real(out), real(path))) rmSync(path);
+  }
+}
+
+/** Writes the twin row by row and returns its sha256. */
+function writeTwin(csv: string, schema: TableSchema, name: string, target: string): string {
+  const hash = createHash("sha256");
+  const fd = openSync(target, "w");
+  let pending = "[";
+  const flush = () => {
+    const bytes = Buffer.from(pending);
+    hash.update(bytes);
+    for (let done = 0; done < bytes.length; ) done += writeSync(fd, bytes, done);
+    pending = "";
+  };
+  try {
+    let count = 0;
+    for (const row of readTable(csv, schema, name)) {
+      pending += `${count++ ? "," : ""}\n${JSON.stringify(row)}`;
+      if (pending.length > 1 << 16) flush();
+    }
+    pending += "\n]\n";
+    flush();
+  } finally {
+    closeSync(fd);
+  }
+  return hash.digest("hex");
+}
+
+const scriptSafe = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
+
+export interface BuildOptions { out: string; base?: string; skipCheck?: boolean }
+
+/** Returns false when the crate fails validation. */
+export async function buildCrate(dir: string, { out, base = "/", skipCheck }: BuildOptions): Promise<boolean> {
+  const loaded = loadCrate(dir);
+  if (!skipCheck) {
+    const report = validateCrate(loaded);
+    if (!report.ok) {
+      printReport(report);
+      return false;
+    }
+  }
+  const { crate: source, preprint } = loaded;
+  if (!source || !preprint || !byId(source).get("./")) {
+    for (const issue of loaded.issues) console.error(`error  ${formatIssue(issue)}`);
+    throw new Error("cannot build without a readable ro-crate-metadata.json and preprint.json");
+  }
+  for (const issue of loaded.issues) console.error(`skipped  ${formatIssue(issue)}`);
+
+  const outDir = resolve(out);
+  assertSafeOut(loaded.dir, outDir);
+  mkdirSync(outDir, { recursive: true });
+  removePreviousBuild(outDir);
+
+  const written: string[] = [];
+  // Removing first means a link planted in the output folder is replaced, not written through.
+  const target = (name: string) => {
+    const path = join(outDir, name);
+    mkdirSync(dirname(path), { recursive: true });
+    rmSync(path, { force: true });
+    written.push(name);
+    return path;
+  };
+  const put = (name: string, content: string) => writeFileSync(target(name), content);
+
+  for (const name of ["preprint.json", "PROMPT.md", "README.md"]) {
+    if (lstatSync(join(loaded.dir, name), { throwIfNoEntry: false })?.isFile()) {
+      copyFileSync(join(loaded.dir, name), target(name));
+    }
+  }
+  const hashes: Record<string, string> = {};
+  for (const file of [...loaded.data, ...loaded.graphs]) {
+    copyFileSync(file.abs, target(file.path));
+    hashes[file.path] = file.sha256;
+  }
+
+  const crate = structuredClone(source);
+  const ids = byId(crate);
+  const root = ids.get("./");
+  const schemas: Schemas = {};
+  const present = new Set(loaded.data.map((f) => f.path));
+  for (const table of tableNames(crate)) {
+    // Only names found by listing data/ are ever turned into output paths.
+    if (!present.has(`data/${table}.csv`) || !present.has(`data/${table}.schema.json`)) {
+      throw new Error(`table "${table}" needs data/${table}.csv and data/${table}.schema.json`);
+    }
+    const csv = `data/${table}.csv`;
+    const twin = `data/${table}.json`;
+    const schema: TableSchema = JSON.parse(readFileSync(join(outDir, `data/${table}.schema.json`), "utf8"));
+    schemas[table] = schema;
+    hashes[twin] = writeTwin(join(outDir, csv), schema, csv, target(twin));
+    ids.get(csv)["quod:jsonPath"] = twin;
+    if (!ids.has(twin)) {
+      const entity = { "@id": twin, "@type": "File", name: `${table}.json`, encodingFormat: "application/json" };
+      crate["@graph"].push(entity);
+      ids.set(twin, entity);
+    }
+    const parts = refIds(root.hasPart);
+    if (!parts.includes(twin)) root.hasPart.splice(parts.indexOf(csv) + 1, 0, { "@id": twin });
+  }
+  for (const [path, entity] of ids) if (path.startsWith("data/") && hashes[path]) entity.sha256 = hashes[path];
+
+  const croissant = compileCroissant(crate, schemas, hashes);
+  put("ro-crate-metadata.json", `${JSON.stringify(crate, null, 2)}\n`);
+  put("croissant.json", `${JSON.stringify(croissant, null, 2)}\n`);
+  put("llms.txt", compileLlmsTxt(crate, schemas));
+
+  const input: PageInput = {
+    crateDir: loaded.dir,
+    crate,
+    preprint,
+    promptMd: loaded.promptMd,
+    headJsonLd: [scriptSafe(crate), scriptSafe(croissant)],
+    basePath: base,
+    makeOneUrl: "https://quod.bio",
+  };
+  rmSync(join(outDir, "index.html"), { force: true });
+  if (typeof page.emitPageBundle === "function") await page.emitPageBundle(input, outDir);
+  else emitFallbackPage(input, outDir);
+  written.push("index.html");
+
+  writeFileSync(target(MANIFEST), `${JSON.stringify(written.slice().sort())}\n`);
+  return true;
+}
+
+export async function build(dir: string, options: { out?: string; base?: string; "skip-check"?: boolean }): Promise<number> {
+  const out = options.out ?? join(dir, "dist");
+  let base = options.base ?? "/";
+  if (!base.endsWith("/")) base += "/";
+  if (!base.startsWith("/") && !/^https?:\/\//.test(base)) base = `/${base}`;
+  if (!(await buildCrate(dir, { out, base, skipCheck: options["skip-check"] }))) return 1;
+  console.log(`built ${resolve(out)}`);
+  return 0;
+}

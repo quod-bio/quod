@@ -1,0 +1,254 @@
+// A small read-only MCP server: newline-delimited JSON-RPC 2.0 on stdio.
+// Only protocol messages go to stdout.
+import { createInterface } from "node:readline";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import pkg from "../../../package.json" with { type: "json" };
+import { authorNames, tableNames } from "../core/compilers.js";
+import { byId, entities, loadCrate, type LoadedCrate } from "../core/crate.js";
+import { castValue, readTable, schemaProblems, type Row, type TableSchema, type Value } from "../core/csv.js";
+import { checkCrate } from "../core/validate.js";
+
+const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 500;
+
+function open(dir: string): LoadedCrate {
+  const loaded = loadCrate(dir);
+  if (!loaded.crate) throw new Error(loaded.issues.map((i) => `${i.file}: ${i.message}`).join("; "));
+  return loaded;
+}
+
+function table(loaded: LoadedCrate, name: string) {
+  const file = (path: string) => loaded.data.find((f) => f.path === path);
+  const csv = file(`data/${name}.csv`);
+  const schemaFile = file(`data/${name}.schema.json`);
+  if (!csv || !schemaFile || !tableNames(loaded.crate).includes(name)) {
+    throw new Error(`unknown table "${name}"; tables: ${tableNames(loaded.crate).join(", ")}`);
+  }
+  const schema: TableSchema = JSON.parse(readFileSync(schemaFile.abs, "utf8"));
+  const problems = schemaProblems(schema);
+  if (problems.length > 0) throw new Error(`data/${name}.schema.json: ${problems.join("; ")}`);
+  return { schema, rows: readTable(csv.abs, schema, csv.path) };
+}
+
+function inspectCrate(dir: string) {
+  const loaded = open(dir);
+  const { crate, preprint } = loaded;
+  const root = byId(crate).get("./") ?? {};
+  return {
+    title: root.name,
+    slug: root["quod:slug"],
+    doi: preprint?.doi,
+    license: root.license?.["@id"],
+    headline_finding: root["quod:headlineFinding"],
+    attribution: root["quod:attribution"],
+    authors: authorNames(crate),
+    curation_notes: root["quod:curationNotes"],
+    tables: tableNames(crate),
+    files: entities(crate)
+      .filter((e) => e["quod:fileKey"] !== undefined)
+      .map((e) => ({ path: e["@id"], key: e["quod:fileKey"], name: e.name, encoding_format: e.encodingFormat })),
+    graphs: loaded.graphs.map((g) => {
+      const e = byId(crate).get(g.path) ?? {};
+      return { path: g.path, title: e.name, subtitle: e["quod:subtitle"], inputs: e["quod:inputs"] };
+    }),
+  };
+}
+
+function listTables(dir: string) {
+  const loaded = open(dir);
+  return {
+    tables: tableNames(loaded.crate).map((name) => {
+      const { schema, rows } = table(loaded, name);
+      let count = 0;
+      for (const _ of rows) count++;
+      return {
+        name,
+        row_count: count,
+        primary_key: schema.primaryKey === undefined ? null : [schema.primaryKey].flat(),
+        columns: schema.fields.map(({ name, type, unit, description }) => ({ name, type, unit: unit ?? null, description })),
+      };
+    }),
+  };
+}
+
+function integer(value: unknown, fallback: number, minimum: number, label: string): number {
+  if (value === undefined) return fallback;
+  if (!Number.isInteger(value) || (value as number) < minimum) throw new Error(`${label} must be an integer >= ${minimum}`);
+  return value as number;
+}
+
+function queryTable(dir: string, args: any) {
+  const { schema, rows } = table(open(dir), String(args.table));
+  const field = (name: unknown) => {
+    const found = schema.fields.find((f) => f.name === name);
+    if (!found) throw new Error(`unknown column "${name}"; columns: ${schema.fields.map((f) => f.name).join(", ")}`);
+    return found;
+  };
+  const limit = Math.min(integer(args.limit, DEFAULT_LIMIT, 1, "limit"), MAX_LIMIT);
+  const offset = integer(args.offset, 0, 0, "offset");
+  if (args.columns !== undefined && !(Array.isArray(args.columns) && args.columns.length > 0)) {
+    throw new Error("columns must be a non-empty array of column names");
+  }
+  const columns: string[] = args.columns?.map((name: unknown) => field(name).name) ?? schema.fields.map((f) => f.name);
+
+  let matches: (row: Row) => boolean = () => true;
+  if (args.filter !== undefined) {
+    const { column, equals, contains } = args.filter;
+    const found = field(column);
+    const { name, type } = found;
+    if ((equals === undefined) === (contains === undefined)) throw new Error("filter needs exactly one of equals or contains");
+    if (equals !== undefined) {
+      const wanted: Value | undefined = typeof equals === "string" && type !== "string" ? castValue(equals, found) : equals;
+      matches = (row) => row[name] === wanted;
+    } else {
+      const needle = String(contains).toLowerCase();
+      matches = (row) => row[name] !== null && String(row[name]).toLowerCase().includes(needle);
+    }
+  }
+
+  const page: Row[] = [];
+  let total = 0;
+  let matched = 0;
+  for (const row of rows) {
+    total++;
+    if (!matches(row)) continue;
+    if (matched++ >= offset && page.length < limit) page.push(Object.fromEntries(columns.map((c) => [c, row[c]!])));
+  }
+  return { table: String(args.table), total_rows: total, matched_rows: matched, offset, limit, rows: page };
+}
+
+function readPreprint(dir: string, { id }: { id?: string }) {
+  const { preprint } = open(dir);
+  if (!preprint) throw new Error("preprint.json is missing or not valid JSON");
+  const flatten = (sections: any[]): any[] => (sections ?? []).flatMap((s) => [s, ...flatten(s.subsections)]);
+  const sections = flatten(preprint.sections);
+  if (id !== undefined) {
+    const section = sections.find((s) => s.id === id);
+    if (!section) throw new Error(`unknown section "${id}"; sections: ${sections.map((s) => s.id).join(", ")}`);
+    return { section };
+  }
+  const { doi, version, title, authors, datePublished, license, abstract } = preprint;
+  return {
+    doi, version, title, authors, datePublished, license, abstract,
+    sections: sections.map((s) => ({ id: s.id, heading: s.heading, level: s.level ?? 1 })),
+  };
+}
+
+const tool = (name: string, description: string, properties: object = {}, required: string[] = []) => ({
+  name,
+  description,
+  inputSchema: { type: "object", properties, required, additionalProperties: false },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+});
+
+const TOOLS = [
+  tool("quod_inspect_crate", "Title, DOI, licence, headline finding, authors, curation notes, tables, files and graphs of this Quod."),
+  tool("quod_list_tables", "Every table with its row count, primary key and column schema (name, type, unit, description)."),
+  tool(
+    "quod_query_table",
+    `Schema-cast rows of one table (default ${DEFAULT_LIMIT}, at most ${MAX_LIMIT} per call; page with offset).`,
+    {
+      table: { type: "string" },
+      limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT },
+      offset: { type: "integer", minimum: 0 },
+      filter: {
+        type: "object",
+        description: "Exactly one of equals (exact value) or contains (case-insensitive substring).",
+        properties: { column: { type: "string" }, equals: { type: ["string", "number", "boolean", "null"] }, contains: { type: "string" } },
+        required: ["column"],
+        additionalProperties: false,
+      },
+      columns: { type: "array", items: { type: "string" }, minItems: 1 },
+    },
+    ["table"],
+  ),
+  tool("quod_check", "Validate this Quod exactly as `quod-bio check` does."),
+  tool("quod_read_preprint", "Preprint metadata, abstract and section list, or one section by id.", { id: { type: "string" } }),
+];
+
+const HANDLERS: Record<string, (dir: string, args: any) => object> = {
+  quod_inspect_crate: inspectCrate,
+  quod_list_tables: listTables,
+  quod_query_table: queryTable,
+  quod_check: checkCrate,
+  quod_read_preprint: readPreprint,
+};
+
+class RpcError extends Error {
+  code: number;
+  constructor(code: number, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+function handle(dir: string, method: string, params: any): object {
+  switch (method) {
+    case "initialize":
+      return {
+        protocolVersion: PROTOCOL_VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSIONS[0],
+        capabilities: { tools: {} },
+        serverInfo: { name: "quod-bio", version: pkg.version },
+        instructions: "Read-only access to one Quod: a paper's text, tables and provenance.",
+      };
+    case "ping":
+      return {};
+    case "tools/list":
+      return { tools: TOOLS };
+    case "tools/call": {
+      const name = String(params?.name);
+      if (!Object.hasOwn(HANDLERS, name)) throw new RpcError(-32602, `Unknown tool: ${name}`);
+      try {
+        const result = HANDLERS[name]!(dir, params.arguments ?? {});
+        return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) {
+        return { content: [{ type: "text", text: (error as Error).message }], isError: true };
+      }
+    }
+    default:
+      throw new RpcError(-32601, `Method not found: ${method}`);
+  }
+}
+
+export async function mcp(directory: string): Promise<number> {
+  const dir = resolve(directory);
+  console.log = console.info = console.debug = console.error;
+  const send = (message: object) => process.stdout.write(`${JSON.stringify(message)}\n`);
+  const failure = (id: unknown, code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
+
+  const respond = (message: any): object | undefined => {
+    if (typeof message?.method !== "string") {
+      // Responses from the client are ignored; anything else is malformed.
+      return message && ("result" in message || "error" in message) ? undefined : failure(null, -32600, "Invalid request");
+    }
+    if (message.id === undefined) return undefined; // notification
+    try {
+      return { jsonrpc: "2.0", id: message.id, result: handle(dir, message.method, message.params) };
+    } catch (error) {
+      return failure(message.id, error instanceof RpcError ? error.code : -32603, (error as Error).message);
+    }
+  };
+
+  process.stdout.on("error", () => process.exit(0)); // the client went away
+  console.error(`quod-bio mcp: serving ${dir}`);
+  for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
+    if (!line.trim()) continue;
+    let message: any;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      send(failure(null, -32700, "Parse error"));
+      continue;
+    }
+    if (Array.isArray(message)) {
+      const replies = message.map(respond).filter(Boolean) as object[];
+      if (replies.length > 0) send(replies);
+    } else {
+      const reply = respond(message);
+      if (reply) send(reply);
+    }
+  }
+  return 0;
+}
