@@ -2,16 +2,21 @@
   "@context": [
     "https://w3id.org/ro/crate/1.1/context",
     {
-      "quod": "https://quod.bio/ns#"
+      "quod": "https://quod.bio/ns/v0.1#"
     }
   ],
   "@graph": [
     {
       "@id": "ro-crate-metadata.json",
       "@type": "CreativeWork",
-      "conformsTo": {
-        "@id": "https://w3id.org/ro/crate/1.1"
-      },
+      "conformsTo": [
+        {
+          "@id": "https://w3id.org/ro/crate/1.1"
+        },
+        {
+          "@id": "https://quod.bio/spec/v0.1"
+        }
+      ],
       "about": {
         "@id": "./"
       }
@@ -54,7 +59,7 @@
         }
       ],
       "quod:slug": "culex-pipiens-pangenome",
-      "quod:headlineFinding": "Four Culex pipiens mosquito forms fall into two lineages with excess shared genetic variants across them, consistent with gene flow, and most apparent gene absences (91.4% of 792 implied by genes grouped in only one form) are artifacts of copying gene annotations between genomes.",
+      "quod:headlineFinding": "Four Culex pipiens mosquito forms fall into two lineages with excess shared genetic variants across them, consistent with gene flow, and most apparent gene absences (91.4% of 792 from one-form gene groups) are artifacts of copying annotations between genomes.",
       "quod:attribution": "Maire T, Maley E, Miller T, Kosinski K (2026). bioRxiv, version 2. https://doi.org/10.64898/2026.07.25.740720 (CC BY 4.0). Data: https://doi.org/10.5281/zenodo.23460827 (CC BY 4.0). Reformatted by Quod; no values were changed.",
       "quod:curationNotes": [
         "1. Preprint licence cc_by: bioRxiv API, latest entry (version 2, 2026-10-19) of 10.64898/2026.07.25.740720. Data licence CC BY 4.0: Zenodo record 23460827 metadata and README_for_Zenodo_record.txt. The GitHub repository LICENSE is MIT and covers code.",
@@ -254,6 +259,11 @@
       "@id": "https://creativecommons.org/licenses/by/4.0/",
       "@type": "CreativeWork",
       "name": "CC BY 4.0"
+    },
+    {
+      "@id": "https://quod.bio/spec/v0.1",
+      "@type": "CreativeWork",
+      "name": "Quod Profile v0.1"
     },
     {
       "@id": "preprint.json",
@@ -466,27 +476,27 @@
       "quod:sources": [
         {
           "url": "https://zenodo.org/api/records/23460827/files/cx_pipiens_pangenome_v3.0_01_annotations.tar.gz/content",
-          "path": "results/annotation/Cx_quinquefasciatus_liftoff.gff3",
           "cells": "all `gene` features (ID, seqid, start, end)",
-          "figure": "Fig. 4"
+          "figure": "Fig. 4",
+          "member": "results/annotation/Cx_quinquefasciatus_liftoff.gff3"
         },
         {
           "url": "https://zenodo.org/api/records/23460827/files/cx_pipiens_pangenome_v3.0_01_annotations.tar.gz/content",
-          "path": "results/annotation/Cx_pallens_liftoff.gff3",
           "cells": "all `gene` features (ID, seqid, start, end)",
-          "figure": "Fig. 4"
+          "figure": "Fig. 4",
+          "member": "results/annotation/Cx_pallens_liftoff.gff3"
         },
         {
           "url": "https://zenodo.org/api/records/23460827/files/cx_pipiens_pangenome_v3.0_01_annotations.tar.gz/content",
-          "path": "results/annotation/Cx_molestus_liftoff.gff3",
           "cells": "all `gene` features (ID, seqid, start, end)",
-          "figure": "Fig. 4"
+          "figure": "Fig. 4",
+          "member": "results/annotation/Cx_molestus_liftoff.gff3"
         },
         {
           "url": "https://zenodo.org/api/records/23460827/files/cx_pipiens_pangenome_v3.0_01_annotations.tar.gz/content",
-          "path": "results/annotation/Cx_pipiens_liftoff.gff3",
           "cells": "all `gene` features (ID, seqid, start, end)",
-          "figure": "Fig. 4"
+          "figure": "Fig. 4",
+          "member": "results/annotation/Cx_pipiens_liftoff.gff3"
         }
       ]
     },

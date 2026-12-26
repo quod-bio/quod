@@ -13,7 +13,7 @@ function run(...args: string[]) {
 test("--help lists the v0.1 commands", () => {
   const { status, stdout } = run("--help");
   assert.equal(status, 0);
-  for (const name of ["init", "check", "build", "dev", "login", "logout", "publish"]) {
+  for (const name of ["init", "check", "build", "dev", "mcp", "login", "logout", "publish"]) {
     assert.match(stdout, new RegExp(`^  ${name}\\s`, "m"));
   }
 });

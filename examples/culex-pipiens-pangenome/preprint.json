@@ -1,6 +1,7 @@
 {
  "schema": "quod-preprint/1",
  "doi": "10.64898/2026.07.25.740720",
+ "version": "2",
  "title": "Phylogenomic relationships and gene content of four forms of the Culex pipiens (Diptera: Culicidae) complex",
  "authors": [
   "Tyler Maire",

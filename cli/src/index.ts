@@ -6,6 +6,7 @@ const commands: Record<string, string> = {
   check: "Validate a Quod against the spec",
   build: "Build the static page",
   dev: "Preview the page locally",
+  mcp: "Start a local stdio MCP server for this Quod",
   login: "Sign in to quod.bio",
   logout: "Sign out of quod.bio",
   publish: "Publish to GitHub Pages or quod.bio",

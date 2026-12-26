@@ -1,0 +1,815 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://quod.bio/spec/v0.1/schema/quod-crate.schema.json",
+  "title": "Quod Profile of RO-Crate 1.1, v0.1",
+  "type": "object",
+  "required": [
+    "@context",
+    "@graph"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "@context": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "https://w3id.org/ro/crate/1.1/context"
+        },
+        {
+          "type": "object",
+          "required": [
+            "quod"
+          ],
+          "properties": {
+            "quod": {
+              "const": "https://quod.bio/ns/v0.1#"
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "minItems": 2,
+      "items": false
+    },
+    "@graph": {
+      "type": "array",
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "required": [
+              "@id"
+            ],
+            "properties": {
+              "@id": {
+                "const": "ro-crate-metadata.json"
+              }
+            }
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "object",
+            "required": [
+              "@id"
+            ],
+            "properties": {
+              "@id": {
+                "const": "./"
+              }
+            }
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      ],
+      "items": {
+        "type": "object",
+        "required": [
+          "@id",
+          "@type"
+        ],
+        "properties": {
+          "@id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "@id"
+              ],
+              "properties": {
+                "@id": {
+                  "type": "string",
+                  "const": "ro-crate-metadata.json"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/descriptor"
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "@id"
+              ],
+              "properties": {
+                "@id": {
+                  "type": "string",
+                  "const": "./"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/root"
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "@id"
+              ],
+              "properties": {
+                "@id": {
+                  "type": "string",
+                  "pattern": "^data/.*\\.csv$"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/table"
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "@id"
+              ],
+              "properties": {
+                "@id": {
+                  "type": "string",
+                  "pattern": "^data/",
+                  "not": {
+                    "pattern": "\\.(csv|json)$"
+                  }
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/file"
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "quod:fileKey"
+              ]
+            },
+            "then": {
+              "$ref": "#/$defs/file"
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "@id"
+              ],
+              "properties": {
+                "@id": {
+                  "type": "string",
+                  "pattern": "^data/"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/dataPath"
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "@id"
+              ],
+              "properties": {
+                "@id": {
+                  "type": "string",
+                  "pattern": "^graphs/"
+                }
+              }
+            },
+            "then": {
+              "$ref": "#/$defs/graph"
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "@type"
+              ],
+              "properties": {
+                "@type": {
+                  "type": "array",
+                  "contains": {
+                    "const": "SoftwareSourceCode"
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "@id": {
+                  "pattern": "^graphs/"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "@id"
+              ],
+              "properties": {
+                "@id": {
+                  "type": "string",
+                  "not": {
+                    "anyOf": [
+                      {
+                        "const": "./"
+                      },
+                      {
+                        "pattern": "^(data|graphs)/"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "then": {
+              "propertyNames": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "pattern": "^quod:"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "@type"
+              ],
+              "properties": {
+                "@type": {
+                  "enum": [
+                    "ScholarlyArticle",
+                    "Dataset"
+                  ]
+                },
+                "@id": {
+                  "not": {
+                    "const": "./"
+                  }
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "license"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "required": [
+        "@id"
+      ],
+      "properties": {
+        "@id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "descriptor": {
+      "required": [
+        "conformsTo",
+        "about"
+      ],
+      "properties": {
+        "@type": {
+          "const": "CreativeWork"
+        },
+        "conformsTo": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "allOf": [
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "@id"
+                ],
+                "properties": {
+                  "@id": {
+                    "const": "https://w3id.org/ro/crate/1.1"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "@id"
+                ],
+                "properties": {
+                  "@id": {
+                    "const": "https://quod.bio/spec/v0.1"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "about": {
+          "type": "object",
+          "required": [
+            "@id"
+          ],
+          "properties": {
+            "@id": {
+              "const": "./"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "root": {
+      "required": [
+        "name",
+        "description",
+        "datePublished",
+        "license",
+        "author",
+        "publisher",
+        "isBasedOn",
+        "hasPart",
+        "quod:slug",
+        "quod:headlineFinding",
+        "quod:attribution",
+        "quod:curationNotes"
+      ],
+      "propertyNames": {
+        "anyOf": [
+          {
+            "not": {
+              "pattern": "^quod:"
+            }
+          },
+          {
+            "enum": [
+              "quod:slug",
+              "quod:headlineFinding",
+              "quod:attribution",
+              "quod:curationNotes",
+              "quod:fullData"
+            ]
+          }
+        ]
+      },
+      "properties": {
+        "@type": {
+          "const": "Dataset"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "datePublished": {
+          "type": "string",
+          "format": "date"
+        },
+        "license": {
+          "type": "object",
+          "required": [
+            "@id"
+          ],
+          "properties": {
+            "@id": {
+              "enum": [
+                "https://creativecommons.org/licenses/by/4.0/",
+                "https://creativecommons.org/publicdomain/zero/1.0/"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "author": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/ref"
+          }
+        },
+        "publisher": {
+          "$ref": "#/$defs/ref"
+        },
+        "isBasedOn": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/ref"
+          }
+        },
+        "hasPart": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "allOf": [
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "@id"
+                ],
+                "properties": {
+                  "@id": {
+                    "const": "preprint.json"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "@id"
+                ],
+                "properties": {
+                  "@id": {
+                    "const": "PROMPT.md"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "quod:slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "quod:headlineFinding": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260
+        },
+        "quod:attribution": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quod:curationNotes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "quod:fullData": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "contentSize",
+              "sha256",
+              "url",
+              "license"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "contentSize": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "license": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "dataPath": {
+      "properties": {
+        "@id": {
+          "pattern": "^data/[A-Za-z0-9_.-]+$"
+        },
+        "@type": {
+          "const": "File"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "sheet": {
+            "type": "string",
+            "minLength": 1
+          },
+          "range": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "member": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cells": {
+            "type": "string",
+            "minLength": 1
+          },
+          "figure": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "sheet",
+              "range"
+            ]
+          },
+          {
+            "required": [
+              "path"
+            ]
+          },
+          {
+            "required": [
+              "member"
+            ]
+          }
+        ],
+        "dependentRequired": {
+          "sheet": [
+            "range"
+          ],
+          "range": [
+            "sheet"
+          ]
+        }
+      }
+    },
+    "table": {
+      "required": [
+        "encodingFormat",
+        "conformsTo",
+        "quod:tableName",
+        "quod:sources"
+      ],
+      "propertyNames": {
+        "anyOf": [
+          {
+            "not": {
+              "pattern": "^quod:"
+            }
+          },
+          {
+            "enum": [
+              "quod:tableName",
+              "quod:jsonPath",
+              "quod:sources"
+            ]
+          }
+        ]
+      },
+      "properties": {
+        "@id": {
+          "pattern": "^data/[a-z0-9]+(?:_[a-z0-9]+)*\\.csv$"
+        },
+        "encodingFormat": {
+          "const": "text/csv"
+        },
+        "conformsTo": {
+          "type": "object",
+          "required": [
+            "@id"
+          ],
+          "properties": {
+            "@id": {
+              "type": "string",
+              "pattern": "^data/[a-z0-9_]+\\.schema\\.json$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "quod:tableName": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+        },
+        "quod:jsonPath": {
+          "type": "string",
+          "pattern": "^data/[a-z0-9_]+\\.json$"
+        },
+        "quod:sources": {
+          "$ref": "#/$defs/sources"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "file": {
+      "required": [
+        "quod:fileKey",
+        "encodingFormat",
+        "quod:sources"
+      ],
+      "not": {
+        "required": [
+          "conformsTo"
+        ]
+      },
+      "propertyNames": {
+        "anyOf": [
+          {
+            "not": {
+              "pattern": "^quod:"
+            }
+          },
+          {
+            "enum": [
+              "quod:fileKey",
+              "quod:sources"
+            ]
+          }
+        ]
+      },
+      "properties": {
+        "@id": {
+          "pattern": "^data/[A-Za-z0-9_.-]+$",
+          "not": {
+            "pattern": "\\.(csv|schema\\.json)$"
+          }
+        },
+        "encodingFormat": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quod:fileKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quod:sources": {
+          "$ref": "#/$defs/sources"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "graph": {
+      "required": [
+        "name",
+        "quod:subtitle",
+        "quod:caption",
+        "quod:sourceFigure",
+        "quod:kind",
+        "quod:inputs"
+      ],
+      "propertyNames": {
+        "anyOf": [
+          {
+            "not": {
+              "pattern": "^quod:"
+            }
+          },
+          {
+            "enum": [
+              "quod:subtitle",
+              "quod:caption",
+              "quod:sourceFigure",
+              "quod:kind",
+              "quod:inputs"
+            ]
+          }
+        ]
+      },
+      "properties": {
+        "@id": {
+          "pattern": "^graphs/[a-z0-9]+(?:-[a-z0-9]+)*\\.js$"
+        },
+        "@type": {
+          "type": "array",
+          "allOf": [
+            {
+              "contains": {
+                "const": "File"
+              }
+            },
+            {
+              "contains": {
+                "const": "SoftwareSourceCode"
+              }
+            }
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quod:subtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 290
+        },
+        "quod:caption": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 290
+        },
+        "quod:sourceFigure": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quod:kind": {
+          "enum": [
+            "svg",
+            "webgl"
+          ]
+        },
+        "quod:inputs": {
+          "type": "object",
+          "required": [
+            "tables",
+            "files"
+          ],
+          "properties": {
+            "tables": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

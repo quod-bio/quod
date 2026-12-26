@@ -2,6 +2,8 @@
 
 Turn a biology preprint and its open supplementary data into a standalone **Quod Paper Package**: a validated RO-Crate with Frictionless table schemas, cleaned data, verified facts, and custom interactive visualisations that run inside `quod-frame` (`sandbox="allow-scripts"`, `connect-src 'none'`).
 
+The normative rules are [`spec/SPEC.md`](../spec/SPEC.md) and [`spec/schema/`](../spec/schema/); this is the working guide.
+
 ## 1. Output Layout
 
 Every paper repository uses a lowercase hyphenated `<slug>` (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) and produces:
@@ -13,18 +15,22 @@ README.md                   # Human summary: contents, headline finding, provena
 PROMPT.md                   # AI-assistant starter prompt with 3 concrete, data-grounded tasks
 data/
   <table_name>.csv          # Tidy UTF-8 CSV (LF endings), one observation per row
-  <table_name>.json         # Schema-cast JSON array matching <table_name>.csv
+  <table_name>.json         # Optional schema-cast twin; CSV is canonical, `quod-bio build` generates/checks it
   <table_name>.schema.json  # Frictionless Table Schema for <table_name>.csv
-  <extra_file>.<ext>        # Optional non-tabular file (e.g. species_tree.nw); no .schema.json
+  <extra_file>.<ext>        # Optional .nw/.nwk/.tre/.cif/.json file; no .schema.json
 graphs/
   <graph_slug>.js           # Self-contained ES module per interactive figure (target: 3 graphs)
 ```
 
-Minimal `preprint.json` (interim shape until `spec/` formalises `quod-preprint/1`):
+There is no size limit in the standard. Keep the curated tables a browser loads compact so pages render quickly, and link raw or massive originals in `quod:fullData`. A target host may enforce its own upload limit at publish time.
+
+`preprint.json` (`quod-preprint/1`; unknown keys are rejected):
 ```json
-{ "schema": "quod-preprint/1", "doi": "10.64898/…", "title": "…", "authors": ["Given Family"], "datePublished": "YYYY-MM-DD",
-  "license": "cc_by", "abstract": "…", "sections": [{ "id": "results", "heading": "Results", "paragraphs": ["…"] }] }
+{ "schema": "quod-preprint/1", "doi": "10.64898/…", "version": "2", "title": "…", "authors": ["Given Family"],
+  "datePublished": "YYYY-MM-DD", "license": "cc_by", "abstract": "…",
+  "sections": [{ "id": "results", "heading": "Results", "paragraphs": ["…"] }] }
 ```
+Optional: `level`/`subsections` on sections, `figures`, `supplementary`, `references` (shapes in SPEC section 3).
 
 ---
 
@@ -32,21 +38,23 @@ Minimal `preprint.json` (interim shape until `spec/` formalises `quod-preprint/1
 
 Run both checks before curating anything. If either fails, **stop and report a blocker**.
 
-1. **Preprint licence must be `cc_by` or `cc0`** (CC BY-NC or all-rights-reserved is blocked). Query the bioRxiv API and take the **last** entry of `collection` (latest version; use its exact title and author order everywhere):
-   `https://api.biorxiv.org/details/biorxiv/<doi>`
+1. **Preprint licence must be `cc_by` or `cc0`** (CC BY-NC or all-rights-reserved is blocked). Query `https://api.biorxiv.org/details/biorxiv/<doi>` and take the **last** entry of `collection`.
+   - **The API can return the v1 title for v2.** Always verify title and author order against the latest version's bioRxiv page (`citation_title`), JATS or the Zenodo record, and use that everywhere. `datePublished` is the latest version's date.
 2. **Data licence must be permissive:**
    - Preprint supplements, GEO, or SRA → inherit the preprint's `cc_by`/`cc0` (verify the paper's Data Availability statement).
    - GitHub/Zenodo archive → check for an explicit data licence (`LICENSE-DATA`, README data licence, or Zenodo CC BY/CC0 metadata). A repo `LICENSE` of MIT usually covers code only; if data lacks a data licence, **stop and ask**.
    - Pin every source to an immutable reference: exact GitHub commit SHA (40 hex) or exact Zenodo record ID + version (never floating `main` or concept-only DOIs without pinning the record). Record third-party attributions (e.g. PDB, GPCRdb) separately.
-3. **bioRxiv 403 quirk:** bioRxiv blocks scripted `curl`/Python fetches for JATS XML, HTML full text, and supplements (Cloudflare 403). Fetch them via a real browser session or an author-hosted copy of the same CC BY PDF, and note the source in curation notes.
+   - **Dual GitHub + Zenodo:** verify the Zenodo CC BY covers files identical to the ones you use (compare them; record the result). Watch for third-party model output terms (e.g. AlphaGenome) and for `LICENSE` clauses that exclude result tables; either one blocks those files.
+3. **bioRxiv 403 quirk:** bioRxiv blocks scripted `curl`/Python fetches for JATS XML, HTML full text, and supplements (Cloudflare 403). Use a real browser session on the `.full` page first, or an author-hosted copy of the same CC BY PDF, and note the source in curation notes.
 
 ---
 
 ## 3. Gate 2 — Data Curation & Strict Numerical Verification
 
 1. **Read the full paper first.** Record the authors' headline finding, target figures, group `n`s, and every quoted number.
-2. **Tidy CSVs:** Unpivot wide spreadsheets to one observation per row. Use `snake_case` headers (include units in column names where helpful, e.g. `length_mya`). **Keep authors' exact values, IDs, and units** — never convert units. Keep total curated `data/` ≤ 10 MB zipped; link raw/large unchanged original files (with `bytes` and `sha256`) in `quod:fullData`.
+2. **Tidy CSVs:** Unpivot wide spreadsheets to one observation per row. Use `snake_case` headers (include units in column names where helpful, e.g. `length_mya`). **Keep authors' exact values, IDs, and units** — never convert units. Link raw or large unchanged originals (with `contentSize` in bytes and `sha256`) in `quod:fullData`.
 3. **Missing / below-detection values:** Write an empty cell (`""` → `null` when cast) plus a boolean flag column (e.g. `below_detection`, `not_scored`). **Never impute, never write `0`, never invent a detection limit or unit.** Map source `NA`, `n.d.`, `nan`, `-` to empty cells.
+   - **Structural absence is not a missing value.** If a combination cannot exist, omit the row (or leave the cell empty with no flag) and say so in the field description. Flags mean a value that should exist was not measured, not scored or below detection.
 4. **Frictionless Table Schema (`data/<name>.schema.json`):** Every CSV table MUST have a sibling schema file:
    ```json
    {
@@ -66,17 +74,22 @@ Run both checks before curating anything. If either fails, **stop and report a b
 
 ## 4. `ro-crate-metadata.json` (Quod RO-Crate 1.1 Profile)
 
-Use standard RO-Crate 1.1 JSON-LD with `@graph` containing:
-1. Metadata descriptor (`@id: "ro-crate-metadata.json"`, `conformsTo: { "@id": "https://w3id.org/ro/crate/1.1" }`, `about: { "@id": "./" }`).
-2. Root Dataset (`@id: "./"`, `@type: "Dataset"`):
-   - `name`: exact latest preprint title (verbatim, never shortened).
-   - `description`, `datePublished`, `license` (`https://creativecommons.org/licenses/by/4.0/` or CC0), `author` (`Person` list in paper order), `publisher` (`{ "@id": "https://quod.bio", "@type": "Organization", "name": "Quod" }`).
-   - `isBasedOn`: array of `ScholarlyArticle` (preprint DOI + licence) and `Dataset` (pinned source-data URLs/DOIs + data licence).
-   - `quod:slug`, `quod:headlineFinding` (one clear third-person sentence for a general scientific reader; spell out jargon on first use; verified numbers only), `quod:attribution` (footer citation + `"Reformatted by Quod; no values were changed."`), `quod:curationNotes` (numbered audit trail: commits/versions, licence basis, reshapes, renames/drops, missing counts, derived columns, cross-checks, reproduced vs unreproduced numbers), `quod:fullData` (`[{ name, contentSize, sha256, url, license }]`).
-   - `hasPart`: references to `preprint.json`, `PROMPT.md`, every `data/*` file, and every `graphs/*.js` module (in display order).
-3. **Data entities:** Each `data/<name>.csv` (`@type: "File"`) specifies `encodingFormat: "text/csv"`, `conformsTo: { "@id": "data/<name>.schema.json" }`, `quod:tableName: "<name>"`, `quod:jsonPath: "data/<name>.json"`, and `quod:sources` (pinned URL + sheet + cell range + paper figure). Non-tabular files (e.g. `data/species_tree.nw`) specify `quod:fileKey: "species_tree"` and omit `conformsTo`.
-4. **Graph entities:** Each `graphs/<slug>.js` (`@type: ["File", "SoftwareSourceCode"]`) declares:
-   - `name` (figure title), `quod:subtitle` (1 short plain-language paragraph, ≤290 chars), `quod:caption` (1–2 sentences stating only verified paper results, ≤290 chars), `quod:sourceFigure` (e.g. `"Fig. 1b–d"`), `quod:kind` (`"svg"` or `"webgl"`), and `quod:inputs` (`{ "tables": ["..."], "files": ["..."] }` — every table/file key `quod-frame` must preload and inject).
+Copy the shape of [`examples/culex-pipiens-pangenome`](../examples/culex-pipiens-pangenome/ro-crate-metadata.json); `npm test` validates every example against the schema.
+```json
+"@context": ["https://w3id.org/ro/crate/1.1/context", { "quod": "https://quod.bio/ns/v0.1#" }]
+```
+1. **Descriptor** (`@id: "ro-crate-metadata.json"`, `@type: "CreativeWork"`, `about: { "@id": "./" }`, `conformsTo`: both `https://w3id.org/ro/crate/1.1` and `https://quod.bio/spec/v0.1`).
+2. **Root Dataset** (`./`):
+   - `name` (verbatim latest title), `description`, `datePublished`, `license` (CC BY 4.0 or CC0 URI), `author` (`Person` list in paper order), `publisher` (`https://quod.bio`, `Organization`, `Quod`).
+   - `isBasedOn`: the `ScholarlyArticle` (DOI + licence) and pinned source `Dataset`s (URL/DOI + licence).
+   - `quod:slug`; `quod:headlineFinding` (**≤260 chars**, one third-person sentence for a general scientific reader, jargon spelled out, verified numbers only); `quod:attribution` (citation + `"Reformatted by Quod; no values were changed."`); `quod:curationNotes` (numbered audit trail: versions, licence basis, reshapes, renames/drops, missing counts, derived columns, cross-checks, reproduced vs unreproduced); optional `quod:fullData` (`[{ name, contentSize, sha256, url, license }]`).
+   - `hasPart`: `preprint.json`, `PROMPT.md`, every `data/*` file, every `graphs/*.js` (display order).
+3. **Tables** (`data/<name>.csv`): `encodingFormat: "text/csv"`, `conformsTo` the schema file, `quod:tableName`, optional `quod:jsonPath` and `sha256` (CLI-filled), `quod:sources`.
+4. **Non-tabular files** (e.g. `data/species_tree.nw`): `quod:fileKey`, `encodingFormat`, `quod:sources`; no `conformsTo`. Graphs receive them as UTF-8 strings in `data.files[key]`.
+5. **`quod:sources`** items have a pinned `url` plus a locator: `sheet` + `range` (spreadsheet), `path` (TSV, GFF3, Newick, other file) or `member` (inside a zip/tar). Add `cells` and `figure` to say which rows and which paper figure.
+6. **Graphs** (`@type: ["File", "SoftwareSourceCode"]`): `name`, `quod:subtitle` (≤290), `quod:caption` (≤290, verified paper results only), `quod:sourceFigure`, `quod:kind` (`svg`|`webgl`), `quod:inputs` (`{ tables, files }`). These must equal the module's `meta`.
+
+Do not invent `quod:` properties; the schema rejects them.
 
 ---
 
@@ -121,9 +134,7 @@ export default async function render({
   d3,            // d3 7.9.0 (injected)
   THREE,         // three 0.169.0 (injected)
   OrbitControls, // three/addons OrbitControls (injected)
-  kit,           // { svg(tag,attrs,text), layout({width,height}), plotStyle(theme,lay),
-                 //   axisTitles(svgEl,{x,y,width,height,lay,theme}), ndMarker(cx,cy,r,theme),
-                 //   tooltip(root,theme), labelCanvas(lines,opts), ND_LABEL }
+  kit,           // shared helpers and controls, below
   onExportReady, // Call once first paint is ready: onExportReady({ kind, element | canvas })
 }) {
   // 1. Draw synchronously / deterministically from data + theme + width/height.
@@ -135,16 +146,39 @@ export default async function render({
 }
 ```
 
-### Mandatory Runtime & Export Rules
-1. **First paint = final screenshot:** No entrance animations, no random jitter/force layouts without a deterministic seed, no state requiring a click to reveal the main message.
-2. **No `fetch()` or external URLs:** Read tables from `data.tables.<name>` and secondary text files (e.g. Newick `.nw`) from `data.files.<key>`. High-density heatmaps may render to an offscreen `<canvas>` and embed `canvas.toDataURL('image/png')` inside `<svg><image href="data:..."/>`.
-3. **PNG export fidelity:** `quod-frame` exports by calling `render()` offscreen at desktop size (`864×500`, `embed: true`, `pixelRatio: 2.4`) and stamping the title + Quod logo + `doi:...` footer externally.
-   - **SVG graphs:** Keep all default-view text, axis titles, legends, and annotations inside `<svg>` (never in floating HTML overlays). Hide interactive control bars when `embed === true` and mark them `data-export-ignore` using native `<button>`/`<select>`/`<input>`.
-   - **WebGL graphs:** Create `new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })`, set `renderer.setPixelRatio(pixelRatio)`, use a fixed default camera, draw all default-view labels/legends/insets inside the WebGL canvas (e.g. a second `THREE.OrthographicCamera` overlay scene with `kit.labelCanvas()` + `CanvasTexture`), and call `renderer.dispose()` + `renderer.forceContextLoss?.()` in `destroy()`.
-4. **Responsive layout (`width`, `height`, `compact`):** Compute margins, row heights, panel orientation (side-by-side desktop vs stacked `compact`), and label abbreviations from `(width, height)` so `1600×1200`, `1920×1080`, and `375×812` never clip or overlap.
-5. **Tooltips & touch:** Always use `kit.tooltip(root, theme)` (which maps touch taps to hover events). Wrap long tokens (`overflowWrap: 'anywhere'`).
-6. **Security:** Insert all data text via `textContent` or `kit.svg(tag, attrs, text)`. **Never use `innerHTML` with data.**
-7. **Observable Plot gotchas:** Pass `label: null` on axes and use `kit.axisTitles(...)` (never Plot's default arrows); use `Plot.ruleX` instead of `tickX` for floor ticks; pass explicit `domain` when adding a below-detection floor.
+### `kit` API (exact; same as SPEC 4.3)
+
+```js
+kit.ND_LABEL                                   // "n.d."
+kit.svg(tag, attrs?, text?)                    // => SVGElement; text is textContent
+kit.layout({ width, height, compact })         // => { top, right, bottom, left, innerW, innerH }
+kit.plotStyle(theme, lay)                      // => Observable Plot style defaults
+kit.axisTitles(svgEl, { x, y, width, height, lay, theme })   // x, y optional
+kit.ndMarker(cx, cy, r, theme)                 // => SVGElement, hollow amber
+kit.labelCanvas(lines, { theme, size, color, font, align, pixelRatio })  // => HTMLCanvasElement
+kit.tooltip(root, theme)                       // => { show(event, lines), hide(), destroy() }; handles touch taps
+kit.ui.controlBar(root, { hint, compact })     // => { el, controlsEl, setHint(text) }
+kit.ui.segmented(parent, { label, options: [{ value, label }], value, onChange })      // => { el, setValue(v) }
+kit.ui.select(parent, { label, options: [{ value, label, marker }], value, onChange }) // => { el, setValue(v), destroy() }
+kit.ui.toggle(parent, { label, checked, onChange })                                    // => { el, setChecked(b) }
+kit.ui.search(parent, { placeholder, options, minChars: 3, onSelect })                 // => { el, clear() }
+```
+Prefer `kit.ui`: put controls in `controlBar(...).controlsEl`, give one terse hint (right-aligned on desktop, below the controls when compact), and call `select.destroy()` in `destroy()`. **Never ship bare browser `<select>`/`<button>` styling.** A preview harness must implement these signatures. Self-made controls (as in the Culex example, written before `kit.ui`) must match the same behaviour and carry `data-export-ignore`.
+
+### Host: sizing, background, fonts, export
+- The host paints the background (`theme.tokens.bg`), bundles the fonts and sizes `root`. Do not paint a page background or load fonts.
+- Desktop height is `clamp(320px, calc(100svh - 400px), 640px)`; `compact` means `width < 640` (test `351×640` in a `375×812` viewport). Also test roots of `1200×750` (viewport `1600×1200`) and `1280×720` (viewport `1920×1080`), and heights 320 and 640.
+- PNG export calls `render()` offscreen at `864×500`, `embed: true`, `pixelRatio: 2.4`, then serialises the SVG (with inlined `@font-face` and computed styles) or reads the WebGL canvas. It drops `data-export-ignore` elements and adds the title, 48 px padding, Quod mark and DOI itself.
+
+### Mandatory Runtime Rules
+1. **First paint = final screenshot:** no entrance animations, no unseeded jitter or force layouts, no click needed to see the message.
+2. **No `fetch()`, CDN or relative imports:** read `data.tables.<name>` and `data.files.<key>`. Dense heatmaps may draw to an offscreen canvas and embed it as `<image href="data:...">`.
+3. **SVG:** default-view text, axis titles, legends and annotations live inside `<svg>`, never in HTML overlays. No control bar when `embed`.
+4. **WebGL:** `new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })`, `setPixelRatio(pixelRatio)`, fixed default camera, labels and legends inside the canvas (orthographic overlay scene with `kit.labelCanvas()` + `CanvasTexture`), and `dispose()` + `forceContextLoss?.()` in `destroy()`.
+5. **Responsive:** derive margins, row heights, panel orientation (side by side vs stacked) and label abbreviations from `(width, height)`.
+6. **Tooltips:** always `kit.tooltip`; wrap long tokens (`overflowWrap: 'anywhere'`).
+7. **Security:** data text only via `textContent` or `kit.svg`. **Never `innerHTML` with data.**
+8. **Observable Plot:** `label: null` on axes plus `kit.axisTitles`; `Plot.ruleX` rather than `tickX` for floor ticks; explicit `domain` when adding a below-detection floor.
 
 ---
 
@@ -164,16 +198,29 @@ export default async function render({
 | `warm` | `#ff9e45` (amber) | `#b36b00` (amber) | **RESERVED: missing / below detection only** |
 
 - **Palette discipline:** Max 4 categorical hues per view (`theme.categorical`); beyond 4, facet or group into `muted`. Diverging scales run `accent3` (loss) → `surface` (neutral) → `cobalt` (gain). **Never use `warm` for a data series.** Missing/below-detection values use hollow amber markers or amber gap tiles and never connect lines through nulls.
-- **Typography:** Display titles = `Newsreader` (400–450, never >500; owned by host frame). Chart labels, ticks, legends, controls = `Schibsted Grotesk` (`theme.tokens.font`, 13 px desktop / 11 px `compact`). Mono (`IBM Plex Mono`, `tabular-nums`) = DOIs, counts, identifiers only.
+- **Typography:** Display titles = `Newsreader` (400–450, never >500; owned by host frame). Chart labels, ticks, legends, controls = `Schibsted Grotesk` (`theme.tokens.font`, 13 px desktop / 11 px `compact`). Mono (`theme.tokens.fontMono`, IBM Plex Mono, `tabular-nums`) = DOIs, counts, identifiers only.
 - **Axis titles:** Real titles with units from the schema, weight 500, `muted`. Centred under x; rotated `-90°` left of y (≥64 px left margin), or set horizontally above the y-axis when `compact`. Never duplicate the frame title inside the chart.
 - **Anti-slop — never include:** pill chips (`border-radius: 999px`) on controls or metadata, glowing `box-shadow` halos, gradient backgrounds/cards, tracked uppercase micro-labels, `01 / 02 / 03` numbering, emoji/hand-drawn UI icons, decorative 3D, placeholder text, or unverified claims.
 
 ---
 
-## 8. Pre-Handoff Verification Checklist
+## 8. Pre-Release Refinement
 
-- [ ] Licence gate passed (`cc_by`/`cc0` preprint + explicit permissive data licence, sources pinned to commit SHA / Zenodo version).
-- [ ] Every CSV validates against its `data/<name>.schema.json`, matches its `data/<name>.json`, has zero imputed zeros, and traces every column to source file/sheet/cells.
-- [ ] Every number in `headlineFinding`, titles, subtitles, captions, and `PROMPT.md` was recomputed from `data/`; non-reproduced numbers are logged in `quod:curationNotes` and never quoted.
-- [ ] Every `graphs/*.js` is self-contained (zero `fetch()`, zero CDN/relative imports, zero `innerHTML` with data, zero hardcoded hex), calls `onExportReady`, and cleans up in `destroy()`.
-- [ ] Visually inspected every graph in **both dark and light** themes at **`1600×1200`, `1920×1080`, and `375×812`** plus exported PNGs (non-blank, zero clipped labels, legible null marks, zero console errors).
+Do this pass after the graphs work, before handoff:
+1. **Controls:** terse right-aligned interaction hint; a dropdown rather than a sprawling button row or slider. Hide disabled or irrelevant controls until they apply.
+2. **Panels:** align panel heights; same axis and tick sizes; generous gap between panels; symmetric panel titles; centre content vertically when it is shorter than the frame.
+3. **Marks:** thin straight connectors rather than curves where they stay clean.
+4. **Copy:** no figure-letter prefixes (`C/D/E`); do not repeat a statistic in both key and chart; no "Quod note" in `preprint.json`; legend words must be true in both themes ("stronger", not "darker").
+5. **Stability:** lock axis scales across toggles and filters; use dedicated transparent hit layers for hover.
+6. **Screenshots:** Playwright captures of **every interaction state, every open dropdown and every tree rooting**, not just the first paint.
+
+---
+
+## 9. Pre-Handoff Verification Checklist
+
+- [ ] Licence gate passed (`cc_by`/`cc0` preprint + explicit permissive data licence, sources pinned to commit SHA / Zenodo version); title checked against the latest version page.
+- [ ] Crate and `preprint.json` validate against `spec/schema/`.
+- [ ] Every CSV validates against its table schema (and matches any JSON twin), has zero imputed zeros, and traces to source file and cells; browser-loaded tables are compact and raw or massive originals are linked in `quod:fullData`.
+- [ ] Every number in `headlineFinding`, titles, subtitles, captions and `PROMPT.md` was recomputed from `data/`; unreproduced numbers are logged in `quod:curationNotes` and never quoted.
+- [ ] Every graph is self-contained (no `fetch()`, imports, `innerHTML` with data or hex), calls `onExportReady`, cleans up in `destroy()`.
+- [ ] Refinement pass done; inspected in **both themes** at **`1600×1200`, `1920×1080`, `375×812`** plus exported PNGs (non-blank, no clipped labels, legible null marks, no console errors).

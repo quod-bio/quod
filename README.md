@@ -1,19 +1,23 @@
 # Quod Open Source v0.1
 
-The open access format for Quod's repository: turn a paper and its data into a public
-Quod page with custom graphs.
+An open toolchain for developers and computational researchers: turn a paper and its data
+into a validated, machine-readable package with an interactive page. A CLI with a local MCP
+server, an open standard and a static viewer.
 
-**Status:** early scaffold. The CLI commands are placeholders and `quod-bio` is not yet on npm.
+**Status:** the [standard](spec/SPEC.md) is at v0.1. The CLI commands are placeholders, the
+viewer is not yet written and `quod-bio` is not yet on npm.
 
-## Layout
+Full documentation lives on [quod.bio](https://quod.bio).
+
+## Toolchain
 
 | Path | Contents | Licence |
 | --- | --- | --- |
-| `spec/` | The Quod standard (RO-Crate profile with Frictionless table schemas) | CC-BY-4.0 |
-| `cli/` | The `quod-bio` command line tool | Apache-2.0 |
+| `cli/` | The `quod-bio` command line tool and MCP server | Apache-2.0 |
+| `spec/` | [The Quod standard](spec/SPEC.md): an RO-Crate profile with Frictionless table schemas | CC-BY-4.0 |
 | `page/` | The static page viewer | Apache-2.0 |
-| `agents/` | Instructions for coding agents | Apache-2.0 |
-| `examples/` | Example datasets and docs | CC-BY-4.0 |
+| `examples/` | Example Quods | CC-BY-4.0 |
+| `agents/` | Optional [authoring guide for AI agents](agents/AGENTS.md) | Apache-2.0 |
 
 ## Planned commands
 
@@ -23,6 +27,7 @@ Quod page with custom graphs.
 | `quod-bio check` | Validate a Quod against the spec |
 | `quod-bio build` | Build the static page |
 | `quod-bio dev` | Preview the page locally |
+| `quod-bio mcp` | Start a local stdio MCP server for this Quod |
 | `quod-bio login` / `logout` | Sign in to or out of quod.bio |
 | `quod-bio publish` | Publish to GitHub Pages or quod.bio |
 
