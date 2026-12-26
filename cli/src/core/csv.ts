@@ -154,7 +154,7 @@ export function castValue(text: string, { type, trueValues = TRUE, falseValues =
 }
 
 /** A Set that is not bounded by V8's ~16.7 million entry limit. */
-class BigSet {
+export class BigSet {
   #sets = [new Set<string>()];
   add(key: string): boolean {
     if (this.#sets.some((set) => set.has(key))) return false;

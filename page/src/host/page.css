@@ -397,6 +397,19 @@ details[open] > summary .q-icon--chevron-right { transform: rotate(90deg); }
   .q-toc__link, .q-toc__more summary { padding-block: 7px; }
 }
 
+/* ---------- Overview, in place of the preprint ---------- */
+
+.q-over { --rail: 288px; --gap: clamp(32px, 5vw, 72px); border-top: 3px solid var(--q-lime); box-shadow: inset 0 1px 0 var(--q-lime-edge); overflow-wrap: anywhere; }
+[data-heading] .q-nav__paper { visibility: hidden; }
+.q-over__kind { margin-bottom: 10px; color: var(--q-muted); font-size: var(--q-xs); }
+.q-over__finding { max-width: 62ch; margin-top: 20px; font: 450 var(--q-lg)/1.4 var(--q-font-display); text-wrap: pretty; }
+.q-over__about { max-width: 68ch; margin-top: 12px; color: var(--q-muted); white-space: pre-line; }
+.q-over__sec { max-width: 68ch; margin-top: 24px; font-size: var(--q-sm); }
+.q-over__sec h2 { margin-bottom: 6px; font: 600 var(--q-sm)/1.2 var(--q-font-sans); }
+.q-over__sec > ul:not(.q-files) { padding-left: 1.1rem; color: var(--q-muted); list-style: disc; }
+.q-over ~ .q-frame { min-height: 0; border-top: 0; box-shadow: none; }
+.q-solo { padding-bottom: 0; }
+
 /* ---------- Visualise ---------- */
 
 /* Graphs are drawn on theme.tokens.bg, so this frame uses it too. */
@@ -466,6 +479,31 @@ html:not(.js) .q-graph__box { display: none; }
 .q-menu__list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 5; min-width: 150px; padding: 4px; border: 1px solid var(--q-rule-strong); border-radius: var(--q-radius); background: var(--q-raised); box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.5); }
 .q-menu__list a { display: flex; justify-content: space-between; gap: 16px; padding: 7px 10px; border-radius: 5px; color: var(--q-ink); font: 500 var(--q-xs)/1.3 var(--q-font-mono); text-decoration: none; }
 .q-menu__list a:hover { background: var(--q-subtle); color: var(--q-link); }
+
+.q-table { padding: 20px 0 32px; border-top: 1px solid var(--q-rule); }
+.q-table__name { margin: 0 0 4px; font: 600 1.0625rem/1.3 var(--q-font-sans); overflow-wrap: anywhere; }
+.q-table > .q-note { margin-bottom: 10px; }
+.q-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 8px; margin-top: 12px; }
+.q-col { min-width: 0; padding: 12px; border: 1px solid var(--q-rule); border-radius: var(--q-radius); background: var(--q-subtle); overflow-wrap: anywhere; }
+.q-col__name { font-size: var(--q-sm); }
+.q-col__type, .q-col__about { color: var(--q-muted); font-size: var(--q-xs); line-height: 1.5; }
+.q-col__about { margin-top: 6px; }
+.q-col__facts { margin-top: 10px; font-size: var(--q-xs); line-height: 1.5; }
+.q-col__facts > div { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 8px; }
+.q-col__facts dt { color: var(--q-muted); }
+.q-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 16px; }
+.q-preview__filter { width: min(240px, 100%); padding: 6px 10px; border: 1px solid var(--q-rule-strong); border-radius: var(--q-radius); background: transparent; color: var(--q-ink); font: 400 var(--q-sm)/1.3 var(--q-font-sans); }
+.q-preview__scroll { flex-basis: 100%; max-height: 360px; overflow: auto; border: 1px solid var(--q-rule); border-radius: var(--q-radius); }
+.q-preview table { width: 100%; border-collapse: collapse; font: 400 var(--q-xs)/1.5 var(--q-font-mono); }
+.q-preview th, .q-preview td { max-width: 32ch; overflow: hidden; padding: 6px 12px; border-bottom: 1px solid var(--q-rule); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.q-preview th { position: sticky; top: 0; background: var(--q-surface); color: var(--q-muted); font-weight: 500; }
+.q-preview th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.q-preview th[aria-sort] { color: var(--q-ink); }
+.q-preview th[aria-sort="ascending"]::after { content: " ↑"; }
+.q-preview th[aria-sort="descending"]::after { content: " ↓"; }
+.q-preview tr:last-child td { border-bottom: 0; }
+.q-null { color: var(--q-muted); }
+.q-table__files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 .q-files li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 5px 0; font-size: var(--q-xs); }
 .q-file { color: var(--q-ink); font: 400 var(--q-xs)/1.4 var(--q-font-mono); text-decoration: none; overflow-wrap: anywhere; }

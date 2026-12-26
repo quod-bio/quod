@@ -4,7 +4,8 @@ import { join } from "node:path";
 export interface PageInput {
   crateDir: string;
   crate: any;
-  preprint: any;
+  /** Absent in a crate without preprint.json. */
+  preprint?: any;
   promptMd: string | undefined;
   /** JSON-LD strings, already safe to place inside a script element. */
   headJsonLd: string[];
@@ -35,7 +36,7 @@ export function emitFallbackPage({ crate, preprint, headJsonLd, basePath }: Page
     "<body>",
     `<h1>${escapeHtml(root.name)}</h1>`,
     `<p><strong>${escapeHtml(root["quod:headlineFinding"])}</strong></p>`,
-    `<p>${escapeHtml(preprint.abstract)}</p>`,
+    `<p>${escapeHtml(preprint?.abstract ?? root.description)}</p>`,
     "<h2>Data</h2>",
     "<ul>",
     ...files.map((id) => `<li><a href="${escapeHtml(id)}">${escapeHtml(id)}</a></li>`),

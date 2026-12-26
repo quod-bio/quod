@@ -360,13 +360,44 @@
         "license",
         "author",
         "publisher",
-        "isBasedOn",
         "hasPart",
         "quod:slug",
         "quod:headlineFinding",
         "quod:attribution",
         "quod:curationNotes"
       ],
+      "if": {
+        "required": [
+          "hasPart"
+        ],
+        "properties": {
+          "hasPart": {
+            "type": "array",
+            "contains": {
+              "type": "object",
+              "required": [
+                "@id"
+              ],
+              "properties": {
+                "@id": {
+                  "const": "preprint.json"
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "isBasedOn"
+        ],
+        "properties": {
+          "isBasedOn": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      },
       "propertyNames": {
         "anyOf": [
           {
@@ -428,7 +459,6 @@
         },
         "isBasedOn": {
           "type": "array",
-          "minItems": 1,
           "items": {
             "$ref": "#/$defs/ref"
           }
@@ -439,34 +469,18 @@
           "items": {
             "$ref": "#/$defs/ref"
           },
-          "allOf": [
-            {
-              "contains": {
-                "type": "object",
-                "required": [
-                  "@id"
-                ],
-                "properties": {
-                  "@id": {
-                    "const": "preprint.json"
-                  }
-                }
-              }
-            },
-            {
-              "contains": {
-                "type": "object",
-                "required": [
-                  "@id"
-                ],
-                "properties": {
-                  "@id": {
-                    "const": "PROMPT.md"
-                  }
-                }
+          "contains": {
+            "type": "object",
+            "required": [
+              "@id"
+            ],
+            "properties": {
+              "@id": {
+                "type": "string",
+                "pattern": "^(preprint\\.json$|data/|graphs/)"
               }
             }
-          ]
+          }
         },
         "quod:slug": {
           "type": "string",

@@ -114,11 +114,10 @@ export function compileLlmsTxt(crate: any, schemas: Schemas): string {
     "## Metadata",
     "",
     "- [RO-Crate](ro-crate-metadata.json): provenance, sources and licences",
-    "- [Preprint](preprint.json): the authors' own text",
+    ...(refIds(root.hasPart).includes("preprint.json") ? ["- [Preprint](preprint.json): the authors' own text"] : []),
     "- [Croissant](croissant.json): machine-readable description of the tables",
-    "",
-    "## Tables",
   ];
+  if (tableNames(crate).length > 0) lines.push("", "## Tables");
   for (const table of tableNames(crate)) {
     lines.push("", `### ${table}`, "", `[data/${table}.csv](data/${table}.csv)`, "");
     for (const { name, type, unit, description } of schemas[table]!.fields) {

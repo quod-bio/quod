@@ -1,6 +1,5 @@
 // A small read-only MCP server: newline-delimited JSON-RPC 2.0 on stdio.
 // Only protocol messages go to stdout.
-import { createHash } from "node:crypto";
 import { createInterface } from "node:readline";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -8,15 +7,13 @@ import pkg from "../../../package.json" with { type: "json" };
 import { authorNames, tableNames } from "../core/compilers.js";
 import { byId, entities, loadCrate, type LoadedCrate } from "../core/crate.js";
 import { castValue, readTable, schemaProblems, type Row, type TableSchema, type Value } from "../core/csv.js";
+import { MAX_DISTINCT, summarizeRows } from "../core/summary.js";
 import { checkCrate } from "../core/validate.js";
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 500;
 const MAX_ROW_BYTES = 65536;
-const MAX_DISTINCT = 10_000;
-const MAX_TOP_VALUES = 5;
-const MAX_VALUE_CHARS = 200;
 
 function open(dir: string): LoadedCrate {
   const loaded = loadCrate(dir);
@@ -45,7 +42,7 @@ function inspectCrate(dir: string) {
   return {
     title: root.name,
     slug: root["quod:slug"],
-    doi: preprint?.doi,
+    ...(preprint?.doi === undefined ? {} : { doi: preprint.doi }),
     license: root.license?.["@id"],
     headline_finding: root["quod:headlineFinding"],
     attribution: root["quod:attribution"],
@@ -136,75 +133,17 @@ function queryTable(dir: string, args: any) {
   };
 }
 
-interface ColumnStats {
-  nonNull: number;
-  nulls: number;
-  /** Distinct values and their counts, keyed so that no entry holds a long string. */
-  values: Map<Value, { value: Value; count: number }>;
-  capped: boolean;
-  min: number;
-  max: number;
-  mean: number;
-}
-
-/** A long string is keyed by its hash and kept only as a preview, which bounds memory and the reply. */
-function distinctEntry(value: Value): [Value, { value: Value; count: number; value_truncated?: true }] {
-  if (typeof value !== "string" || value.length <= MAX_VALUE_CHARS) return [value, { value, count: 0 }];
-  const preview = `${value.slice(0, MAX_VALUE_CHARS).replace(/[\ud800-\udbff]$/, "")}…`;
-  return [`sha256:${createHash("sha256").update(value).digest("hex")}${preview}`, { value: preview, count: 0, value_truncated: true }];
-}
-
 function summarizeTable(dir: string, args: any) {
   const { schema, rows } = table(open(dir), String(args.table), { keys: false });
-  const stats: ColumnStats[] = schema.fields.map(() => ({
-    nonNull: 0, nulls: 0, values: new Map(), capped: false, min: Infinity, max: -Infinity, mean: 0,
-  }));
-  let count = 0;
-  for (const row of rows) {
-    count++;
-    schema.fields.forEach(({ name }, i) => {
-      const column = stats[i]!;
-      const value = row[name]!;
-      if (value === null) return void column.nulls++;
-      column.nonNull++;
-      if (typeof value === "number") {
-        column.min = Math.min(column.min, value);
-        column.max = Math.max(column.max, value);
-        column.mean += (value - column.mean) / column.nonNull;
-      }
-      const [key, entry] = distinctEntry(value);
-      let found = column.values.get(key);
-      if (!found) {
-        if (column.values.size >= MAX_DISTINCT) return void (column.capped = true);
-        column.values.set(key, (found = entry));
-      }
-      found.count++;
-    });
-  }
-  return {
-    table: String(args.table),
-    row_count: count,
-    columns: schema.fields.map(({ name, type, unit }, i) => {
-      const { nonNull, nulls, values, capped, min, max, mean } = stats[i]!;
-      const numeric = type === "integer" || type === "number";
-      return {
-        name, type, unit: unit ?? null,
-        non_null: nonNull, null_count: nulls, distinct_count: values.size, distinct_capped: capped,
-        ...(numeric && nonNull > 0 ? { min, max, mean } : {}),
-        // Ties go to the value that sorts first. Once capped, only the values tracked are ranked.
-        ...(numeric ? {} : {
-          top_values: [...values.values()]
-            .sort((a, b) => b.count - a.count || (String(a.value) < String(b.value) ? -1 : String(a.value) > String(b.value) ? 1 : 0))
-            .slice(0, MAX_TOP_VALUES),
-        }),
-      };
-    }),
-  };
+  return { table: String(args.table), ...summarizeRows(schema, rows) };
 }
 
 function readPreprint(dir: string, { id }: { id?: string }) {
-  const { preprint } = open(dir);
-  if (!preprint) throw new Error("preprint.json is missing or not valid JSON");
+  const { preprint, issues } = open(dir);
+  if (!preprint) {
+    const broken = issues.some((issue) => issue.file === "preprint.json");
+    throw new Error(broken ? "preprint.json is not a readable JSON file" : "this crate has no preprint.json");
+  }
   const flatten = (sections: any[]): any[] => (sections ?? []).flatMap((s) => [s, ...flatten(s.subsections)]);
   const sections = flatten(preprint.sections);
   if (id !== undefined) {
@@ -227,7 +166,7 @@ const tool = (name: string, description: string, properties: object = {}, requir
 });
 
 const TOOLS = [
-  tool("quod_inspect_crate", "Title, DOI, licence, headline finding, authors, curation notes, tables, files and graphs of this Quod."),
+  tool("quod_inspect_crate", "Title, DOI (if it has a preprint), licence, headline finding, authors, curation notes, tables, files and graphs of this Quod."),
   tool("quod_list_tables", "Every table with its row count, primary key and column schema (name, type, unit, description)."),
   tool(
     "quod_query_table",
@@ -283,7 +222,7 @@ function handle(dir: string, method: string, params: any): object {
         protocolVersion: PROTOCOL_VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSIONS[0],
         capabilities: { tools: {} },
         serverInfo: { name: "quod-bio", version: pkg.version },
-        instructions: "Read-only access to one Quod: a paper's text, tables and provenance.",
+        instructions: "Read-only access to one Quod: its tables, provenance and any preprint text.",
       };
     case "ping":
       return {};

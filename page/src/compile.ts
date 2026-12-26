@@ -1,19 +1,23 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readTable, sha256File, type TableSchema } from "../../cli/src/core/csv.js";
+import { readTable, sha256File, type TableSchema, type Value } from "../../cli/src/core/csv.js";
+import { summarizeRows } from "../../cli/src/core/summary.js";
 import { httpUrl } from "./html.js";
 import { buildPrompt } from "./prompt.js";
 import { type PageModel, renderPage } from "./render.js";
-import type { Crate, DataFile, Entity, Graph, Preprint, Table } from "./types.js";
+import type { Crate, DataFile, Entity, Graph, Overview, Preprint, Table } from "./types.js";
+
+/** Rows shown in the preview of each table on a page with no graphs. */
+const PREVIEW_ROWS = 50;
 
 export type PageBundleInput = {
   /** The Quod folder. Its data, graphs and paper figures are read from here. */
   crateDir: string;
   /** Parsed ro-crate-metadata.json, written to the site as given (so a build may add hashes first). */
   crate: Crate;
-  /** Parsed preprint.json. */
-  preprint: Preprint;
+  /** Parsed preprint.json, if the crate has one. */
+  preprint?: Preprint;
   /** Text of PROMPT.md, if the crate has one. */
   promptMd?: string;
   /** JSON-LD for <head>: one object or JSON string, or an array of them. One <script> each. */
@@ -100,7 +104,7 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
   if (!root) throw new Error('The crate has no root dataset ("./").');
   const parts = (root.hasPart as { "@id": string }[]).map((ref) => entities.get(ref["@id"])).filter((entity): entity is Entity => Boolean(entity));
 
-  write("preprint.json", `${JSON.stringify(preprint, null, 2)}\n`);
+  if (preprint) write("preprint.json", `${JSON.stringify(preprint, null, 2)}\n`);
   if (promptMd !== undefined) write("PROMPT.md", promptMd);
   const crateJson = write("ro-crate-metadata.json", `${JSON.stringify(crate, null, 2)}\n`);
 
@@ -148,8 +152,32 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
     if (unknown.length) throw new Error(`graphs/${graph.id}.js: unknown input ${unknown.join(", ")}`);
   }
 
+  // Without graphs the tables are the content, so each gets its statistics and first rows.
+  if (graphs.length === 0) {
+    for (const table of tables) {
+      const path = `data/${table.name}.csv`;
+      const { fields } = table.schema;
+      const preview: Value[][] = [];
+      const rows = function* () {
+        for (const row of readTable(crateFile(crateDir, path), { ...table.schema, primaryKey: undefined }, path)) {
+          if (preview.length < PREVIEW_ROWS) preview.push(fields.map(({ name }) => row[name]!));
+          yield row;
+        }
+      };
+      table.summary = { columns: summarizeRows(table.schema, rows()).columns, preview };
+    }
+  }
+
+  const dataset: Overview = {
+    name: root.name ?? "",
+    authors: [root.author ?? []].flat().map((ref) => entities.get(ref["@id"])?.name ?? ref["@id"]),
+    datePublished: root.datePublished ?? "",
+    description: root.description ?? "",
+    curationNotes: root["quod:curationNotes"] ?? [],
+  };
+
   const paperFiles: PageModel["assets"] = new Map();
-  for (const { path } of [...(preprint.figures ?? []), ...(preprint.supplementary ?? [])]) {
+  for (const { path } of [...(preprint?.figures ?? []), ...(preprint?.supplementary ?? [])]) {
     // A remote path is not fetched or embedded: the page loads nothing from another site.
     if (path && !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(path)) paperFiles.set(path, copy(path));
   }
@@ -172,12 +200,13 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
     makeOneUrl: httpUrl(input.makeOneUrl) ?? "https://quod.bio",
     headJsonLd: [input.headJsonLd ?? []].flat().map((value) => (typeof value === "string" ? JSON.parse(value) : value)),
     preprint,
+    dataset,
     assets: paperFiles,
     graphs,
     tables,
     files,
     fullData: root["quod:fullData"] ?? [],
-    ...buildPrompt({ preprint, tables, graphs, promptMd }),
+    ...buildPrompt({ preprint, dataset, tables, graphs, promptMd }),
   }, crateJson.size));
   return { files: [...written].sort() };
 }

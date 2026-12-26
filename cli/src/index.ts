@@ -12,6 +12,8 @@ import { publish } from "./commands/publish.js";
 interface Command {
   summary: string;
   usage?: string;
+  /** Printed under the summary by `--help`. */
+  details?: string;
   options?: NonNullable<ParseArgsConfig["options"]>;
   run: (dir: string, values: any) => number | Promise<number>;
 }
@@ -22,8 +24,18 @@ const boolean = { type: "boolean" } as const;
 const commands: Record<string, Command> = {
   init: {
     summary: "Start a new Quod from a paper and its data",
-    usage: "init [dir] [--slug <slug>] [--title <title>] [--doi <doi>] [--force]",
-    options: { slug: string, title: string, doi: string, force: boolean },
+    usage: "init [dir] [--from-dir <folder>] [--from-doi <doi>] [--slug <slug>] [--title <title>] [--doi <doi>] [--force]",
+    details: [
+      "Without --from-dir or --from-doi, writes a starter Quod of placeholders, offline.",
+      "",
+      "  --from-dir <folder>  Make a Quod from the .csv files in <folder>, inferring each table schema",
+      "  --from-doi <doi>     Fill in a bioRxiv or medRxiv preprint's metadata (CC BY 4.0 or CC0 only; uses the network)",
+      "  --slug <slug>        The page's address: a-z, 0-9 and hyphens",
+      "  --title <title>      Title (not with --from-doi)",
+      "  --doi <doi>          The starter's placeholder DOI (not with --from-dir or --from-doi)",
+      "  --force              Replace files that are already there",
+    ].join("\n"),
+    options: { slug: string, title: string, doi: string, force: boolean, "from-dir": string, "from-doi": string },
     run: init,
   },
   check: { summary: "Validate a Quod against the spec", usage: "check [dir] [--json]", options: { json: boolean }, run: check },
@@ -83,14 +95,14 @@ async function main(args: string[]): Promise<number> {
     console.error(`Unknown command: ${first}\nRun quod-bio --help for usage.`);
     return 1;
   }
-  const { summary, usage, options, run } = commands[first]!;
+  const { summary, usage, details, options, run } = commands[first]!;
   const { values, positionals } = parseArgs({
     args: rest,
     options: { ...options, help: { type: "boolean", short: "h" } },
     allowPositionals: true,
   });
   if (values.help) {
-    console.log(`Usage: quod-bio ${usage}\n\n${summary}.`);
+    console.log(`Usage: quod-bio ${usage}\n\n${summary}.${details ? `\n\n${details}` : ""}`);
     return 0;
   }
   if (positionals.length > 1) throw new Error(`too many arguments\nUsage: quod-bio ${usage}`);

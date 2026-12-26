@@ -106,7 +106,7 @@ addEventListener("hashchange", () => route());
 
 // ---------- Contents list ----------
 
-{
+if ($(".q-toc")) {
   const toc = $(".q-toc");
   const toggle = $(".q-toc__toggle");
   const more = $(".q-toc__more");
@@ -219,6 +219,53 @@ document.addEventListener("keydown", (event) => {
     $("summary", menu).focus();
   }
 });
+
+// ---------- Table previews: filter and sort the rows that are in the page ----------
+
+for (const preview of $$(".q-preview")) {
+  const body = $("tbody", preview);
+  const rows = $$("tr", body);
+  const heads = $$("th", preview);
+  const note = $(".q-preview__note", preview);
+  const all = note.textContent;
+  const filter = Object.assign(document.createElement("input"), { type: "search", className: "q-preview__filter", placeholder: "Filter these rows" });
+  filter.setAttribute("aria-label", `Filter the rows shown of ${preview.closest("article").querySelector("h4").textContent}`);
+  note.after(filter);
+  filter.addEventListener("input", () => {
+    const needle = filter.value.toLowerCase();
+    let shown = 0;
+    for (const row of rows) {
+      row.hidden = !row.textContent.toLowerCase().includes(needle);
+      if (!row.hidden) shown += 1;
+    }
+    note.textContent = needle ? `${shown} of the ${rows.length} rows shown match` : all;
+  });
+  heads.forEach((head, column) => {
+    const button = Object.assign(document.createElement("button"), { type: "button", textContent: head.textContent });
+    head.replaceChildren(button);
+    const numeric = head.dataset.type === "integer" || head.dataset.type === "number";
+    button.addEventListener("click", () => {
+      const direction = head.getAttribute("aria-sort") === "ascending" ? -1 : 1;
+      for (const other of heads) other.removeAttribute("aria-sort");
+      head.setAttribute("aria-sort", direction > 0 ? "ascending" : "descending");
+      // Missing values stay at the end whichever way the column is sorted.
+      body.append(...[...rows].sort((a, b) => {
+        const [x, y] = [a.cells[column], b.cells[column]];
+        const gap = x.classList.contains("q-null") - y.classList.contains("q-null");
+        if (gap) return gap;
+        return direction * (numeric ? x.textContent - y.textContent : x.textContent.localeCompare(y.textContent));
+      }));
+    });
+  });
+}
+
+// The bar names the dataset only once its own heading is out of view.
+{
+  const heading = $(".q-over h1");
+  if (heading) {
+    new IntersectionObserver(([entry]) => root.toggleAttribute("data-heading", entry.isIntersecting)).observe(heading);
+  }
+}
 
 // ---------- Graphs ----------
 

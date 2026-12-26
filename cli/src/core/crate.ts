@@ -45,8 +45,8 @@ export function loadCrate(directory: string): LoadedCrate {
     if (!stat.isFile()) return void problem(name, "must be a regular file, not a link or folder");
     return readFileSync(path, "utf8");
   };
-  const readJson = (name: string): any => {
-    const text = readFile(name, true);
+  const readJson = (name: string, required = true): any => {
+    const text = readFile(name, required);
     if (text === undefined) return undefined;
     try {
       return JSON.parse(text);
@@ -80,7 +80,8 @@ export function loadCrate(directory: string): LoadedCrate {
   return {
     dir,
     crate: readJson("ro-crate-metadata.json"),
-    preprint: readJson("preprint.json"),
+    // Optional: a dataset-only Quod has none.
+    preprint: readJson("preprint.json", false),
     promptMd: readFile("PROMPT.md", false),
     readme: readFile("README.md", false),
     data: list("data"),

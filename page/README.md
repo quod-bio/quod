@@ -16,6 +16,10 @@ so the same files work at `/` and at `/<repo>/`. Serve the folder over HTTP; `fi
 
 ## Graph sandbox
 
+The page shows only the views a crate has content for: Preprint (with `preprint.json`), Visualise (with graphs)
+and Data. Without a preprint, an overview from the root dataset heads the page. Without graphs, Data gives each
+table column statistics and its first 50 rows, computed at build time.
+
 Graph code is untrusted. Each graph runs in an iframe with exactly `sandbox="allow-scripts"`, so it has an
 opaque origin, and with the Content Security Policy in [the spec](../spec/SPEC.md) (section 4.1).
 

@@ -1,6 +1,6 @@
 # Quod Standard v0.1
 
-A Quod is one paper and its data as a folder: a **Quod Profile of
+A Quod is one paper, or one dataset, as a folder: a **Quod Profile of
 [RO-Crate 1.1](https://w3id.org/ro/crate/1.1)** (`ro-crate-metadata.json`) with
 [Frictionless Table Schemas](https://datapackage.org/standard/table-schema/) for column types and units.
 Profile URI: `https://quod.bio/spec/v0.1`. Licence of this document: CC-BY-4.0.
@@ -31,6 +31,11 @@ graphs/<id>.js             # one self-contained ES module per graph (section 4)
 
 *Informative: a host such as `quod.bio` may enforce its own upload limits at publish time.*
 
+Only `ro-crate-metadata.json` and at least one **content part** are required. A content part is
+`preprint.json`, a file in `data/` or a graph in `graphs/`, so all of these are Quods: a paper with its data and
+figures, a paper's text alone, a figure with its data, or a dataset. `check` requires neither `README.md` nor
+`PROMPT.md`.
+
 ## 2. `ro-crate-metadata.json`
 
 ```json
@@ -47,19 +52,19 @@ graphs/<id>.js             # one self-contained ES module per graph (section 4)
 
 | Property | Value |
 | --- | --- |
-| `name` | Latest preprint title, verbatim |
-| `description` | Plain text, normally the abstract |
-| `datePublished` | `YYYY-MM-DD` of the latest preprint version |
+| `name` | Latest preprint title, verbatim; without a preprint, the title of the dataset |
+| `description` | Plain text, normally the abstract or a description of the dataset |
+| `datePublished` | `YYYY-MM-DD` of the latest preprint version, or of the dataset |
 | `license` | `{"@id": "https://creativecommons.org/licenses/by/4.0/"}` or the CC0 1.0 URI |
-| `author` | `Person` references in paper order |
+| `author` | `Person` references in order of authorship |
 | `publisher` | Reference to an `Organization` |
-| `isBasedOn` | References to the preprint (`ScholarlyArticle`) and every source `Dataset`, each with a licence; source datasets pinned to a commit SHA or record version |
+| `isBasedOn` | References to the preprint (`ScholarlyArticle`) and every source `Dataset`, each with a licence; source datasets pinned to a commit SHA or record version. Required, and not empty, when the crate has `preprint.json`; otherwise optional and may be empty (original data) |
 | `quod:slug` | `^[a-z0-9]+(-[a-z0-9]+)*$` |
 | `quod:headlineFinding` | One verified sentence, at most 260 characters |
 | `quod:attribution` | Footer citation |
 | `quod:curationNotes` | Array of strings: the audit trail |
 | `quod:fullData` | Optional: `[{name, contentSize (bytes), sha256, url, license}]` |
-| `hasPart` | References to `preprint.json`, `PROMPT.md`, every `data/` file and every graph, graphs in display order |
+| `hasPart` | References to `preprint.json` if present, every `data/` file and every graph (graphs in display order), with at least one of these; `PROMPT.md` if present SHOULD be listed |
 
 **Table** (`data/<name>.csv`, `@type: "File"`): `encodingFormat: "text/csv"`,
 `conformsTo: {"@id": "data/<name>.schema.json"}`, `quod:tableName: "<name>"` (`snake_case`), `quod:sources`;
@@ -80,10 +85,12 @@ optional `sha256`; no `conformsTo`.
 `quod:inputs: {"tables": [...], "files": [...]}` naming table names and file keys.
 
 **Conformance** is the JSON Schema plus these checks: `@id`s are unique; every `hasPart` and `conformsTo`
-reference resolves to an entity and a file; every file in `data/` and `graphs/` is in `hasPart`; table names match file names; graph inputs name declared tables and
+reference resolves to an entity and a file; `preprint.json`, if present, and every file in `data/` and `graphs/` are in `hasPart`; table names match file names; graph inputs name declared tables and
 file keys; each module's `meta` matches its entity; CSVs validate against their schemas; twins and hashes match.
 
 ## 3. `preprint.json` (`quod-preprint/1`)
+
+Optional. When present it MUST match this format.
 
 ```json
 { "schema": "quod-preprint/1", "doi": "10.…", "version": "2", "title": "…", "authors": ["Given Family"],
@@ -181,8 +188,8 @@ ship unstyled native controls. All mark their elements `data-export-ignore`; set
 | `<head>` JSON-LD | The RO-Crate, and a [Croissant 1.0](http://mlcommons.org/croissant/1.0) dataset |
 | `<link rel="describedby">` | Points to `ro-crate-metadata.json` |
 | `<link rel="alternate" type="text/markdown">` | Points to `llms.txt` |
-| Static HTML | The paper, headline finding, tables with CSV and schema links, and machine-readable files, readable without JavaScript |
-| `llms.txt` | Title, headline finding, licence, attribution, links to the crate and `preprint.json`, tables with columns and units |
+| Static HTML | The paper (or an overview from the root dataset), headline finding, tables with CSV and schema links, and machine-readable files, readable without JavaScript |
+| `llms.txt` | Title, headline finding, licence, attribution, links to the crate and any `preprint.json`, tables with columns and units |
 | `sha256` | Lowercase hex of each `data/` file, written into the built crate |
 
 | Croissant | From |

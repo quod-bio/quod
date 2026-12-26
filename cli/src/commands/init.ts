@@ -1,10 +1,48 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
-export interface InitOptions { slug?: string; title?: string; doi?: string; force?: boolean }
+import { initImport } from "./init-import.js";
 
-const slugify = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+export interface InitOptions {
+  slug?: string;
+  title?: string;
+  doi?: string;
+  force?: boolean;
+  "from-dir"?: string;
+  "from-doi"?: string;
+}
+
+export const slugify = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+export const isSlug = (text: string) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(text);
+
+/** A file's text, or the path of one to copy. */
+export type Content = string | { copy: string };
+
+/** Writes the files of a new crate. Returns false, having written nothing, if one is already there. */
+export function writeCrate(
+  dir: string,
+  files: Record<string, Content>,
+  force: boolean | undefined,
+  copy: (source: string, target: string) => void = copyFileSync,
+): boolean {
+  // An existing repository's own README and git files are kept, not treated as a clash.
+  const optional = new Set(["README.md", ".gitattributes", ".gitignore"]);
+  const clashes = Object.keys(files).filter((name) => !optional.has(name) && existsSync(join(dir, name)));
+  if (clashes.length > 0 && !force) {
+    console.error(`Not overwriting ${clashes.join(", ")} in ${dir}. Use --force to replace them.`);
+    return false;
+  }
+  for (const [name, content] of Object.entries(files)) {
+    const path = join(dir, name);
+    if (optional.has(name) && existsSync(path) && !(force && name === "README.md")) continue;
+    mkdirSync(dirname(path), { recursive: true });
+    rmSync(path, { force: true });
+    if (typeof content === "string") writeFileSync(path, content);
+    else copy(content.copy, path);
+  }
+  return true;
+}
 
 const GRAPH = {
   id: "overview",
@@ -163,29 +201,18 @@ function template({ slug, title, doi, date }: { slug: string; title: string; doi
   };
 }
 
-export function init(directory: string, { slug, title, doi, force }: InitOptions): number {
+export function init(directory: string, options: InitOptions): number | Promise<number> {
+  if (options["from-dir"] !== undefined || options["from-doi"] !== undefined) return initImport(directory, options);
+  const { slug, title, doi, force } = options;
   const dir = resolve(directory);
   const finalSlug = slug ?? (slugify(basename(dir)) || "my-quod");
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(finalSlug)) throw new Error(`invalid --slug "${slug}": use a-z, 0-9 and single hyphens`);
+  if (!isSlug(finalSlug)) throw new Error(`invalid --slug "${slug}": use a-z, 0-9 and single hyphens`);
   const finalDoi = (doi ?? "10.5555/example").replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:)/i, "");
   if (!/^10\.\d{4,9}\/\S+$/.test(finalDoi)) throw new Error(`invalid --doi "${doi}": expected something like 10.1101/2026.01.01.000000`);
   if (title !== undefined && !title.trim()) throw new Error("--title must not be empty");
 
   const files = template({ slug: finalSlug, title: title ?? "Untitled Quod", doi: finalDoi, date: new Date().toISOString().slice(0, 10) });
-  // An existing repository's own README and git files are kept, not treated as a clash.
-  const optional = new Set(["README.md", ".gitattributes", ".gitignore"]);
-  const clashes = Object.keys(files).filter((name) => !optional.has(name) && existsSync(join(dir, name)));
-  if (clashes.length > 0 && !force) {
-    console.error(`Not overwriting ${clashes.join(", ")} in ${dir}. Use --force to replace them.`);
-    return 1;
-  }
-  for (const [name, content] of Object.entries(files)) {
-    const path = join(dir, name);
-    if (optional.has(name) && existsSync(path) && !(force && name === "README.md")) continue;
-    mkdirSync(dirname(path), { recursive: true });
-    rmSync(path, { force: true });
-    writeFileSync(path, content);
-  }
+  if (!writeCrate(dir, files, force)) return 1;
   console.log(`Created a starter Quod in ${dir}\nNext: quod-bio check, then quod-bio dev`);
   return 0;
 }

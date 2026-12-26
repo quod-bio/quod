@@ -41,7 +41,7 @@ export async function composePng(graph, { title, doi, theme }) {
     createImageBitmap(graph),
     document.fonts.load(titleFont, title),
     document.fonts.load(nameFont, "Quod"),
-    document.fonts.load(doiFont, doi),
+    document.fonts.load(doiFont, doi ?? "Quod"),
   ]);
 
   const canvas = document.createElement("canvas");
@@ -91,7 +91,7 @@ export async function composePng(graph, { title, doi, theme }) {
   if ("letterSpacing" in context) context.letterSpacing = "0px";
   context.textAlign = "right";
   context.fillStyle = tokens.muted;
-  context.fillText(`doi:${doi}`, width - PAD, middle);
+  if (doi) context.fillText(`doi:${doi}`, width - PAD, middle);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("the PNG could not be encoded"))), "image/png");

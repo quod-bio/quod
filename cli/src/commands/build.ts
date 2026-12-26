@@ -92,9 +92,11 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck }: Bu
     }
   }
   const { crate: source, preprint } = loaded;
-  if (!source || !preprint || !byId(source).get("./")) {
+  // preprint.json is optional, but one that is there and cannot be read is never silently left out.
+  const badPreprint = preprint === undefined && loaded.issues.some((issue) => issue.file === "preprint.json");
+  if (!source || badPreprint || !byId(source).get("./")) {
     for (const issue of loaded.issues) console.error(`error  ${formatIssue(issue)}`);
-    throw new Error("cannot build without a readable ro-crate-metadata.json and preprint.json");
+    throw new Error(`cannot build without a readable ro-crate-metadata.json${badPreprint ? " and preprint.json" : ""}`);
   }
   for (const issue of loaded.issues) console.error(`skipped  ${formatIssue(issue)}`);
 
@@ -159,7 +161,7 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck }: Bu
   const input: PageInput = {
     crateDir: loaded.dir,
     crate,
-    preprint,
+    preprint: preprint ?? undefined,
     promptMd: loaded.promptMd,
     headJsonLd: [scriptSafe(crate), scriptSafe(croissant)],
     basePath: base,

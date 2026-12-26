@@ -1,4 +1,4 @@
-import type { Graph, Preprint, Table } from "./types.js";
+import type { Graph, Overview, Preprint, Table } from "./types.js";
 
 /** Where the page is served is only known in the browser, which fills this in. */
 export const PAGE_URL = "{{page_url}}";
@@ -13,27 +13,27 @@ export const CHAT_LINKS = [
 /** The shorter prompt sent in a chat URL. The browser trims `abstract` to keep the URL within limits. */
 export type ChatText = { before: string; abstract: string; after: string };
 
-type Input = { preprint: Preprint; tables: Table[]; graphs: Graph[]; promptMd?: string };
+type Input = { preprint?: Preprint; dataset: Overview; tables: Table[]; graphs: Graph[]; promptMd?: string };
 
-export function buildPrompt({ preprint, tables, graphs, promptMd = "" }: Input): { prompt: string; chat: ChatText } {
+export function buildPrompt({ preprint, dataset, tables, graphs, promptMd = "" }: Input): { prompt: string; chat: ChatText } {
   const values: Record<string, string> = {
-    title: preprint.title,
-    authors: preprint.authors.join(", "),
-    doi: preprint.doi,
-    abstract: preprint.abstract,
+    title: preprint?.title ?? dataset.name,
+    authors: (preprint?.authors ?? dataset.authors).join(", "),
+    ...(preprint ? { doi: preprint.doi } : {}),
+    abstract: preprint?.abstract ?? dataset.description,
     tables: tables.map(({ name, csv, rows, schema }) => `- ${name} (${rows} rows): ${PAGE_URL}${csv.path}\n  Columns: ${
       schema.fields.map((field) => (field.unit ? `${field.name} (${field.unit})` : field.name)).join(", ")}`).join("\n"),
   };
   const paper = [
-    "I want to discuss this paper with you.",
+    `I want to discuss this ${preprint ? "paper" : "dataset"} with you.`,
     "",
     `Title: ${values.title}`,
     `Authors: ${values.authors}`,
-    `DOI: https://doi.org/${values.doi}`,
+    ...(preprint ? [`DOI: https://doi.org/${values.doi}`] : []),
     `Page: ${PAGE_URL}`,
     `Metadata (RO-Crate): ${PAGE_URL}ro-crate-metadata.json`,
     "",
-    "Abstract (the authors' own text):",
+    preprint ? "Abstract (the authors' own text):" : "Description:",
     "",
   ].join("\n");
   const figures = graphs.map(({ title, caption, source }) => `- ${title} (${source}). ${caption}`);
@@ -45,6 +45,9 @@ export function buildPrompt({ preprint, tables, graphs, promptMd = "" }: Input):
     ...(figures.length ? [`Interactive graphs on the page:\n${figures.join("\n")}`] : []),
     ...(starter ? ["---", starter] : []),
   ].join("\n\n");
-  const after = "\n\nThe metadata file lists every table and its columns. Start with a plain account of what the paper found and how strong the evidence is, then take my questions. Do not invent values that are not in the paper or its tables.";
+  const [ask, sources] = preprint
+    ? ["what the paper found and how strong the evidence is", "the paper or its tables"]
+    : ["what the data holds and what it can and cannot show", "its tables"];
+  const after = `\n\nThe metadata file lists every table and its columns. Start with a plain account of ${ask}, then take my questions. Do not invent values that are not in ${sources}.`;
   return { prompt, chat: { before: paper, abstract: values.abstract, after } };
 }

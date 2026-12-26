@@ -1,4 +1,5 @@
-import type { TableSchema } from "../../cli/src/core/csv.js";
+import type { TableSchema, Value } from "../../cli/src/core/csv.js";
+import type { summarizeRows } from "../../cli/src/core/summary.js";
 
 /** An RO-Crate entity. The CLI validates crates against spec/schema before a build, so reads here are loose. */
 export type Entity = { "@id": string; [property: string]: any };
@@ -29,6 +30,17 @@ export type Table = {
   schemaPath: string;
   rows: number;
   schema: TableSchema;
+  /** Column statistics and first rows, computed at build time for a crate with no graphs. */
+  summary?: { columns: ReturnType<typeof summarizeRows>["columns"]; preview: Value[][] };
+};
+
+/** What the root dataset says about a crate that has no preprint.json. */
+export type Overview = {
+  name: string;
+  authors: string[];
+  datePublished: string;
+  description: string;
+  curationNotes: string[];
 };
 
 export type DataFile = { key: string; name: string; path: string; size: number };

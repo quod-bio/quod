@@ -39,6 +39,8 @@ function schemaIssues(file: string, data: any, errors: ErrorObject[]): Issue[] {
       if (e.keyword === "contains") {
         const wanted = (e.parentSchema as any)?.contains ?? (e.schema as any);
         detail = ` ${JSON.stringify(wanted?.properties?.["@id"]?.const ?? wanted?.const ?? wanted ?? "")}`;
+        // The one `contains` on hasPart asks for content, which a pattern says badly.
+        if (e.instancePath.endsWith("/hasPart")) detail = ": preprint.json, a data/ file or a graphs/ module";
       }
       return `${where}: ${e.message}${detail}`;
     });
@@ -87,6 +89,9 @@ export function validateCrate(loaded: LoadedCrate): Report {
   const parts = new Set(refIds(root.hasPart));
   for (const id of parts) resolveRef("./", "hasPart", id, true);
   for (const path of onDisk.keys()) if (!parts.has(path)) fail(path, "file is not listed in the root hasPart");
+  if (!parts.has("preprint.json") && existsSync(join(dir, "preprint.json"))) {
+    fail("preprint.json", "file is not listed in the root hasPart");
+  }
   for (const e of all) {
     const id = String(e["@id"]);
     if (id !== META) for (const target of refIds(e.hasPart)) if (id !== "./") resolveRef(id, "hasPart", target, true);

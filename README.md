@@ -20,6 +20,16 @@ npx quod-bio dev             # preview at http://127.0.0.1:4173
 npx quod-bio build           # write the static site to dist/
 ```
 
+A Quod does not need a paper or graphs. To start from your own files:
+
+```sh
+npx quod-bio init my-data --from-dir ./csvs          # a dataset Quod, with table schemas inferred
+npx quod-bio init my-paper --from-doi 10.1101/...    # a bioRxiv or medRxiv preprint's metadata
+```
+
+The two options combine. `--from-doi` uses the bioRxiv API and needs a CC BY 4.0 or CC0 1.0 preprint. Column
+descriptions, `quod:sources` and the headline finding are left as placeholders for you to replace.
+
 ## Toolchain
 
 | Path | Contents | Licence |

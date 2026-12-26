@@ -2,7 +2,7 @@
 
 Turn a biology preprint and its open supplementary data into a standalone **Quod Paper Package**: a validated RO-Crate with Frictionless table schemas, cleaned data, verified facts, and custom interactive visualisations that run inside `quod-frame` (`sandbox="allow-scripts"`, `connect-src 'none'`).
 
-The normative rules are [`spec/SPEC.md`](../spec/SPEC.md) and [`spec/schema/`](../spec/schema/); this is the working guide.
+The normative rules are [`spec/SPEC.md`](../spec/SPEC.md) and [`spec/schema/`](../spec/schema/); this is the working guide. The standard also allows Quods without `preprint.json` or `graphs/` (SPEC section 1); this playbook covers the full paper package.
 
 ## 1. Output Layout
 
