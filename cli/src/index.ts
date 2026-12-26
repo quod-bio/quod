@@ -6,6 +6,7 @@ import { check } from "./commands/check.js";
 import { dev } from "./commands/dev.js";
 import { init } from "./commands/init.js";
 import { mcp } from "./commands/mcp.js";
+import { publish } from "./commands/publish.js";
 
 interface Command {
   summary: string;
@@ -35,7 +36,16 @@ const commands: Record<string, Command> = {
   mcp: { summary: "Start a local stdio MCP server for this Quod", usage: "mcp [dir]", run: mcp },
   login: { summary: "Sign in to quod.bio" },
   logout: { summary: "Sign out of quod.bio" },
-  publish: { summary: "Publish to GitHub Pages or quod.bio" },
+  publish: {
+    summary: "Publish to GitHub Pages or quod.bio",
+    usage:
+      "publish [dir] --to <github-pages|quod> [--branch <name>] [--remote <name>] [--base <path>] [--workflow] [--dry-run] [--skip-check] [--force]",
+    options: {
+      to: string, branch: string, remote: string, base: string,
+      workflow: boolean, "dry-run": boolean, "skip-check": boolean, force: boolean,
+    },
+    run: publish,
+  },
 };
 
 const help = `quod-bio ${pkg.version}
@@ -51,7 +61,7 @@ Options:
   -h, --help     Show this help
   -v, --version  Show the version
 
-login, logout and publish are not implemented yet.`;
+login, logout and publish --to quod are not implemented yet.`;
 
 async function main(args: string[]): Promise<number> {
   const [first, ...rest] = args;

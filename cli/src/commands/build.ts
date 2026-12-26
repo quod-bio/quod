@@ -174,11 +174,14 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck }: Bu
   return true;
 }
 
+export function normalizeBase(base: string): string {
+  if (!base.endsWith("/")) base += "/";
+  return base.startsWith("/") || /^https?:\/\//.test(base) ? base : `/${base}`;
+}
+
 export async function build(dir: string, options: { out?: string; base?: string; "skip-check"?: boolean }): Promise<number> {
   const out = options.out ?? join(dir, "dist");
-  let base = options.base ?? "/";
-  if (!base.endsWith("/")) base += "/";
-  if (!base.startsWith("/") && !/^https?:\/\//.test(base)) base = `/${base}`;
+  const base = normalizeBase(options.base ?? "/");
   if (!(await buildCrate(dir, { out, base, skipCheck: options["skip-check"] }))) return 1;
   console.log(`built ${resolve(out)}`);
   return 0;
