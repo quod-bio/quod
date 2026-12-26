@@ -1,0 +1,693 @@
+{
+  "@context": [
+    "https://w3id.org/ro/crate/1.1/context",
+    {
+      "quod": "https://quod.bio/ns#"
+    }
+  ],
+  "@graph": [
+    {
+      "@id": "ro-crate-metadata.json",
+      "@type": "CreativeWork",
+      "conformsTo": {
+        "@id": "https://w3id.org/ro/crate/1.1"
+      },
+      "about": {
+        "@id": "./"
+      }
+    },
+    {
+      "@id": "./",
+      "@type": "Dataset",
+      "name": "Phylogenomic relationships and gene content of four forms of the Culex pipiens (Diptera: Culicidae) complex",
+      "description": "The Culex pipiens L. (Diptera: Culicidae) complex includes the main vectors of West Nile virus in temperate regions, yet few studies have compared the genomes of its members. We compared chromosome-scale assemblies of Cx. pipiens form pipiens, Cx. pipiens form molestus Forskål, Cx. pipiens pallens Coquillett and Culex quinquefasciatus Say, using gene models transferred from the Cx. quinquefasciatus annotation and rooting the tree with Culex perexiguus Theobald, a species outside the complex. The rooted tree paired molestus with pipiens and pallens with quinquefasciatus. Only 59% of the four taxon gene trees agreed; of those that disagreed, 1,746 paired molestus with quinquefasciatus and pallens with pipiens, against 1,384 for the other arrangement. Among the best-supported trees, the count was 349 to 184, and loci with intact gene models leaned the same way. In ABBA-BABA tests, molestus shared more derived alleles with quinquefasciatus than pipiens did, and pallens shared more with both forms of Cx. pipiens than quinquefasciatus did, consistent with gene flow between the lineages and Cx. pipiens ancestry in pallens. Transferred models that shared an error produced false shared derived alleles, which moved the root and inflated two tests until we set such loci aside. Most apparent gene absences were the same gene clustered elsewhere, and gene family changes tracked copy loss during transfer. Median protein identity between forms was near 99%, and synteny was conserved. Comparing genomes in this complex will require independent annotation of each genome, plus checks for errors the annotations share.",
+      "datePublished": "2026-10-19",
+      "license": {
+        "@id": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "author": [
+        {
+          "@id": "https://orcid.org/0009-0007-6451-5408"
+        },
+        {
+          "@id": "https://orcid.org/0009-0006-7639-7229"
+        },
+        {
+          "@id": "https://orcid.org/0009-0009-3888-2970"
+        },
+        {
+          "@id": "https://orcid.org/0000-0002-3272-9977"
+        }
+      ],
+      "publisher": {
+        "@id": "https://quod.bio"
+      },
+      "isBasedOn": [
+        {
+          "@id": "https://doi.org/10.64898/2026.07.25.740720"
+        },
+        {
+          "@id": "https://doi.org/10.5281/zenodo.23460827"
+        },
+        {
+          "@id": "https://github.com/tylermaire/cx_pipiens_pangenome/tree/595ca09084bb69f9301fda12d31ac03f41572cd9"
+        }
+      ],
+      "quod:slug": "culex-pipiens-pangenome",
+      "quod:headlineFinding": "Four Culex pipiens mosquito forms fall into two lineages with excess shared genetic variants across them, consistent with gene flow, and most apparent gene absences (91.4% of 792 implied by genes grouped in only one form) are artifacts of copying gene annotations between genomes.",
+      "quod:attribution": "Maire T, Maley E, Miller T, Kosinski K (2026). bioRxiv, version 2. https://doi.org/10.64898/2026.07.25.740720 (CC BY 4.0). Data: https://doi.org/10.5281/zenodo.23460827 (CC BY 4.0). Reformatted by Quod; no values were changed.",
+      "quod:curationNotes": [
+        "1. Preprint licence cc_by: bioRxiv API, latest entry (version 2, 2026-10-19) of 10.64898/2026.07.25.740720. Data licence CC BY 4.0: Zenodo record 23460827 metadata and README_for_Zenodo_record.txt. The GitHub repository LICENSE is MIT and covers code.",
+        "2. Title: the bioRxiv API still returns the version 1 title (\"Pangenome Analysis Reveals Gene Content Variation and Evolutionary Dynamics Across the Culex pipiens Species Complex\") for version 2. The version 2 page (citation_title) and its footnote give a rewritten title, which is used here. datePublished is the version 2 date; version 1 was posted 2026-07-28.",
+        "3. Full text: read from https://www.biorxiv.org/content/10.64898/2026.07.25.740720v2.full in a real browser session. Numeric superscripts were converted to Unicode before text extraction. preprint.json holds the abstract, body sections, end matter and figure/table legends; table bodies, figures and references are not included.",
+        "4. Sources pinned: GitHub tylermaire/cx_pipiens_pangenome tag v3.0, commit 595ca09084bb69f9301fda12d31ac03f41572cd9; Zenodo record 23460827 (version 1 of concept record 23459856). All 119 files under results/ in the Zenodo code zip are identical to that commit, ignoring line endings.",
+        "5. Zenodo's record title and abstract page describe the Journal of Medical Entomology manuscript; it is the same analysis as preprint version 2 (outgroup Cx. perexiguus). Version 1 (outgroup Cx. tarsalis, archive/preprint/) was not used.",
+        "6. Reshapes: form names drop the `Cx_` prefix in table values. gene_positions is derived from the four ingroup GFF3 files: gene features on the three chromosome-scale sequences only (top three sequences by gene count), chromosomes numbered by shared genes with Cx. quinquefasciatus, and mid_bp = (start + end) / 2 (a derived column). Genes on other sequences are omitted. Gene IDs keep the `gene-` prefix.",
+        "7. gene_tree_splits is derived by counting all_gene_trees.nwk; a branch of length 1e-6 is flagged min_length_branch. absence_events keeps 4 of 14 source columns. synteny_pairs drops the alignment identity, skani and free-text columns. inversions drops rel_start, rel_end and first/last gene columns.",
+        "8. No empty cells or imputed values in any table.",
+        "9. Reproduced from the curated tables or their pinned sources: 4,491 / 1,746 / 1,384 gene trees (58.9% agree) and 1,969 / 349 / 184 at UFBoot >= 95; D and weighted block jackknife SE for all four tests on all sites, intact and all loci (recomputed from d_statistics_per_locus.tsv); 792 cloud absences, 91.4% artifact, 2.7% supported, 5.9% weak; 4,195 shell absences, 77.5 / 8.9 / 13.6%; ORF failure percentages by compartment; 10,228 / 3,113 / 264 / 67 orthogroups; anchors, other-chromosome counts and collinearity for all six pairs (recomputed from gene_positions); 535 inversions, 391 clusters, 23 of at least 1 Mb; median protein identity 98.5 to 99.1%.",
+        "10. Copied from the authors' tables and compared with results/manuscript_values.tsv, not recomputed: D on third codon positions, concordance factors, inversion calls.",
+        "11. Not checked and not quoted anywhere in this package (they do appear in the verbatim preprint.json): assembly statistics, BUSCO, CAFE, ANI and alignment identity, repeats, anvi'o and key gene family numbers. No number that was checked failed to reproduce.",
+        "12. Interpretation limits stated by the authors: one assembly per form; ABBA-BABA cannot separate gene flow from ancestral population structure or give its direction; residual shared annotation transfer errors cannot be ruled out. In the graphs, 95% intervals on D are D +/- 1.96 SE, computed for display."
+      ],
+      "quod:fullData": [
+        {
+          "name": "cx_pipiens_pangenome-v3.0_code.zip",
+          "contentSize": 20704526,
+          "sha256": "e0c308216ac50a5811c53381134a62960b4c75124df99e8089546edc8a307d1d",
+          "url": "https://zenodo.org/api/records/23460827/files/cx_pipiens_pangenome-v3.0_code.zip/content",
+          "license": "CC BY 4.0 (data); MIT (code)"
+        },
+        {
+          "name": "cx_pipiens_pangenome_v3.0_01_annotations.tar.gz",
+          "contentSize": 82043966,
+          "sha256": "15c6e8e882958570033497bd9d809b4d89e2c495b1a2d0954d4e745a419b2eaf",
+          "url": "https://zenodo.org/api/records/23460827/files/cx_pipiens_pangenome_v3.0_01_annotations.tar.gz/content",
+          "license": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ],
+      "hasPart": [
+        {
+          "@id": "preprint.json"
+        },
+        {
+          "@id": "PROMPT.md"
+        },
+        {
+          "@id": "data/d_statistics.csv"
+        },
+        {
+          "@id": "data/d_statistics.json"
+        },
+        {
+          "@id": "data/d_statistics.schema.json"
+        },
+        {
+          "@id": "data/tree_support.csv"
+        },
+        {
+          "@id": "data/tree_support.json"
+        },
+        {
+          "@id": "data/tree_support.schema.json"
+        },
+        {
+          "@id": "data/gene_tree_splits.csv"
+        },
+        {
+          "@id": "data/gene_tree_splits.json"
+        },
+        {
+          "@id": "data/gene_tree_splits.schema.json"
+        },
+        {
+          "@id": "data/absence_events.csv"
+        },
+        {
+          "@id": "data/absence_events.json"
+        },
+        {
+          "@id": "data/absence_events.schema.json"
+        },
+        {
+          "@id": "data/orf_by_compartment.csv"
+        },
+        {
+          "@id": "data/orf_by_compartment.json"
+        },
+        {
+          "@id": "data/orf_by_compartment.schema.json"
+        },
+        {
+          "@id": "data/pangenome_compartments.csv"
+        },
+        {
+          "@id": "data/pangenome_compartments.json"
+        },
+        {
+          "@id": "data/pangenome_compartments.schema.json"
+        },
+        {
+          "@id": "data/gene_positions.csv"
+        },
+        {
+          "@id": "data/gene_positions.json"
+        },
+        {
+          "@id": "data/gene_positions.schema.json"
+        },
+        {
+          "@id": "data/synteny_pairs.csv"
+        },
+        {
+          "@id": "data/synteny_pairs.json"
+        },
+        {
+          "@id": "data/synteny_pairs.schema.json"
+        },
+        {
+          "@id": "data/inversions.csv"
+        },
+        {
+          "@id": "data/inversions.json"
+        },
+        {
+          "@id": "data/inversions.schema.json"
+        },
+        {
+          "@id": "data/protein_identity.csv"
+        },
+        {
+          "@id": "data/protein_identity.json"
+        },
+        {
+          "@id": "data/protein_identity.schema.json"
+        },
+        {
+          "@id": "data/tree_intact_loci.nwk"
+        },
+        {
+          "@id": "data/tree_all_loci.nwk"
+        },
+        {
+          "@id": "graphs/shared-alleles.js"
+        },
+        {
+          "@id": "graphs/absence-tests.js"
+        },
+        {
+          "@id": "graphs/synteny-dotplots.js"
+        }
+      ]
+    },
+    {
+      "@id": "https://quod.bio",
+      "@type": "Organization",
+      "name": "Quod"
+    },
+    {
+      "@id": "https://orcid.org/0009-0007-6451-5408",
+      "@type": "Person",
+      "name": "Tyler Maire"
+    },
+    {
+      "@id": "https://orcid.org/0009-0006-7639-7229",
+      "@type": "Person",
+      "name": "Erin Maley"
+    },
+    {
+      "@id": "https://orcid.org/0009-0009-3888-2970",
+      "@type": "Person",
+      "name": "Theresa Miller"
+    },
+    {
+      "@id": "https://orcid.org/0000-0002-3272-9977",
+      "@type": "Person",
+      "name": "Kyle Kosinski"
+    },
+    {
+      "@id": "https://doi.org/10.64898/2026.07.25.740720",
+      "@type": "ScholarlyArticle",
+      "name": "Phylogenomic relationships and gene content of four forms of the Culex pipiens (Diptera: Culicidae) complex",
+      "version": "2",
+      "license": {
+        "@id": "https://creativecommons.org/licenses/by/4.0/"
+      }
+    },
+    {
+      "@id": "https://doi.org/10.5281/zenodo.23460827",
+      "@type": "Dataset",
+      "name": "Zenodo record 23460827 (release v3.0)",
+      "version": "v3.0",
+      "license": {
+        "@id": "https://creativecommons.org/licenses/by/4.0/"
+      }
+    },
+    {
+      "@id": "https://github.com/tylermaire/cx_pipiens_pangenome/tree/595ca09084bb69f9301fda12d31ac03f41572cd9",
+      "@type": "Dataset",
+      "name": "Workflow and small result tables, tag v3.0",
+      "version": "595ca09084bb69f9301fda12d31ac03f41572cd9",
+      "license": "Data CC BY 4.0 (as archived on Zenodo); code MIT"
+    },
+    {
+      "@id": "https://creativecommons.org/licenses/by/4.0/",
+      "@type": "CreativeWork",
+      "name": "CC BY 4.0"
+    },
+    {
+      "@id": "preprint.json",
+      "@type": "File",
+      "name": "Preprint text and metadata",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "PROMPT.md",
+      "@type": "File",
+      "name": "AI assistant starter prompt",
+      "encodingFormat": "text/markdown"
+    },
+    {
+      "@id": "data/d_statistics.csv",
+      "@type": "File",
+      "name": "d_statistics.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/d_statistics.schema.json"
+      },
+      "quod:tableName": "d_statistics",
+      "quod:jsonPath": "data/d_statistics.json",
+      "quod:sources": [
+        {
+          "url": "https://github.com/tylermaire/cx_pipiens_pangenome/blob/595ca09084bb69f9301fda12d31ac03f41572cd9/results/phylo/dstat/d_statistics.tsv",
+          "path": "results/phylo/dstat/d_statistics.tsv",
+          "cells": "all 16 rows",
+          "figure": "Fig. 2d"
+        }
+      ]
+    },
+    {
+      "@id": "data/d_statistics.json",
+      "@type": "File",
+      "name": "d_statistics.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/d_statistics.schema.json",
+      "@type": "File",
+      "name": "d_statistics.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/tree_support.csv",
+      "@type": "File",
+      "name": "tree_support.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/tree_support.schema.json"
+      },
+      "quod:tableName": "tree_support",
+      "quod:jsonPath": "data/tree_support.json",
+      "quod:sources": [
+        {
+          "url": "https://github.com/tylermaire/cx_pipiens_pangenome/blob/595ca09084bb69f9301fda12d31ac03f41572cd9/results/phylo/rooted/rooted_concord.cf.stat",
+          "path": "results/phylo/rooted/rooted_concord.cf.stat",
+          "cells": "branch IDs 6 and 7: gCF, sCF, Label, gN",
+          "figure": "Fig. 2a"
+        }
+      ]
+    },
+    {
+      "@id": "data/tree_support.json",
+      "@type": "File",
+      "name": "tree_support.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/tree_support.schema.json",
+      "@type": "File",
+      "name": "tree_support.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/gene_tree_splits.csv",
+      "@type": "File",
+      "name": "gene_tree_splits.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/gene_tree_splits.schema.json"
+      },
+      "quod:tableName": "gene_tree_splits",
+      "quod:jsonPath": "data/gene_tree_splits.json",
+      "quod:sources": [
+        {
+          "url": "https://github.com/tylermaire/cx_pipiens_pangenome/blob/595ca09084bb69f9301fda12d31ac03f41572cd9/results/phylo/all_gene_trees.nwk",
+          "path": "results/phylo/all_gene_trees.nwk",
+          "cells": "all 7,621 trees, counted by topology, support and branch length",
+          "figure": "Fig. 2b, 2c"
+        }
+      ]
+    },
+    {
+      "@id": "data/gene_tree_splits.json",
+      "@type": "File",
+      "name": "gene_tree_splits.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/gene_tree_splits.schema.json",
+      "@type": "File",
+      "name": "gene_tree_splits.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/absence_events.csv",
+      "@type": "File",
+      "name": "absence_events.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/absence_events.schema.json"
+      },
+      "quod:tableName": "absence_events",
+      "quod:jsonPath": "data/absence_events.json",
+      "quod:sources": [
+        {
+          "url": "https://github.com/tylermaire/cx_pipiens_pangenome/blob/595ca09084bb69f9301fda12d31ac03f41572cd9/results/validation/absence_calls.tsv",
+          "path": "results/validation/absence_calls.tsv",
+          "cells": "all 4,987 rows; columns orthogroup, compartment, absent_from, call",
+          "figure": "Fig. 1d"
+        }
+      ]
+    },
+    {
+      "@id": "data/absence_events.json",
+      "@type": "File",
+      "name": "absence_events.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/absence_events.schema.json",
+      "@type": "File",
+      "name": "absence_events.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/orf_by_compartment.csv",
+      "@type": "File",
+      "name": "orf_by_compartment.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/orf_by_compartment.schema.json"
+      },
+      "quod:tableName": "orf_by_compartment",
+      "quod:jsonPath": "data/orf_by_compartment.json",
+      "quod:sources": [
+        {
+          "url": "https://github.com/tylermaire/cx_pipiens_pangenome/blob/595ca09084bb69f9301fda12d31ac03f41572cd9/results/annotation/transfer_quality_by_compartment.tsv",
+          "path": "results/annotation/transfer_quality_by_compartment.tsv",
+          "cells": "all 12 rows",
+          "figure": "Fig. 1c"
+        }
+      ]
+    },
+    {
+      "@id": "data/orf_by_compartment.json",
+      "@type": "File",
+      "name": "orf_by_compartment.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/orf_by_compartment.schema.json",
+      "@type": "File",
+      "name": "orf_by_compartment.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/pangenome_compartments.csv",
+      "@type": "File",
+      "name": "pangenome_compartments.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/pangenome_compartments.schema.json"
+      },
+      "quod:tableName": "pangenome_compartments",
+      "quod:jsonPath": "data/pangenome_compartments.json",
+      "quod:sources": [
+        {
+          "url": "https://github.com/tylermaire/cx_pipiens_pangenome/blob/595ca09084bb69f9301fda12d31ac03f41572cd9/results/pangenome/pangenome_summary.tsv",
+          "path": "results/pangenome/pangenome_summary.tsv",
+          "cells": "rows core, shell, cloud, outgroup_only",
+          "figure": "Fig. 1a"
+        }
+      ]
+    },
+    {
+      "@id": "data/pangenome_compartments.json",
+      "@type": "File",
+      "name": "pangenome_compartments.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/pangenome_compartments.schema.json",
+      "@type": "File",
+      "name": "pangenome_compartments.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/gene_positions.csv",
+      "@type": "File",
+      "name": "gene_positions.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/gene_positions.schema.json"
+      },
+      "quod:tableName": "gene_positions",
+      "quod:jsonPath": "data/gene_positions.json",
+      "quod:sources": [
+        {
+          "url": "https://zenodo.org/api/records/23460827/files/cx_pipiens_pangenome_v3.0_01_annotations.tar.gz/content",
+          "path": "results/annotation/Cx_quinquefasciatus_liftoff.gff3",
+          "cells": "all `gene` features (ID, seqid, start, end)",
+          "figure": "Fig. 4"
+        },
+        {
+          "url": "https://zenodo.org/api/records/23460827/files/cx_pipiens_pangenome_v3.0_01_annotations.tar.gz/content",
+          "path": "results/annotation/Cx_pallens_liftoff.gff3",
+          "cells": "all `gene` features (ID, seqid, start, end)",
+          "figure": "Fig. 4"
+        },
+        {
+          "url": "https://zenodo.org/api/records/23460827/files/cx_pipiens_pangenome_v3.0_01_annotations.tar.gz/content",
+          "path": "results/annotation/Cx_molestus_liftoff.gff3",
+          "cells": "all `gene` features (ID, seqid, start, end)",
+          "figure": "Fig. 4"
+        },
+        {
+          "url": "https://zenodo.org/api/records/23460827/files/cx_pipiens_pangenome_v3.0_01_annotations.tar.gz/content",
+          "path": "results/annotation/Cx_pipiens_liftoff.gff3",
+          "cells": "all `gene` features (ID, seqid, start, end)",
+          "figure": "Fig. 4"
+        }
+      ]
+    },
+    {
+      "@id": "data/gene_positions.json",
+      "@type": "File",
+      "name": "gene_positions.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/gene_positions.schema.json",
+      "@type": "File",
+      "name": "gene_positions.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/synteny_pairs.csv",
+      "@type": "File",
+      "name": "synteny_pairs.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/synteny_pairs.schema.json"
+      },
+      "quod:tableName": "synteny_pairs",
+      "quod:jsonPath": "data/synteny_pairs.json",
+      "quod:sources": [
+        {
+          "url": "https://github.com/tylermaire/cx_pipiens_pangenome/blob/595ca09084bb69f9301fda12d31ac03f41572cd9/results/synteny/synteny_summary.tsv",
+          "path": "results/synteny/synteny_summary.tsv",
+          "cells": "all 6 rows, gene-anchor columns",
+          "figure": "Fig. 4; Table 3"
+        }
+      ]
+    },
+    {
+      "@id": "data/synteny_pairs.json",
+      "@type": "File",
+      "name": "synteny_pairs.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/synteny_pairs.schema.json",
+      "@type": "File",
+      "name": "synteny_pairs.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/inversions.csv",
+      "@type": "File",
+      "name": "inversions.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/inversions.schema.json"
+      },
+      "quod:tableName": "inversions",
+      "quod:jsonPath": "data/inversions.json",
+      "quod:sources": [
+        {
+          "url": "https://github.com/tylermaire/cx_pipiens_pangenome/blob/595ca09084bb69f9301fda12d31ac03f41572cd9/results/synteny/inversions_detail.tsv",
+          "path": "results/synteny/inversions_detail.tsv",
+          "cells": "all 535 rows",
+          "figure": "Fig. 4"
+        }
+      ]
+    },
+    {
+      "@id": "data/inversions.json",
+      "@type": "File",
+      "name": "inversions.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/inversions.schema.json",
+      "@type": "File",
+      "name": "inversions.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/protein_identity.csv",
+      "@type": "File",
+      "name": "protein_identity.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/protein_identity.schema.json"
+      },
+      "quod:tableName": "protein_identity",
+      "quod:jsonPath": "data/protein_identity.json",
+      "quod:sources": [
+        {
+          "url": "https://github.com/tylermaire/cx_pipiens_pangenome/blob/595ca09084bb69f9301fda12d31ac03f41572cd9/results/phylo/sco_pairwise_identity.tsv",
+          "path": "results/phylo/sco_pairwise_identity.tsv",
+          "cells": "rows for the six ingroup pairs",
+          "figure": "Table 3"
+        }
+      ]
+    },
+    {
+      "@id": "data/protein_identity.json",
+      "@type": "File",
+      "name": "protein_identity.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/protein_identity.schema.json",
+      "@type": "File",
+      "name": "protein_identity.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/tree_intact_loci.nwk",
+      "@type": "File",
+      "name": "Rooted species tree from loci with intact models (Newick)",
+      "encodingFormat": "text/x-nh",
+      "quod:fileKey": "tree_intact_loci",
+      "quod:sources": [
+        {
+          "url": "https://github.com/tylermaire/cx_pipiens_pangenome/blob/595ca09084bb69f9301fda12d31ac03f41572cd9/results/phylo/rooted/rooted_tree.treefile",
+          "path": "results/phylo/rooted/rooted_tree.treefile",
+          "cells": "whole file, unchanged",
+          "figure": "Fig. 2a"
+        }
+      ]
+    },
+    {
+      "@id": "data/tree_all_loci.nwk",
+      "@type": "File",
+      "name": "Species tree from all five-taxon loci (Newick)",
+      "encodingFormat": "text/x-nh",
+      "quod:fileKey": "tree_all_loci",
+      "quod:sources": [
+        {
+          "url": "https://github.com/tylermaire/cx_pipiens_pangenome/blob/595ca09084bb69f9301fda12d31ac03f41572cd9/results/phylo/rooted/first_pass_all_loci_tree.nwk",
+          "path": "results/phylo/rooted/first_pass_all_loci_tree.nwk",
+          "cells": "whole file, unchanged",
+          "figure": "Supp. Table S13"
+        }
+      ]
+    },
+    {
+      "@id": "graphs/shared-alleles.js",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "Which forms share derived alleles across the two lineages",
+      "encodingFormat": "text/javascript",
+      "quod:subtitle": "Left: tree rooted with Cx. perexiguus (topology only). Right: D statistic for four planned tests; a negative value means the first and third form share more. Lines join those pairs.",
+      "quod:caption": "On intact loci, molestus shared more derived alleles with quinquefasciatus than pipiens did, and pallens more with both pipiens forms than quinquefasciatus did.",
+      "quod:sourceFigure": "Fig. 2a, 2d",
+      "quod:kind": "svg",
+      "quod:inputs": {
+        "tables": [
+          "d_statistics",
+          "tree_support"
+        ],
+        "files": [
+          "tree_intact_loci",
+          "tree_all_loci"
+        ]
+      }
+    },
+    {
+      "@id": "graphs/absence-tests.js",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "Most apparent gene absences are annotation transfer artifacts",
+      "encodingFormat": "text/javascript",
+      "quod:subtitle": "Each square is one implied absence: a gene group and a form that seems to lack it, tested by gene ID and alignment. Right: share of transferred models with no valid open reading frame.",
+      "quod:caption": "Of 792 absences implied by cloud (one-form) groups, 91.4% were artifacts and 2.7% supported an absence. Broken transferred models piled up outside the core.",
+      "quod:sourceFigure": "Fig. 1c, 1d",
+      "quod:kind": "svg",
+      "quod:inputs": {
+        "tables": [
+          "absence_events",
+          "orf_by_compartment"
+        ],
+        "files": []
+      }
+    },
+    {
+      "@id": "graphs/synteny-dotplots.js",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "Gene order is conserved across the three chromosomes",
+      "encodingFormat": "text/javascript",
+      "quod:subtitle": "Each dot is a gene shared by two assemblies, at its position in both (chr1 to chr3 end to end). Colour: chromosome on the x axis. Dots off the diagonal are on a different chromosome.",
+      "quod:caption": "Between 12,809 and 15,259 shared genes per pair lay on homologous chromosomes, and 83.1–88.1% of them were collinear.",
+      "quod:sourceFigure": "Fig. 4",
+      "quod:kind": "svg",
+      "quod:inputs": {
+        "tables": [
+          "gene_positions",
+          "synteny_pairs",
+          "inversions"
+        ],
+        "files": []
+      }
+    }
+  ]
+}

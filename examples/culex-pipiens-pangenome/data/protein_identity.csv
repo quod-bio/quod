@@ -1,0 +1,7 @@
+form_a,form_b,n_loci,median_identity
+molestus,pallens,9114,0.98875
+molestus,pipiens,9117,0.99096
+molestus,quinquefasciatus,9124,0.98688
+pallens,pipiens,9121,0.98813
+pallens,quinquefasciatus,9124,0.99096
+pipiens,quinquefasciatus,9126,0.98518

@@ -1,0 +1,38 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "form",
+    "compartment"
+  ],
+  "fields": [
+    {
+      "name": "form",
+      "type": "string",
+      "description": "Form annotated by Liftoff transfer."
+    },
+    {
+      "name": "compartment",
+      "type": "string",
+      "description": "core, shell, cloud or unassigned."
+    },
+    {
+      "name": "n_models",
+      "type": "integer",
+      "description": "Kept transferred models in the compartment."
+    },
+    {
+      "name": "n_invalid_orf",
+      "type": "integer",
+      "description": "Models Liftoff flagged as lacking a valid open reading frame."
+    },
+    {
+      "name": "pct_invalid_orf",
+      "type": "number",
+      "description": "Share without a valid open reading frame.",
+      "unit": "%"
+    }
+  ]
+}

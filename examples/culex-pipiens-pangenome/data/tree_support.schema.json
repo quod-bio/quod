@@ -1,0 +1,39 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "clade"
+  ],
+  "fields": [
+    {
+      "name": "clade",
+      "type": "string",
+      "description": "Sister pair on the rooted tree from intact loci."
+    },
+    {
+      "name": "gcf",
+      "type": "number",
+      "description": "Gene concordance factor.",
+      "unit": "%"
+    },
+    {
+      "name": "scf",
+      "type": "number",
+      "description": "Site concordance factor (100 sampled quartets).",
+      "unit": "%"
+    },
+    {
+      "name": "ufboot",
+      "type": "integer",
+      "description": "Ultrafast bootstrap support.",
+      "unit": "%"
+    },
+    {
+      "name": "n_gene_trees",
+      "type": "integer",
+      "description": "Gene trees decisive for the branch."
+    }
+  ]
+}

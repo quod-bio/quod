@@ -1,0 +1,32 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "form_a",
+    "form_b"
+  ],
+  "fields": [
+    {
+      "name": "form_a",
+      "type": "string",
+      "description": "First form."
+    },
+    {
+      "name": "form_b",
+      "type": "string",
+      "description": "Second form."
+    },
+    {
+      "name": "n_loci",
+      "type": "integer",
+      "description": "Single-copy trimmed alignments compared."
+    },
+    {
+      "name": "median_identity",
+      "type": "number",
+      "description": "Median pairwise protein identity (fraction)."
+    }
+  ]
+}

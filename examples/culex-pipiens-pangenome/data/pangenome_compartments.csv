@@ -1,0 +1,5 @@
+compartment,n_orthogroups,n_genes_ingroup
+core,10228,47170
+shell,3113,8670
+cloud,264,303
+outgroup_only,67,0

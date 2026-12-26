@@ -1,0 +1,33 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "gene_id",
+    "form"
+  ],
+  "fields": [
+    {
+      "name": "gene_id",
+      "type": "string",
+      "description": "GFF3 gene ID; Liftoff keeps the Cx. quinquefasciatus reference identifier."
+    },
+    {
+      "name": "form",
+      "type": "string",
+      "description": "Assembly: quinquefasciatus, pallens, molestus or pipiens."
+    },
+    {
+      "name": "chr",
+      "type": "integer",
+      "description": "Homologous chromosome 1-3, numbered after Cx. quinquefasciatus. Genes on other sequences are omitted."
+    },
+    {
+      "name": "mid_bp",
+      "type": "number",
+      "description": "Gene midpoint, (start + end) / 2, on the deposited strand.",
+      "unit": "bp"
+    }
+  ]
+}

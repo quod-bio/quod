@@ -1,0 +1,13 @@
+form,compartment,n_models,n_invalid_orf,pct_invalid_orf
+pallens,core,11602,2791,24.06
+pallens,shell,2029,991,48.84
+pallens,cloud,25,21,84.0
+pallens,unassigned,450,438,97.33
+molestus,core,11610,3190,27.48
+molestus,shell,1867,1024,54.85
+molestus,cloud,23,19,82.61
+molestus,unassigned,626,609,97.28
+pipiens,core,11679,3120,26.71
+pipiens,shell,2282,1138,49.87
+pipiens,cloud,34,26,76.47
+pipiens,unassigned,494,484,97.98

@@ -1,0 +1,7 @@
+sample1,sample2,n_anchors,n_other_chromosome,pct_other_chromosome,pct_collinear,n_inversions,max_inversion_bp
+quinquefasciatus,pallens,14210,1950,12.07,85.38,77,1814500
+quinquefasciatus,molestus,13762,2135,13.43,83.82,112,1249637
+quinquefasciatus,pipiens,15259,1694,9.99,88.07,49,1421135
+pallens,molestus,12809,1946,13.19,83.07,129,1624597
+pallens,pipiens,13879,1801,11.49,87.87,59,1660442
+molestus,pipiens,13554,1962,12.65,85.39,109,1272932

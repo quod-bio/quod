@@ -1,0 +1,17 @@
+test,locus_set,site_class,p1,p2,p3,n_loci,n_blocks,n_sites,abba,baba,bbaa,d,se,z,p_bonferroni
+T1,all_loci,all_sites,pallens,quinquefasciatus,pipiens,6846,115,10147478,27689,193190,61675,-0.74928,0.02848,-26.313,5.441e-152
+T2,all_loci,all_sites,pallens,quinquefasciatus,molestus,6846,115,10147478,30727,187601,57176,-0.71852,0.02937,-24.466,1.368e-131
+T3,all_loci,all_sites,molestus,pipiens,pallens,6846,115,10147478,60436,60079,69503,0.00296,0.07148,0.041,1.000e+00
+T4,all_loci,all_sites,molestus,pipiens,quinquefasciatus,6846,115,10147478,29447,36983,202250,-0.11344,0.01868,-6.074,5.004e-09
+T1,all_loci,third_positions,pallens,quinquefasciatus,pipiens,6846,115,3382490,22125,80629,49918,-0.56936,0.03547,-16.052,2.220e-57
+T2,all_loci,third_positions,pallens,quinquefasciatus,molestus,6846,115,3382490,24627,77872,46201,-0.51947,0.0372,-13.964,1.036e-43
+T3,all_loci,third_positions,molestus,pipiens,pallens,6846,115,3382490,34174,35333,46615,-0.01667,0.0412,-0.405,1.000e+00
+T4,all_loci,third_positions,molestus,pipiens,quinquefasciatus,6846,115,3382490,23736,29999,94051,-0.11655,0.01702,-6.85,2.963e-11
+T1,intact_loci,all_sites,pallens,quinquefasciatus,pipiens,4592,112,6759138,15908,25576,38940,-0.23305,0.03221,-7.235,1.866e-12
+T2,intact_loci,all_sites,pallens,quinquefasciatus,molestus,4592,112,6759138,18293,24110,35939,-0.13718,0.04096,-3.349,3.239e-03
+T3,intact_loci,all_sites,molestus,pipiens,pallens,4592,112,6759138,18336,19889,33396,-0.04063,0.01679,-2.42,6.212e-02
+T4,intact_loci,all_sites,molestus,pipiens,quinquefasciatus,4592,112,6759138,16414,21771,41077,-0.14029,0.01914,-7.328,9.334e-13
+T1,intact_loci,third_positions,pallens,quinquefasciatus,pipiens,4592,112,2253045,13152,20848,32207,-0.22635,0.02829,-8.001,4.922e-15
+T2,intact_loci,third_positions,pallens,quinquefasciatus,molestus,4592,112,2253045,15073,19668,29679,-0.13226,0.03862,-3.425,2.464e-03
+T3,intact_loci,third_positions,molestus,pipiens,pallens,4592,112,2253045,15361,16752,26964,-0.04332,0.01551,-2.792,2.094e-02
+T4,intact_loci,third_positions,molestus,pipiens,quinquefasciatus,4592,112,2253045,13854,18285,33087,-0.13787,0.01842,-7.485,2.864e-13

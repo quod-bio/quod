@@ -1,0 +1,8 @@
+[
+{"sample1":"quinquefasciatus","sample2":"pallens","n_anchors":14210,"n_other_chromosome":1950,"pct_other_chromosome":12.07,"pct_collinear":85.38,"n_inversions":77,"max_inversion_bp":1814500},
+{"sample1":"quinquefasciatus","sample2":"molestus","n_anchors":13762,"n_other_chromosome":2135,"pct_other_chromosome":13.43,"pct_collinear":83.82,"n_inversions":112,"max_inversion_bp":1249637},
+{"sample1":"quinquefasciatus","sample2":"pipiens","n_anchors":15259,"n_other_chromosome":1694,"pct_other_chromosome":9.99,"pct_collinear":88.07,"n_inversions":49,"max_inversion_bp":1421135},
+{"sample1":"pallens","sample2":"molestus","n_anchors":12809,"n_other_chromosome":1946,"pct_other_chromosome":13.19,"pct_collinear":83.07,"n_inversions":129,"max_inversion_bp":1624597},
+{"sample1":"pallens","sample2":"pipiens","n_anchors":13879,"n_other_chromosome":1801,"pct_other_chromosome":11.49,"pct_collinear":87.87,"n_inversions":59,"max_inversion_bp":1660442},
+{"sample1":"molestus","sample2":"pipiens","n_anchors":13554,"n_other_chromosome":1962,"pct_other_chromosome":12.65,"pct_collinear":85.39,"n_inversions":109,"max_inversion_bp":1272932}
+]

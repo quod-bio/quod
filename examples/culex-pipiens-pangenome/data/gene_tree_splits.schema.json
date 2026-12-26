@@ -1,0 +1,33 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "split",
+    "ufboot",
+    "min_length_branch"
+  ],
+  "fields": [
+    {
+      "name": "split",
+      "type": "string",
+      "description": "Unrooted four-taxon topology of a gene tree (the two sister pairs)."
+    },
+    {
+      "name": "ufboot",
+      "type": "integer",
+      "description": "Ultrafast bootstrap support of the internal branch."
+    },
+    {
+      "name": "min_length_branch",
+      "type": "boolean",
+      "description": "Internal branch at IQ-TREE's minimum length (1e-6)."
+    },
+    {
+      "name": "n_gene_trees",
+      "type": "integer",
+      "description": "Gene trees with this topology, support and flag (counted from all_gene_trees.nwk)."
+    }
+  ]
+}

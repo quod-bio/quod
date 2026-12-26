@@ -1,0 +1,8 @@
+[
+{"form_a":"molestus","form_b":"pallens","n_loci":9114,"median_identity":0.98875},
+{"form_a":"molestus","form_b":"pipiens","n_loci":9117,"median_identity":0.99096},
+{"form_a":"molestus","form_b":"quinquefasciatus","n_loci":9124,"median_identity":0.98688},
+{"form_a":"pallens","form_b":"pipiens","n_loci":9121,"median_identity":0.98813},
+{"form_a":"pallens","form_b":"quinquefasciatus","n_loci":9124,"median_identity":0.99096},
+{"form_a":"pipiens","form_b":"quinquefasciatus","n_loci":9126,"median_identity":0.98518}
+]

@@ -1,0 +1,26 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "compartment"
+  ],
+  "fields": [
+    {
+      "name": "compartment",
+      "type": "string",
+      "description": "core, shell, cloud or outgroup_only."
+    },
+    {
+      "name": "n_orthogroups",
+      "type": "integer",
+      "description": "Orthogroups in the compartment."
+    },
+    {
+      "name": "n_genes_ingroup",
+      "type": "integer",
+      "description": "Ingroup genes (one protein per gene) in the compartment."
+    }
+  ]
+}

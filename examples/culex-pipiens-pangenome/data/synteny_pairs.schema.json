@@ -1,0 +1,55 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "sample1",
+    "sample2"
+  ],
+  "fields": [
+    {
+      "name": "sample1",
+      "type": "string",
+      "description": "Form on the x axis."
+    },
+    {
+      "name": "sample2",
+      "type": "string",
+      "description": "Form on the y axis."
+    },
+    {
+      "name": "n_anchors",
+      "type": "integer",
+      "description": "Shared genes on homologous chromosomes 1-3."
+    },
+    {
+      "name": "n_other_chromosome",
+      "type": "integer",
+      "description": "Shared genes on a non-homologous chromosome in one of the two."
+    },
+    {
+      "name": "pct_other_chromosome",
+      "type": "number",
+      "description": "Share of shared genes on a non-homologous chromosome.",
+      "unit": "%"
+    },
+    {
+      "name": "pct_collinear",
+      "type": "number",
+      "description": "Anchors on the longest increasing run, pooled over chromosomes.",
+      "unit": "%"
+    },
+    {
+      "name": "n_inversions",
+      "type": "integer",
+      "description": "Inversions (at least 3 anchors, at least 100 kb)."
+    },
+    {
+      "name": "max_inversion_bp",
+      "type": "integer",
+      "description": "Largest inversion span.",
+      "unit": "bp"
+    }
+  ]
+}

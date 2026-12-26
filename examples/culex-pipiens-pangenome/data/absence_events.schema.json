@@ -1,0 +1,32 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "orthogroup",
+    "absent_from"
+  ],
+  "fields": [
+    {
+      "name": "orthogroup",
+      "type": "string",
+      "description": "OrthoFinder orthogroup ID."
+    },
+    {
+      "name": "compartment",
+      "type": "string",
+      "description": "cloud (genes from one form) or shell (two or three)."
+    },
+    {
+      "name": "absent_from",
+      "type": "string",
+      "description": "Form that the orthogroup implies lacks the gene."
+    },
+    {
+      "name": "call",
+      "type": "string",
+      "description": "clustered_elsewhere or unannotated_locus (artifacts); absent or paralog_only (supported); weak."
+    }
+  ]
+}

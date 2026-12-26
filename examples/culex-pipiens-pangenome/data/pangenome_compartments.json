@@ -1,0 +1,6 @@
+[
+{"compartment":"core","n_orthogroups":10228,"n_genes_ingroup":47170},
+{"compartment":"shell","n_orthogroups":3113,"n_genes_ingroup":8670},
+{"compartment":"cloud","n_orthogroups":264,"n_genes_ingroup":303},
+{"compartment":"outgroup_only","n_orthogroups":67,"n_genes_ingroup":0}
+]

@@ -1,0 +1,62 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "sample1",
+    "sample2",
+    "chr",
+    "start_bp"
+  ],
+  "fields": [
+    {
+      "name": "sample1",
+      "type": "string",
+      "description": "Reference form of the comparison (coordinates are on this assembly)."
+    },
+    {
+      "name": "sample2",
+      "type": "string",
+      "description": "Other form."
+    },
+    {
+      "name": "chr",
+      "type": "integer",
+      "description": "Homologous chromosome 1-3."
+    },
+    {
+      "name": "start_bp",
+      "type": "integer",
+      "description": "Midpoint of the first anchor gene on sample1.",
+      "unit": "bp"
+    },
+    {
+      "name": "end_bp",
+      "type": "integer",
+      "description": "Midpoint of the last anchor gene on sample1.",
+      "unit": "bp"
+    },
+    {
+      "name": "span_bp",
+      "type": "integer",
+      "description": "Span on sample1.",
+      "unit": "bp"
+    },
+    {
+      "name": "n_genes",
+      "type": "integer",
+      "description": "Anchor genes in the run."
+    },
+    {
+      "name": "cluster",
+      "type": "integer",
+      "description": "Recurrence cluster (Jaccard >= 0.5 of anchor genes across pairs)."
+    },
+    {
+      "name": "n_pairs_in_cluster",
+      "type": "integer",
+      "description": "Genome pairs in the recurrence cluster."
+    }
+  ]
+}

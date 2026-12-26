@@ -1,0 +1,14 @@
+[
+{"form":"pallens","compartment":"core","n_models":11602,"n_invalid_orf":2791,"pct_invalid_orf":24.06},
+{"form":"pallens","compartment":"shell","n_models":2029,"n_invalid_orf":991,"pct_invalid_orf":48.84},
+{"form":"pallens","compartment":"cloud","n_models":25,"n_invalid_orf":21,"pct_invalid_orf":84.0},
+{"form":"pallens","compartment":"unassigned","n_models":450,"n_invalid_orf":438,"pct_invalid_orf":97.33},
+{"form":"molestus","compartment":"core","n_models":11610,"n_invalid_orf":3190,"pct_invalid_orf":27.48},
+{"form":"molestus","compartment":"shell","n_models":1867,"n_invalid_orf":1024,"pct_invalid_orf":54.85},
+{"form":"molestus","compartment":"cloud","n_models":23,"n_invalid_orf":19,"pct_invalid_orf":82.61},
+{"form":"molestus","compartment":"unassigned","n_models":626,"n_invalid_orf":609,"pct_invalid_orf":97.28},
+{"form":"pipiens","compartment":"core","n_models":11679,"n_invalid_orf":3120,"pct_invalid_orf":26.71},
+{"form":"pipiens","compartment":"shell","n_models":2282,"n_invalid_orf":1138,"pct_invalid_orf":49.87},
+{"form":"pipiens","compartment":"cloud","n_models":34,"n_invalid_orf":26,"pct_invalid_orf":76.47},
+{"form":"pipiens","compartment":"unassigned","n_models":494,"n_invalid_orf":484,"pct_invalid_orf":97.98}
+]

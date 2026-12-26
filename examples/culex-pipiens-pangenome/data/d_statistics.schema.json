@@ -1,0 +1,93 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "test",
+    "locus_set",
+    "site_class"
+  ],
+  "fields": [
+    {
+      "name": "test",
+      "type": "string",
+      "description": "Planned test T1-T4 (column `test`)."
+    },
+    {
+      "name": "locus_set",
+      "type": "string",
+      "description": "all_loci or intact_loci (loci whose four ingroup gene models are intact)."
+    },
+    {
+      "name": "site_class",
+      "type": "string",
+      "description": "all_sites or third_positions (third codon positions)."
+    },
+    {
+      "name": "p1",
+      "type": "string",
+      "description": "Form P1 in D(P1, P2; P3); outgroup is Cx. perexiguus."
+    },
+    {
+      "name": "p2",
+      "type": "string",
+      "description": "Form P2."
+    },
+    {
+      "name": "p3",
+      "type": "string",
+      "description": "Form P3."
+    },
+    {
+      "name": "n_loci",
+      "type": "integer",
+      "description": "Five-taxon loci used."
+    },
+    {
+      "name": "n_blocks",
+      "type": "integer",
+      "description": "5 Mb jackknife windows of the reference assembly."
+    },
+    {
+      "name": "n_sites",
+      "type": "integer",
+      "description": "Sites examined."
+    },
+    {
+      "name": "abba",
+      "type": "integer",
+      "description": "ABBA sites (derived allele in P2 and P3)."
+    },
+    {
+      "name": "baba",
+      "type": "integer",
+      "description": "BABA sites (derived allele in P1 and P3)."
+    },
+    {
+      "name": "bbaa",
+      "type": "integer",
+      "description": "BBAA sites (derived allele in P1 and P2)."
+    },
+    {
+      "name": "d",
+      "type": "number",
+      "description": "D = (ABBA - BABA)/(ABBA + BABA). Negative: P1 and P3 share more derived alleles."
+    },
+    {
+      "name": "se",
+      "type": "number",
+      "description": "Weighted block jackknife standard error of D."
+    },
+    {
+      "name": "z",
+      "type": "number",
+      "description": "Z = D/SE."
+    },
+    {
+      "name": "p_bonferroni",
+      "type": "number",
+      "description": "Two-sided P, Bonferroni-corrected for the four tests."
+    }
+  ]
+}
