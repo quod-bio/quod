@@ -1,4 +1,4 @@
-import { createReadStream, lstatSync, mkdtempSync, rmSync, statSync, watch, type FSWatcher } from "node:fs";
+import { createReadStream, lstatSync, mkdtempSync, readdirSync, rmSync, statSync, watch, type FSWatcher } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
@@ -19,6 +19,29 @@ const TYPES: Record<string, string> = {
 
 const ROOT_FILES = new Set(["ro-crate-metadata.json", "preprint.json", "PROMPT.md", "README.md", "data", "graphs"]);
 
+/**
+ * The size and write time of everything watched. Windows also reports a file merely being read, as each
+ * build does, so an event alone does not mean anything changed.
+ */
+function fingerprint(dir: string): string {
+  const seen: string[] = [];
+  const visit = (name: string) => {
+    const stat = lstatSync(join(dir, name), { throwIfNoEntry: false });
+    if (!stat) return;
+    if (!stat.isDirectory()) return void seen.push(`${name} ${stat.size} ${stat.mtimeMs}`);
+    seen.push(name);
+    for (const child of readdirSync(join(dir, name)).sort()) visit(`${name}/${child}`);
+  };
+  for (const name of ROOT_FILES) {
+    try {
+      visit(name);
+    } catch {
+      seen.push(`${name} unreadable ${Date.now()}`); // Changed under our feet: rebuild.
+    }
+  }
+  return seen.join("\n");
+}
+
 export async function dev(directory: string, { port = "4173" }: { port?: string }): Promise<number> {
   const number = Number(port);
   if (!Number.isInteger(number) || number < 0 || number > 65535) throw new Error(`invalid --port "${port}"`);
@@ -29,7 +52,10 @@ export async function dev(directory: string, { port = "4173" }: { port?: string 
   const temp = mkdtempSync(join(tmpdir(), "quod-dev-"));
   let current: string | undefined;
   let builds = 0;
+  let built: string | undefined;
   async function rebuild(): Promise<void> {
+    // Taken before the build reads, so an edit made during it still counts as a change.
+    built = fingerprint(dir);
     const out = join(temp, String(++builds));
     try {
       if (await buildCrate(dir, { out })) {
@@ -73,7 +99,7 @@ export async function dev(directory: string, { port = "4173" }: { port?: string 
   let queue = Promise.resolve();
   const changed = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => (queue = queue.then(rebuild)), 100);
+    timer = setTimeout(() => (queue = queue.then(() => (fingerprint(dir) === built ? undefined : rebuild()))), 100);
   };
   // Folders, not files, are watched: editors often save by renaming over the file.
   const folders = new Map<string, FSWatcher>();

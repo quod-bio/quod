@@ -23,8 +23,18 @@ export async function publishGitHubPages(dir: string, options: PublishOptions): 
   if (!github && !options.base) {
     throw new Error(`remote "${remote}" is not a github.com repository; pass --base <path> to publish to it anyway`);
   }
-  const base = options.base ? normalizeBase(options.base) : pagesBase(github!);
-  const url = github ? pagesUrl(github) : "unknown (not a github.com remote)";
+  // Looked up before building: a custom domain on the branch changes where the site is served from.
+  let published: Published = {};
+  try {
+    published = readBranch(root, pushUrl, ref);
+  } catch (error) {
+    // A dry run works offline; a real publish cannot.
+    if (!options["dry-run"]) throw error;
+    console.error(`warning  could not read ${remote}/${branch}: ${(error as Error).message}`);
+  }
+  const { domain } = published;
+  const base = options.base ? normalizeBase(options.base) : domain ? "/" : pagesBase(github!);
+  const url = domain ? `https://${domain}/` : github ? pagesUrl(github) : "unknown (not a github.com remote)";
 
   const temp = mkdtempSync(join(tmpdir(), "quod-publish-"));
   try {
@@ -52,7 +62,7 @@ export async function publishGitHubPages(dir: string, options: PublishOptions): 
       return 0;
     }
 
-    if (!commitAndPush({ root, site, files, temp, remote, pushUrl, ref, force: options.force })) {
+    if (!commitAndPush({ root, site, files, temp, remote, ref, published, force: options.force })) {
       console.log(`${remote}/${branch} is already up to date`);
     } else {
       console.log(`published to ${remote}/${branch}`);
@@ -71,31 +81,53 @@ interface Push {
   files: string[];
   temp: string;
   remote: string;
-  pushUrl: string;
   ref: string;
+  published: Published;
   force: boolean | undefined;
 }
 
-/**
- * Commits `files` with a private index, on top of the remote branch if there is one, and pushes it.
- * The user's working tree, index and branches are never read or written. Returns false when
- * the remote branch already holds exactly these files.
- */
-function commitAndPush({ root, site, files, temp, remote, pushUrl, ref, force }: Push): boolean {
-  // hash-object --no-filters keeps the bytes exact whatever autocrlf or attributes say.
-  const paths = files.map((file) => join(site, file)).join("\n");
-  const blobs = git(root, ["hash-object", "-w", "--no-filters", "--stdin-paths"], { input: `${paths}\n` }).split(/\r?\n/);
-  const env = { GIT_INDEX_FILE: join(temp, "index") };
-  const entries = files.map((file, i) => `100644 ${blobs[i]}\t${file}\0`).join("");
-  git(root, ["update-index", "-z", "--add", "--index-info"], { env, input: entries });
-  const tree = git(root, ["write-tree"], { env });
+interface Published {
+  /** The commit the remote branch points to, if it exists. */
+  parent?: string;
+  /** The `ls-tree` entry of the CNAME file at its root. */
+  cname?: { mode: string; blob: string };
+  /** The custom domain that file names. */
+  domain?: string;
+}
 
+/** Fetches the remote branch's tip, if there is one, and reads its custom domain. */
+function readBranch(root: string, pushUrl: string, ref: string): Published {
   const parent = git(root, ["ls-remote", pushUrl, ref])
     .split(/\r?\n/)
     .map((line) => line.split("\t"))
     .find(([, name]) => name === ref)?.[0];
+  if (!parent) return {};
+  git(root, ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", pushUrl, ref]);
+  const entry = /^(100\d{3}) blob ([0-9a-f]+)\t/.exec(git(root, ["ls-tree", parent, "--", "CNAME"]));
+  if (!entry) return { parent };
+  const cname = { mode: entry[1]!, blob: entry[2]! };
+  const domain = git(root, ["cat-file", "blob", cname.blob]).toLowerCase();
+  return { parent, cname, ...(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) ? { domain } : {}) };
+}
+
+/**
+ * Commits `files` with a private index, on top of the remote branch if there is one, and pushes it.
+ * The branch's CNAME is kept unless the site has its own, so a custom domain survives.
+ * The user's working tree, index and branches are never read or written. Returns false when
+ * the remote branch already holds exactly these files.
+ */
+function commitAndPush({ root, site, files, temp, remote, ref, published, force }: Push): boolean {
+  const { parent, cname } = published;
+  // hash-object --no-filters keeps the bytes exact whatever autocrlf or attributes say.
+  const paths = files.map((file) => join(site, file)).join("\n");
+  const blobs = git(root, ["hash-object", "-w", "--no-filters", "--stdin-paths"], { input: `${paths}\n` }).split(/\r?\n/);
+  const env = { GIT_INDEX_FILE: join(temp, "index") };
+  let entries = files.map((file, i) => `100644 ${blobs[i]}\t${file}\0`).join("");
+  if (cname && !files.includes("CNAME")) entries += `${cname.mode} ${cname.blob}\tCNAME\0`;
+  git(root, ["update-index", "-z", "--add", "--index-info"], { env, input: entries });
+  const tree = git(root, ["write-tree"], { env });
+
   if (parent) {
-    git(root, ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", pushUrl, ref]);
     if (git(root, ["rev-parse", `${parent}^{tree}`]) === tree) return false;
     if (!force && !git(root, ["ls-tree", "--name-only", parent, "--", MARKER])) {
       throw new Error(

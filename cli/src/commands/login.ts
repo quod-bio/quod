@@ -77,9 +77,13 @@ function credentialsFrom(data: Record<string, unknown>): Credentials {
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function reply(request: IncomingMessage, response: ServerResponse, status: number, message: string): void {
-  const json = [request.headers.accept, request.headers["content-type"]].some((h) => h?.includes("application/json"));
+function reply(
+  request: IncomingMessage, response: ServerResponse, status: number, message: string, location?: string,
+): void {
+  // A redirect's body is only a fallback page, whatever the request asked for.
+  const json = !location && [request.headers.accept, request.headers["content-type"]].some((h) => h?.includes("application/json"));
   response.writeHead(status, {
+    ...(location && { location }),
     "content-type": `${json ? "application/json" : "text/html"}; charset=utf-8`,
     "cache-control": "no-store",
     "referrer-policy": "no-referrer",
@@ -143,7 +147,17 @@ export async function login(options: LoginOptions): Promise<number> {
       return reply(request, response, 500, "could not store the credentials; see the terminal");
     }
     response.once("close", () => settle.done(credentials));
-    reply(request, response, 200, `Signed in as @${credentials.handle}. You can close this tab.`);
+    const message = `Signed in as @${credentials.handle}. You can close this tab.`;
+    // A submitted form leaves the browser on this address, so send it back to the auth page. A script
+    // posting JSON reads the answer itself, and could not follow a redirect to another origin.
+    const type = request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
+    if (request.method !== "POST" || type !== "application/x-www-form-urlencoded") {
+      return reply(request, response, 200, message);
+    }
+    // Built from the auth URL's origin and path alone: no token may end up in a URL.
+    const done = new URL(authUrl.pathname, authUrl.origin);
+    done.search = new URLSearchParams({ done: "1", handle: credentials.handle }).toString();
+    reply(request, response, 303, message, done.href);
   });
 
   let timer: NodeJS.Timeout | undefined;

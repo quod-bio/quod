@@ -129,6 +129,41 @@ test("a branch quod-bio did not publish is only replaced with --force, keeping i
   assert.equal(git(bare, "rev-parse", "main~1"), tip);
 });
 
+test("a custom domain's CNAME survives publishing again, unless the site brings its own", () => {
+  const { dir, bare } = setup("cname");
+  assert.equal(publish(dir).status, 0);
+
+  // GitHub adds CNAME as a commit on the branch when a custom domain is set.
+  const web = join(temp, "cname-web");
+  git(temp, "clone", "--quiet", "-b", "gh-pages", bare, web);
+  writeFileSync(join(web, "CNAME"), "paper.example.org\n");
+  git(web, "add", "CNAME");
+  git(web, "commit", "--quiet", "-m", "Create CNAME");
+  git(web, "push", "--quiet", "origin", "gh-pages");
+
+  const again = publish(dir);
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(again.stdout, /live URL: https:\/\/paper\.example\.org\//);
+  assert.equal(git(bare, "show", "gh-pages:CNAME"), "paper.example.org");
+  assert.doesNotMatch(git(bare, "show", "gh-pages:index.html"), /<base /);
+  const count = git(bare, "rev-list", "--count", "gh-pages");
+  assert.match(publish(dir).stdout, /already up to date/);
+  assert.equal(git(bare, "rev-list", "--count", "gh-pages"), count);
+  writeFileSync(join(dir, "data/example.csv"), `${readFileSync(join(dir, "data/example.csv"), "utf8")}s7,treated,9.5\n`);
+  assert.equal(publish(dir).status, 0);
+  assert.equal(git(bare, "show", "gh-pages:CNAME"), "paper.example.org");
+
+  // A supplementary file named CNAME is how a build comes to hold one.
+  writeFileSync(join(dir, "CNAME"), "new.example.org\n");
+  const path = join(dir, "preprint.json");
+  const preprint = JSON.parse(readFileSync(path, "utf8"));
+  preprint.supplementary = [{ id: "cname", label: "CNAME", caption: "Domain", path: "CNAME" }];
+  writeFileSync(path, JSON.stringify(preprint));
+  const replaced = publish(dir);
+  assert.equal(replaced.status, 0, replaced.stderr);
+  assert.equal(git(bare, "show", "gh-pages:CNAME"), "new.example.org");
+});
+
 test("publishing stops on a missing remote, a bad branch, a failing check or an unknown host", () => {
   const { dir, bare } = setup("stops");
   assert.match(publish(dir, "--remote", "nope").stderr, /does not exist/);

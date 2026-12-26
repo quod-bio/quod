@@ -102,13 +102,17 @@ test("login completes a JSON callback, rejecting bad requests first", { timeout:
 
 test("login accepts form and query callbacks and replaces earlier credentials", { timeout: 60_000 }, async () => {
   const config = join(temp, "other");
-  const form = await startLogin(config);
+  const form = await startLogin(config, "--auth-url", `${AUTH}?from=cli#top`);
   const posted = await fetch(form.callback, {
     method: "POST",
+    redirect: "manual",
     body: new URLSearchParams({ access_token: "access-form", handle: "form-user", state: form.state }),
   });
-  assert.equal(posted.status, 200);
-  assert.match(await posted.text(), /Signed in as @form-user/);
+  assert.equal(posted.status, 303);
+  // The query and hash of the auth URL are dropped, and no token is in the address.
+  assert.equal(posted.headers.get("location"), `${AUTH}?done=1&handle=form-user`);
+  assert.equal(posted.headers.get("content-type"), "text/html; charset=utf-8");
+  assert.match(await posted.text(), /Signed in as @form-user\. You can close this tab\./);
   assert.equal(await form.exit, 0, form.output());
   assert.equal(stored(config).access_token, "access-form");
 

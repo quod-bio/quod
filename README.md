@@ -4,10 +4,21 @@ An open toolchain for developers and computational researchers: turn a paper and
 into a validated, machine-readable package with an interactive page. A CLI with a local MCP
 server, an open standard and a static viewer.
 
-**Status:** the [standard](spec/SPEC.md) is at v0.1. The CLI commands below and the page viewer
-work from a clone; `quod-bio` is not yet on npm.
+**Status:** v0.1, of both the [standard](spec/SPEC.md) and the `quod-bio` npm package.
 
-Full documentation lives on [quod.bio](https://quod.bio).
+Full documentation is at [docs.quod.bio](https://docs.quod.bio).
+
+## Quick start
+
+With Node 20 or later:
+
+```sh
+npx quod-bio init my-paper   # a starter Quod to replace with your paper and data
+cd my-paper
+npx quod-bio check           # validate it against the standard
+npx quod-bio dev             # preview at http://127.0.0.1:4173
+npx quod-bio build           # write the static site to dist/
+```
 
 ## Toolchain
 
@@ -16,7 +27,7 @@ Full documentation lives on [quod.bio](https://quod.bio).
 | `cli/` | The `quod-bio` command line tool and MCP server | Apache-2.0 |
 | `spec/` | [The Quod standard](spec/SPEC.md): an RO-Crate profile with Frictionless table schemas | CC-BY-4.0 |
 | `page/` | The static page viewer | Apache-2.0 |
-| `examples/` | Example Quods | CC-BY-4.0 |
+| `examples/` | [Example Quods](examples/README.md) | CC-BY-4.0 |
 | `agents/` | Optional [authoring guide for AI agents](agents/AGENTS.md) | Apache-2.0 |
 
 ## Commands
@@ -28,8 +39,20 @@ Full documentation lives on [quod.bio](https://quod.bio).
 | `quod-bio build` | Build the static page |
 | `quod-bio dev` | Preview the page locally |
 | `quod-bio mcp` | Start a local stdio MCP server for this Quod |
-| `quod-bio login` / `logout` | Sign in to or out of quod.bio |
+| `quod-bio login` | Sign in to quod.bio |
+| `quod-bio logout` | Sign out of quod.bio |
 | `quod-bio publish` | Publish to GitHub Pages or quod.bio |
+
+`quod-bio <command> --help` lists each command's options.
+
+## Examples
+
+Two real papers as Quods, each runnable from a clone with `npx quod-bio dev <folder>`:
+
+- [`examples/culex-pipiens-pangenome`](examples/culex-pipiens-pangenome/): the pangenome of the
+  _Culex pipiens_ mosquito complex.
+- [`examples/gpcr-basal-activity`](examples/gpcr-basal-activity/): basal activity across human
+  GPCRs and a GPR161 mutational scan.
 
 ## Publishing to GitHub Pages
 
@@ -44,11 +67,22 @@ quod-bio publish --to github-pages --workflow  # write a GitHub Actions workflow
 Publishing adds a commit holding only the built site to `gh-pages` (`--branch`) on `origin`
 (`--remote`). Your working tree, index and checked-out branch are left alone. A branch that
 `quod-bio` did not publish is only replaced with `--force`. The base path is detected from the
-remote URL; set it with `--base`, for example for a custom domain (`--base /`).
+remote URL, or is `/` when the branch has a `CNAME` file; set it with `--base`. A custom domain's
+`CNAME` file on the branch is kept when you publish again.
 
 In the repository's Settings > Pages, set the source to the `gh-pages` branch, or to GitHub
-Actions if you use `--workflow`. The workflow runs `quod-bio` from npm, so it works only once
-the package is published there. `--force` overwrites an existing workflow file.
+Actions if you use `--workflow`. The workflow runs `quod-bio` from npm. `--force` overwrites an existing workflow file.
+
+## Publishing to quod.bio
+
+```sh
+quod-bio login                        # sign in through your browser
+quod-bio publish --to quod --dry-run  # list what would be uploaded, send nothing
+quod-bio publish --to quod
+quod-bio logout
+```
+
+The page is published under your handle and the crate's `quod:slug`.
 
 ## Development
 

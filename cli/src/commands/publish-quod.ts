@@ -2,7 +2,7 @@ import { lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:
 import { tmpdir } from "node:os";
 import { basename, extname, join, sep } from "node:path";
 import { loadCredentials, isToken, saveCredentials, secureUrl, type Credentials } from "../core/credentials.js";
-import { byId } from "../core/crate.js";
+import { byId, loadCrate } from "../core/crate.js";
 import { buildCrate } from "./build.js";
 import type { PublishOptions } from "./publish-options.js";
 
@@ -102,6 +102,16 @@ export async function publishQuod(dir: string, options: PublishOptions): Promise
   }
   const target = secureUrl(destination, "publish URL");
 
+  // quod.bio only accepts the crate's own slug, so a different one is refused before building or sending.
+  const source = loadCrate(dir).crate;
+  const declared = source ? byId(source).get("./")?.["quod:slug"] : undefined;
+  if (options.slug !== undefined && typeof declared === "string" && options.slug !== declared) {
+    throw new Error(
+      `--slug "${options.slug}" does not match the crate's quod:slug "${declared}". ` +
+        "Drop --slug, or change quod:slug in ro-crate-metadata.json.",
+    );
+  }
+
   const temp = mkdtempSync(join(tmpdir(), "quod-publish-"));
   try {
     const site = join(temp, "site");
@@ -117,13 +127,9 @@ export async function publishQuod(dir: string, options: PublishOptions): Promise
     }
 
     const crate = JSON.parse(readFileSync(join(site, "ro-crate-metadata.json"), "utf8"));
-    const own = byId(crate).get("./")?.["quod:slug"];
-    const slug = options.slug ?? own;
+    const slug = byId(crate).get("./")?.["quod:slug"] ?? options.slug;
     if (typeof slug !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
       throw new Error(slug === undefined ? "the crate has no quod:slug; pass --slug" : `invalid slug "${slug}": use a-z, 0-9 and single hyphens`);
-    }
-    if (options.slug && own && options.slug !== own) {
-      console.error(`warning  --slug "${slug}" differs from the crate's quod:slug "${own}"`);
     }
 
     const total = files.reduce((sum, name) => sum + lstatSync(join(site, name)).size, 0);

@@ -3,6 +3,23 @@
   "version": "0.1.0",
   "description": "Open standard and CLI for turning a paper and its data into a Quod page.",
   "license": "Apache-2.0",
+  "homepage": "https://quod.bio",
+  "bugs": {
+    "url": "https://github.com/quod-bio/quod/issues"
+  },
+  "keywords": [
+    "quod",
+    "research",
+    "reproducibility",
+    "open-science",
+    "ro-crate",
+    "croissant",
+    "frictionless",
+    "preprint",
+    "data-visualization",
+    "mcp",
+    "cli"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/quod-bio/quod.git"
@@ -17,6 +34,9 @@
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "node esbuild.config.js",
     "typecheck": "tsc --noEmit",

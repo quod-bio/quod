@@ -3,7 +3,7 @@
 //   quod-frame.js, quod-frame.css   the runtime inside each locked graph iframe
 //   quod-libs.js                    Plot, D3 and Three.js, inlined into those iframes
 //   quod-fonts.css, fonts/          fonts for the page; quod-frame-fonts.css has them as data: URIs
-//   THIRD-PARTY-LICENSES.txt
+//   THIRD-PARTY-LICENSES.txt   what these include; dist/cli has its own
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,16 +51,23 @@ async function fonts(outdir) {
   await writeFile(join(outdir, "quod-frame-fonts.css"), frame);
 }
 
-/** The licence of every package that ends up in the output: the fonts, and what esbuild bundled. */
-async function licenses(outdir, bundled) {
-  const packages = [...FONTS.map(({ css }) => css), ...bundled]
+/** Packages that d3's prebuilt files already contain, so esbuild never sees them as inputs. */
+const INLINED = ["delaunator", "internmap", "robust-predicates"];
+
+/**
+ * Writes the licence of every package named in `paths` (package names or files under node_modules),
+ * and of the Lucide icons copied into src/icons.ts.
+ */
+export async function writeLicenses(file, paths) {
+  const packages = paths
     .map((path) => /^(@[^/]+\/)?[^/]+/.exec(path.split("node_modules/").at(-1))[0]);
   const texts = await Promise.all([...new Set(packages)].sort().map(async (name) => {
     const { version, license } = JSON.parse(await readFile(join(modules, name, "package.json"), "utf8"));
-    const file = (await readdir(join(modules, name))).find((entry) => /^licen[cs]e/i.test(entry));
-    return `${name} ${version} (${license})\n\n${file ? (await readFile(join(modules, name, file), "utf8")).trim() : "No licence file in the package."}\n`;
+    const licence = (await readdir(join(modules, name))).find((entry) => /^licen[cs]e/i.test(entry));
+    return `${name} ${version} (${license})\n\n${licence ? (await readFile(join(modules, name, licence), "utf8")).trim() : "No licence file in the package."}\n`;
   }));
-  await writeFile(join(outdir, "THIRD-PARTY-LICENSES.txt"), texts.join(`\n${"-".repeat(80)}\n\n`));
+  texts.push(await readFile(here("licenses/lucide.txt"), "utf8"));
+  await writeFile(file, texts.join(`\n${"-".repeat(80)}\n\n`));
 }
 
 export async function buildPage(outdir) {
@@ -71,7 +78,11 @@ export async function buildPage(outdir) {
     build({ ...shared, entryPoints: { "quod-page": here("src/host/page.css"), "quod-frame": here("src/frame/frame.css") }, outdir }),
     fonts(outdir),
   ]);
-  await licenses(outdir, Object.keys(scripts.metafile.inputs).filter((path) => path.includes("node_modules/")));
+  await writeLicenses(join(outdir, "THIRD-PARTY-LICENSES.txt"), [
+    ...FONTS.map(({ css }) => css),
+    ...INLINED,
+    ...Object.keys(scripts.metafile.inputs).filter((path) => path.includes("node_modules/")),
+  ]);
   // The host inlines these in <script> and <style>, so nothing in them may close the element early.
   for (const name of ["quod-libs.js", "quod-frame.js", "quod-frame.css", "quod-frame-fonts.css"]) {
     if (/<\/(script|style)|<!--/i.test(await readFile(join(outdir, name), "utf8"))) throw new Error(`${name} cannot be inlined`);

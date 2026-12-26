@@ -100,6 +100,9 @@ test("dev serves the build on localhost and rebuilds on change", { timeout: 60_0
     assert.equal((await get(`${url}/llms.txt`)).status, 200);
     assert.equal((await get(`${url}/%2e%2e%2f%2e%2e%2fpackage.json`)).status, 404);
     assert.equal((await get(url!, "evil.example")).status, 403);
+    // Nothing has changed, so starting to watch (and reading the crate) must not rebuild it.
+    await new Promise((done) => setTimeout(done, 1000));
+    assert.doesNotMatch(output, /build 2/);
 
     const csv = join(dir, "data/example.csv");
     writeFileSync(csv, `${readFileSync(csv, "utf8")}s7,treated,9.5\n`);

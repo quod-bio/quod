@@ -94,22 +94,26 @@ async function signIn(account: string, extra: Record<string, unknown> = {}): Pro
     const page = new URL(/^ {2}(http\S+)$/m.exec(result.stdout)![1]!);
     accessTokens.set(`${account}-access`, account);
     refreshTokens.set(`${account}-refresh`, account);
+    // A form post, as the auth page sends it.
+    const fields = {
+      state: page.searchParams.get("state"),
+      handle: account,
+      access_token: `${account}-access`,
+      refresh_token: `${account}-refresh`,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      publish_url: `${origin}/functions/v1/publish-crate`,
+      auth_refresh_url: `${origin}/auth/v1/token`,
+      anon_key: ANON,
+      ...extra,
+    };
     const response = await fetch(page.searchParams.get("cli_redirect")!, {
       method: "POST",
-      headers: { "content-type": "application/json", origin },
-      body: JSON.stringify({
-        state: page.searchParams.get("state"),
-        handle: account,
-        access_token: `${account}-access`,
-        refresh_token: `${account}-refresh`,
-        expires_at: Math.floor(Date.now() / 1000) + 3600,
-        publish_url: `${origin}/functions/v1/publish-crate`,
-        auth_refresh_url: `${origin}/auth/v1/token`,
-        anon_key: ANON,
-        ...extra,
-      }),
+      headers: { origin },
+      redirect: "manual",
+      body: new URLSearchParams(Object.entries(fields).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])),
     });
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get("location"), `${origin}/auth?done=1&handle=${account}`);
     assert.equal((await done).status, 0, result.stderr);
   } finally {
     child.kill();
@@ -172,11 +176,12 @@ test("two accounts publish their own crates and cannot write each other's", { ti
   const forged = { ...JSON.parse(readFileSync(path, "utf8")), handle: "alice" };
   writeFileSync(path, JSON.stringify(forged));
   const before = structuredClone(publications.get("alice/alices-paper"));
-  const attack = await publish(bob, theirs, "--slug", "alices-paper");
+  const copy = join(temp, "bobs-copy");
+  assert.equal((await run(temp, ["init", copy, "--slug", "alices-paper"])).status, 0);
+  const attack = await publish(bob, copy);
   assert.equal(attack.status, 1);
   assert.match(attack.stderr, /HTTP 403/);
   assert.match(attack.stderr, /handle @alice belongs to another account/);
-  assert.match(attack.stderr, /differs from the crate's quod:slug/);
   assert.doesNotMatch(attack.stdout, /published/);
   assert.deepEqual(publications.get("alice/alices-paper"), before);
   assert.equal(publications.get("alice/alices-paper")!.owner, "alice");
@@ -220,6 +225,19 @@ test("publishing without a login, a publish URL or a valid crate fails before an
   writeFileSync(join(dir, "data/example.csv"), "broken\n");
   assert.equal((await publish(config, dir)).status, 1);
   assert.equal(requests.length, 0);
+});
+
+test("a --slug other than the crate's quod:slug stops before anything is sent", { timeout: 60_000 }, async () => {
+  const config = await signIn("alice", { expires_at: 1 });
+  const dir = await quod("own-slug");
+  for (const extra of [[], ["--dry-run"]]) {
+    const result = await publish(config, dir, "--slug", "another", ...extra);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /--slug "another" does not match the crate's quod:slug "own-slug"\. Drop --slug/);
+  }
+  assert.equal(requests.length, 0);
+  const same = await publish(config, dir, "--slug", "own-slug", "--dry-run");
+  assert.equal(same.status, 0, same.stderr);
 });
 
 test("an expired token is refreshed and the new tokens are stored", { timeout: 60_000 }, async () => {

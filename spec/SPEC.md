@@ -132,7 +132,7 @@ export default async function render({
   compact,       // width < 640
   embed,         // static pass: no controls, no animation
   pixelRatio,    // use instead of window.devicePixelRatio
-  Plot, d3, THREE, OrbitControls, // Plot 0.6.16, d3 7.9.0, three 0.169.0
+  Plot, d3, THREE, OrbitControls, RoomEnvironment, // Plot 0.6.16, d3 7.9.0, three 0.169.0
   kit,
   onExportReady, // call once after first paint: ({kind: 'svg', element}) or ({kind: 'webgl', canvas})
 }) { return { reset() {}, destroy() {} }; }
