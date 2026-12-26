@@ -1,0 +1,191 @@
+// `kit`: the shared drawing helpers a graph is given. The contract is spec/SPEC.md section 4.3.
+import { ui } from "./kit-ui.js";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const COMPACT_BELOW = 640;
+const fontSize = (compact) => (compact ? 11 : 13);
+
+function svg(tag, attrs = {}, text) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attrs ?? {})) {
+    if (value !== null && value !== undefined) node.setAttribute(name, value);
+  }
+  if (text !== null && text !== undefined) node.textContent = text;
+  return node;
+}
+
+function layout({ width, height, compact = width < COMPACT_BELOW }) {
+  const margin = compact
+    ? { top: 30, right: 16, bottom: 48, left: 46 }
+    : { top: 24, right: 20, bottom: 56, left: 64 };
+  return {
+    ...margin,
+    innerW: Math.max(0, width - margin.left - margin.right),
+    innerH: Math.max(0, height - margin.top - margin.bottom),
+  };
+}
+
+function plotStyle(theme, lay) {
+  const width = lay.left + lay.innerW + lay.right;
+  return {
+    width,
+    height: lay.top + lay.innerH + lay.bottom,
+    marginTop: lay.top,
+    marginRight: lay.right,
+    marginBottom: lay.bottom,
+    marginLeft: lay.left,
+    style: {
+      background: "transparent",
+      color: theme.tokens.ink,
+      fontFamily: theme.tokens.font,
+      fontSize: `${fontSize(width < COMPACT_BELOW)}px`,
+      overflow: "visible",
+    },
+  };
+}
+
+/** x: centred under the tick labels. y: rotated beside the axis, or set above it when compact. */
+function axisTitles(svgEl, { x, y, width, height, lay, theme }) {
+  const compact = width < COMPACT_BELOW;
+  const size = fontSize(compact);
+  const common = {
+    "font-family": theme.tokens.font,
+    "font-size": size,
+    "font-weight": 500,
+    fill: theme.tokens.muted,
+  };
+  if (x) {
+    svgEl.append(svg("text", { ...common, x: lay.left + lay.innerW / 2, y: height - 8, "text-anchor": "middle" }, x));
+  }
+  if (y && compact) {
+    svgEl.append(svg("text", { ...common, x: 2, y: Math.max(size, lay.top - 12), "text-anchor": "start" }, y));
+  } else if (y) {
+    const middle = lay.top + lay.innerH / 2;
+    svgEl.append(svg("text", { ...common, "text-anchor": "middle", transform: `translate(${size + 2},${middle}) rotate(-90)` }, y));
+  }
+}
+
+function ndMarker(cx, cy, r, theme) {
+  return svg("circle", { cx, cy, r, fill: "none", stroke: theme.tokens.warm, "stroke-width": 1.5, "pointer-events": "all" });
+}
+
+function labelCanvas(lines, { theme, size = 13, color = theme.tokens.ink, font = "sans", align = "left", pixelRatio = 1 }) {
+  const family = font === "mono" ? theme.tokens.fontMono : theme.tokens.font;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  const setFont = () => { context.font = `400 ${size * pixelRatio}px ${family}`; };
+  setFont();
+  const pad = Math.ceil(2 * pixelRatio);
+  const lineHeight = Math.round(size * pixelRatio * 1.35);
+  canvas.width = Math.ceil(Math.max(1, ...lines.map((line) => context.measureText(line).width))) + 2 * pad;
+  canvas.height = Math.max(1, lineHeight * lines.length) + 2 * pad;
+  canvas.style.width = `${canvas.width / pixelRatio}px`;
+  canvas.style.height = `${canvas.height / pixelRatio}px`;
+  setFont(); // resizing a canvas clears its state
+  context.fillStyle = color;
+  context.textBaseline = "middle";
+  context.textAlign = align;
+  const x = { left: pad, center: canvas.width / 2, right: canvas.width - pad }[align];
+  lines.forEach((line, i) => context.fillText(line, x, pad + lineHeight * (i + 0.5)));
+  return canvas;
+}
+
+/**
+ * Make hover readouts work by touch. A finger has no hover: the browser sends pointerleave as it lifts,
+ * and a tap may send no pointermove. So the touch pointerleave is swallowed, and a tap replays the mouse
+ * events a graph already listens for. The readout stays until the next tap elsewhere or a scroll.
+ */
+function touchHover(root, hide) {
+  const fire = (node, type, at, bubbles) => node.dispatchEvent(new PointerEvent(type, {
+    bubbles, clientX: at.clientX, clientY: at.clientY, pointerType: "mouse",
+  }));
+  // pointerenter and pointerleave do not bubble: send one to the mark and to each ancestor inside root.
+  const chain = (node, type, at) => {
+    for (let n = node; n && n !== root; n = n.parentNode) fire(n, type, at, false);
+  };
+  const onGraphic = (target) => root.contains(target) && Boolean(target.closest?.("svg, canvas"));
+  let shown = null;
+  let start = null;
+  const dismiss = (at) => {
+    if (shown) chain(shown, "pointerleave", at);
+    shown = null;
+    hide();
+  };
+  const listeners = [
+    [root, "pointerleave", (event) => {
+      if (event.pointerType === "touch" && event.target.closest?.("svg, canvas")) event.stopPropagation();
+    }],
+    [document, "pointerdown", (event) => {
+      if (event.pointerType === "touch") start = { x: event.clientX, y: event.clientY };
+    }],
+    [document, "pointerup", (event) => {
+      if (event.pointerType !== "touch" || !start) return;
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 10) return;
+      const at = { clientX: event.clientX, clientY: event.clientY };
+      const target = event.target;
+      // After the graph's own pointerup and click handlers, which may redraw the mark under the finger.
+      setTimeout(() => {
+        if (!onGraphic(target) && target.isConnected) { dismiss(at); return; }
+        const mark = target.isConnected ? target : document.elementFromPoint(at.clientX, at.clientY);
+        if (!mark || !onGraphic(mark)) return;
+        if (shown && shown !== mark) dismiss(at);
+        shown = mark;
+        chain(mark, "pointerenter", at);
+        // Entering may redraw too.
+        fire(mark.isConnected ? mark : document.elementFromPoint(at.clientX, at.clientY) ?? root, "pointermove", at, true);
+      }, 30);
+    }],
+    [document, "pointercancel", (event) => {
+      if (event.pointerType === "touch") dismiss(event);
+    }],
+  ];
+  for (const [node, type, listener] of listeners) node.addEventListener(type, listener, true);
+  return () => { for (const [node, type, listener] of listeners) node.removeEventListener(type, listener, true); };
+}
+
+function tooltip(root, theme) {
+  const { tokens } = theme;
+  const tip = document.createElement("div");
+  tip.className = "qk-tip";
+  tip.setAttribute("role", "tooltip");
+  tip.setAttribute("data-export-ignore", "");
+  tip.hidden = true;
+  Object.assign(tip.style, { background: tokens.surface, color: tokens.ink, borderColor: tokens.ruleStrong, fontFamily: tokens.font });
+  if (getComputedStyle(root).position === "static") root.style.position = "relative";
+  root.append(tip);
+  const hide = () => { tip.hidden = true; };
+  const removeTouch = touchHover(root, hide);
+  return {
+    show(event, lines) {
+      tip.replaceChildren(...lines.map((line) => {
+        const row = document.createElement("div");
+        row.textContent = line;
+        return row;
+      }));
+      if (!tip.isConnected) root.append(tip); // the graph may have cleared root since
+      tip.hidden = false;
+      const box = root.getBoundingClientRect();
+      const place = (pointer, size, room) => {
+        const after = pointer + 14;
+        const at = after + size > room - 4 ? pointer - size - 14 : after;
+        return Math.max(4, Math.min(at, room - size - 4));
+      };
+      tip.style.left = `${place(event.clientX - box.left, tip.offsetWidth, box.width)}px`;
+      tip.style.top = `${place(event.clientY - box.top, tip.offsetHeight, box.height)}px`;
+    },
+    hide,
+    destroy() { removeTouch(); tip.remove(); },
+  };
+}
+
+export const kit = Object.freeze({
+  ND_LABEL: "n.d.",
+  svg,
+  layout,
+  plotStyle,
+  axisTitles,
+  ndMarker,
+  labelCanvas,
+  tooltip,
+  ui,
+});

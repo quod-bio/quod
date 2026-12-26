@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { build } from "esbuild";
+import { buildPage } from "./page/build.js";
 
 // The CLI uses page/src/compile.ts when it exists and its own minimal page otherwise.
 const page = {
@@ -25,3 +26,4 @@ await build({
   target: "node20",
   plugins: [page],
 });
+await buildPage("dist/page");

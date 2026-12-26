@@ -1,4 +1,31 @@
 # page
 
-The static page viewer: vanilla ES modules, no React. Not yet written.
+The static page viewer: vanilla ES modules, no React, nothing loaded from another site.
 Licensed under [Apache-2.0](../LICENSE).
+
+| Path | What it is |
+|---|---|
+| `src/compile.ts` | `emitPageBundle(input, outDir)`, called by `quod-bio build` to write a Quod's page |
+| `src/render.ts` | The page's HTML: Preprint, Visualise and Data |
+| `src/host/` | What runs on the page: navigation, theme, graph iframes, PNG composition |
+| `src/frame/` | What runs inside each graph iframe: libraries, runtime, `kit` and `kit.ui` |
+| `build.js` | Bundles `src/host`, `src/frame` and the fonts into `dist/page` (part of `npm run build`) |
+
+The text is in `index.html` itself, so the paper can be read without JavaScript. All links are relative,
+so the same files work at `/` and at `/<repo>/`. Serve the folder over HTTP; `file://` does not work.
+
+## Graph sandbox
+
+Graph code is untrusted. Each graph runs in an iframe with exactly `sandbox="allow-scripts"`, so it has an
+opaque origin, and with the Content Security Policy in [the spec](../spec/SPEC.md) (section 4.1).
+
+- The page builds the iframe from one `srcdoc` with the libraries and fonts inline, then sends the graph
+  source, its declared inputs and the theme. After that they talk over a `MessagePort`. The page accepts
+  only a status, a hover flag, an error text and PNG bytes.
+- Neither the sandbox nor `connect-src` stops a frame from navigating itself, which could carry data out in
+  a URL. The page's own policy, `frame-src 'none'`, blocks that. If the iframe loads a second document, it is
+  removed.
+- WebRTC is not covered by the policy, so its constructors are removed before graph code runs.
+
+`cli/test/page.test.ts` runs hostile graphs against this in a real Chrome. It uses the installed Chrome or
+Edge, or one from `npx playwright install chromium`, and fails if there is none.
