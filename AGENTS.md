@@ -6,8 +6,8 @@ the layout and licences.
 ## Branches and pull requests
 
 - Work on a feature branch and always open a pull request into `main`. Never push to `main`.
-- Before merge, a pull request needs CI green and an independent cross-model review by the
-  bot "independent cross-model reviewer", with its findings fixed.
+- Before merge, a pull request needs CI green and an independent cross-model review, with its
+  findings fixed.
 - Before opening a pull request, run `npm run typecheck`, `npm run build` and `npm test`.
 
 ## Architecture invariants
@@ -19,5 +19,5 @@ the layout and licences.
   `sandbox="allow-scripts"` (never add `allow-same-origin`) and a Content Security Policy
   with `connect-src 'none'`. The curated libraries (Observable Plot, D3, Three.js) are bundled
   locally with esbuild; graphs load nothing from the network.
-- **Public boundary:** the hosted service lives in the private `a private repository` repo. Never
-  commit secrets, private Supabase keys, personal data or content copied from that repo.
+- **Public boundary:** keep a clean boundary from private code and keys. Never commit
+  secrets, private Supabase keys, personal data or content copied from private code.
