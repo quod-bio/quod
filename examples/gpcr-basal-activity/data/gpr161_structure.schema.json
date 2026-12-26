@@ -1,0 +1,51 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "chain",
+    "position"
+  ],
+  "fields": [
+    {
+      "name": "chain",
+      "type": "string",
+      "description": "PDB 8SMV chain: 'R' = GPR161 (268 modelled residues), 'A' = G alpha-s (240 residues, context only)."
+    },
+    {
+      "name": "position",
+      "type": "integer",
+      "description": "Residue number in the 8SMV author numbering (identical to UniProt numbering for chain R)."
+    },
+    {
+      "name": "residue_name",
+      "type": "string",
+      "description": "Three-letter residue name from 8SMV."
+    },
+    {
+      "name": "x",
+      "type": "number",
+      "description": "C-alpha x coordinate in the 8SMV frame.",
+      "unit": "angstrom"
+    },
+    {
+      "name": "y",
+      "type": "number",
+      "description": "C-alpha y coordinate in the 8SMV frame.",
+      "unit": "angstrom"
+    },
+    {
+      "name": "z",
+      "type": "number",
+      "description": "C-alpha z coordinate in the 8SMV frame.",
+      "unit": "angstrom"
+    },
+    {
+      "name": "b_factor",
+      "type": "number",
+      "description": "Isotropic B-factor of the C-alpha atom as deposited.",
+      "unit": "angstrom^2"
+    }
+  ]
+}

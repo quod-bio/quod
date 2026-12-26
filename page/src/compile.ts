@@ -1,4 +1,4 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readTable, sha256File, type TableSchema } from "../../cli/src/core/csv.js";
@@ -154,7 +154,10 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
   }
 
   cpSync(assets, join(outDir, "assets"), { recursive: true });
-  written.add("assets/");
+  // Each file by name, so a later build can remove exactly what this one added.
+  for (const entry of readdirSync(assets, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) written.add(`assets/${relative(assets, join(entry.parentPath, entry.name)).replaceAll("\\", "/")}`);
+  }
 
   const { basePath = "/" } = input;
   const base = httpUrl(basePath);

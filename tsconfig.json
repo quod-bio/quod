@@ -8,5 +8,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["cli/src", "cli/test"]
+  "include": ["cli/src", "cli/test", "page/src"]
 }

@@ -4,8 +4,8 @@ An open toolchain for developers and computational researchers: turn a paper and
 into a validated, machine-readable package with an interactive page. A CLI with a local MCP
 server, an open standard and a static viewer.
 
-**Status:** the [standard](spec/SPEC.md) is at v0.1. The CLI commands are placeholders, the
-viewer is not yet written and `quod-bio` is not yet on npm.
+**Status:** the [standard](spec/SPEC.md) is at v0.1. The CLI commands below and the page viewer
+work from a clone; `quod-bio` is not yet on npm.
 
 Full documentation lives on [quod.bio](https://quod.bio).
 
@@ -19,7 +19,7 @@ Full documentation lives on [quod.bio](https://quod.bio).
 | `examples/` | Example Quods | CC-BY-4.0 |
 | `agents/` | Optional [authoring guide for AI agents](agents/AGENTS.md) | Apache-2.0 |
 
-## Planned commands
+## Commands
 
 | Command | Purpose |
 | --- | --- |

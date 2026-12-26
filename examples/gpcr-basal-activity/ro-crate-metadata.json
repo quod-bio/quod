@@ -1,0 +1,845 @@
+{
+  "@context": [
+    "https://w3id.org/ro/crate/1.1/context",
+    {
+      "quod": "https://quod.bio/ns/v0.1#"
+    }
+  ],
+  "@graph": [
+    {
+      "@id": "ro-crate-metadata.json",
+      "@type": "CreativeWork",
+      "conformsTo": [
+        {
+          "@id": "https://w3id.org/ro/crate/1.1"
+        },
+        {
+          "@id": "https://quod.bio/spec/v0.1"
+        }
+      ],
+      "about": {
+        "@id": "./"
+      }
+    },
+    {
+      "@id": "./",
+      "@type": "Dataset",
+      "name": "Mapping the sequence determinants of constitutive activity in GPCRs",
+      "description": "G protein-coupled receptors (GPCRs) signal not only in response to ligands but also in their absence. This basal, or constitutive, activity has distinct physiological consequences and is the only functional measurement available for orphan receptors. It is also hard to compare receptors because each is reported relative to its own baseline. Here, we measure basal activity on a single scale across the human GPCR family. Pairing a barcoded library of all human GPCRs with a transcriptional cAMP reporter, we scored 901 receptor constructs in a pooled experiment. Basal activity forms a continuous distribution, and many of the highest-scoring receptors have prior reports of ligand-independent activity, with orphans being strongly represented. We then exhaustively mutated one of them, GPR161, and measured its effects on protein abundance, surface expression, and cAMP signaling. Of the 528 positions, only 10 specifically alter signaling independent of expression. Constraints on basal signaling are dominated by receptor biogenesis, which requires multiphenotype scanning to resolve. Together, these datasets place basal activity on a common scale across the GPCR family and provide a template for dissecting it at residue resolution.",
+      "datePublished": "2026-11-03",
+      "license": {
+        "@id": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "author": [
+        {
+          "@id": "#matthew-k-howard"
+        },
+        {
+          "@id": "#sara-whiteman"
+        },
+        {
+          "@id": "#patrick-rockefeller-grimes"
+        },
+        {
+          "@id": "#christian-macdonald"
+        },
+        {
+          "@id": "#aashish-manglik"
+        },
+        {
+          "@id": "#willow-coyote-maestas"
+        }
+      ],
+      "publisher": {
+        "@id": "https://quod.bio"
+      },
+      "isBasedOn": [
+        {
+          "@id": "https://doi.org/10.64898/2026.10.30.762644"
+        },
+        {
+          "@id": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/tree/0196f25a26b6c5b8ba14b963d075fda694fe4cc5"
+        },
+        {
+          "@id": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/tree/730a0a85284419fb7e506f708c106215f03b6e2e"
+        }
+      ],
+      "hasPart": [
+        {
+          "@id": "preprint.json"
+        },
+        {
+          "@id": "PROMPT.md"
+        },
+        {
+          "@id": "README.md"
+        },
+        {
+          "@id": "data/gpcrome_basal.csv"
+        },
+        {
+          "@id": "data/gpcrome_basal.schema.json"
+        },
+        {
+          "@id": "data/gpr161_variants.csv"
+        },
+        {
+          "@id": "data/gpr161_variants.schema.json"
+        },
+        {
+          "@id": "data/gpr161_positions.csv"
+        },
+        {
+          "@id": "data/gpr161_positions.schema.json"
+        },
+        {
+          "@id": "data/gpr161_structure.csv"
+        },
+        {
+          "@id": "data/gpr161_structure.schema.json"
+        },
+        {
+          "@id": "graphs/gpcrome-basal.js"
+        },
+        {
+          "@id": "graphs/variant-mechanisms.js"
+        },
+        {
+          "@id": "graphs/structure-positions.js"
+        },
+        {
+          "@id": "graphs/mutational-landscape.js"
+        }
+      ],
+      "quod:slug": "gpcr-basal-activity",
+      "quod:headlineFinding": "All of the 30 most basally active human GPCRs couple to Gs, and in a mutational scan of one of them, GPR161, only 10 of 528 positions altered cAMP signalling independently of receptor expression.",
+      "quod:attribution": "Data from Howard MK, Whiteman S, Rockefeller Grimes P, Macdonald C, Manglik A, Coyote-Maestas W (2026), bioRxiv doi:10.64898/2026.10.30.762644 (CC BY 4.0); source data GitHub matthewkarlhoward/2026_GPCRome_basal_cAMP and 2026_GPR161_mutational_scan, Zenodo doi:10.5281/zenodo.23682602 and doi:10.5281/zenodo.23682577 (CC BY 4.0). Segment and generic numbers from GPCRdb (CC BY 4.0); structure coordinates from PDB 8SMV (Hoppe et al. 2024); surface expression from Tedman et al. 2026 (CC BY 4.0). Reformatted by Quod; no values were changed.",
+      "quod:curationNotes": [
+        "Source files were downloaded as GitHub commit archives at the commits pinned in every source path: github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP at 0196f25a26b6c5b8ba14b963d075fda694fe4cc5 (repo A, GPCRome screen) and github.com/matthewkarlhoward/2026_GPR161_mutational_scan at 730a0a85284419fb7e506f708c106215f03b6e2e (repo B, GPR161 deep mutational scan, DMS).",
+        "(1) Licence basis: the preprint is CC BY 4.0 (bioRxiv API licence cc_by, version 1, posted 2026-11-03). Each repository has a LICENSE-DATA file placing its data files, tables, figures and docs under CC BY 4.0 (code under pipeline/ and scripts/ is MIT and is not redistributed); the preprint's Data availability section names the same repositories and their Zenodo records (10.5281/zenodo.23682577 for GPR161, 10.5281/zenodo.23682602 for the GPCRome) and states that the GPCRome scores are Supplemental Table 1. Third-party content named in LICENSE-DATA is attributed separately: GPCRdb (segment and generic numbers), Tedman et al. 2026 (surface_expression_tedman), GproteinDb and IUPHAR/Guide to PHARMACOLOGY (coupling), and PDB 8SMV (Hoppe et al. 2024). The Schlebach-lab plasmid library file (data/library/gpcrome_library.csv) is not the authors' grant and is neither in this package nor in quod:fullData.",
+        "(2) gpcrome_basal is Supplemental Table 1 (tables/supp_table1_GPCRome_basal.csv): all 946 rows and all 25 columns copied unchanged, including the authors' TRUE/FALSE booleans and column names (already snake_case). One column was added, not_scored (true for the 16 constructs whose basal_camp_score is empty, all with n_replicates = 0). Empty cells are null and were never filled: basal_camp_score 16, basal_camp_score_sd 45, rep1_score 22, rep2_score 39, canonical_rank 219 (every alternative isoform and the 42 canonical constructs not scored on both days), surface_expression_tedman 87; coupling, gs_primary, gs_any, gpcr_class, ligand_family and surface_value_saturated are null for the same 45 constructs the authors did not annotate; prior_constitutive_evidence is null for the 219 constructs outside the canonical ranking and the author's 'not reviewed' for the rest of the lower-ranked canonical constructs (only the top 40 were reviewed). 901 constructs have n_replicates = 2 (727 canonical, 174 alternative isoforms), 29 have 1 and 16 have 0. The score and its units are the authors' (a unitless 0 to 1 weighted mean bin score); the authors give no units for surface_expression_tedman, which saturates above about 4000, so use it only with surface_value_saturated.",
+        "(3) gpr161_variants is data/processed/merged_variant_scores.tsv with the 10,927 variants scored in all three assays (9,927 missense, 502 synonymous, 498 deletions; the deletion is written del0 as in the source). Nine of the 23 source columns were dropped (the cre, abundance and surface _lfsr, _pos_eff and _pos_sd columns) to keep the table small and to keep what Fig. 2c, Fig. 3 and Fig. 5 draw; they remain in the authors' file listed in quod:fullData. All kept values are the authors' strings, unchanged, and the effect values are in the authors' units (Lilace effects centred on the synonymous mean, without a unit; _z is the effect divided by the standard deviation of that assay's synonymous variants).",
+        "(4) Unobserved designed variants are absent rows, never zeros: the library designed 11,043 oligos, the table holds 10,927 variants scored in all three assays, and a variant missing from any assay's scoring is simply not a row.",
+        "(5) mechanism_class_paper_rule (added by Quod) applies the rule the paper states: loss of function is z < -2 in an assay, a variant is cAMP-specific when cre_z < -2 while surface_z and abundance_z are both >= -2. This gives exactly 309 cAMP-specific variants (2.8% of 10,927), as the paper reports. The authors' own class column labels a larger set, 337, 'signaling-selective (expressed, uncoupled)' because it cuts on surface expression only; the extra 28 variants have cre_z < -2 and abundance_z < -2 with surface_z >= -2 and are labelled here 'cAMP and abundance lost, surface intact'. All other class values are the authors' unchanged. The paper's text, not the class column, is the authority: quote 309, never 337.",
+        "(6) gpr161_positions is data/processed/position_summary.tsv (528 rows, all columns kept) joined on position to data/annotation/structure_8smv.tsv, which supplies segment, generic, modeled, dist_gs and, as bw_gpcrdb, that file's bw column. Both numbering columns are kept because they disagree: position_summary's bw (243 positions, with 27 TM2 entries holding the literal text TM2) and structure_8smv's bw (264 positions) differ in value at 96 positions, including P132 and M133, which bw gives as 3.57 and 3.58 and GPCRdb as 34.5 and 34.51 (ICL2, as the paper labels them); the authors' own comments in structure_8smv's pipeline script call 3.57 and 3.58 an earlier draft's error. Both are copied as written (3.5 versus 3.50 are formatting only). modeled is true for the 268 positions with coordinates (28-220 and 266-340); dist_gs is empty for the 260 positions not modelled and is in the authors' units (heavy-atom distance in angstrom). Positions are canonical UniProt Q8N6U8 numbering; part of the literature uses a 549-aa isoform that is +20.",
+        "(7) gpr161_structure is a derived table, not an authors' file: C-alpha atoms (auth_atom_id CA, model 1, no alternate locations) of chain R (GPR161, 268 residues, 28-340 with ICL3 221-265 unresolved) and chain A (G alpha-s, 240 residues, for context only) from data/structure/8smv.cif, one row per residue with the deposited x, y, z (angstrom), residue name and B-factor. Chains B, G and N (G beta, G gamma, nanobody 35) were not extracted. The coordinates are PDB 8SMV (Hoppe N et al., Nat Struct Mol Biol 31, 667-677, 2024, doi:10.1038/s41594-024-01223-8; RCSB 8SMV); Quod only parsed them. Figure 4a and 4c are hand ChimeraX renders that the authors did not deposit, so the camera and colour mapping of any 3D view are not theirs.",
+        "(8) Reproduced from these tables (paper versus bundle): 946 constructs (946 rows); 901 reliably scored (901); 727 ranked canonical constructs (727); replicate correlation r = 0.90 (Pearson r = 0.9046 over the 901); all 30 top-ranked receptors Gs-coupled (30 of 30) and 23 of them with previous reports of ligand-independent activity (23: 18 established, 5 reported); olfactory receptors 360 of the 727 ranked constructs (360), with the lowest median score of any ligand family (0.3017); the 17 named ranks GPR6 1, GIPR 2, VIPR2 3, PTGDR 4, PTGER4 5, GPR52 7, GPR161 9, GPR12 10, GPR62 12, GPR119 14, PTH1R 17, PTH2R 18, ADORA2A 23, ADORA2B 24, SCTR 25, GPR4 26 and GPR3 30 (all match; PTGER2 rank 13 is not re-checked); Gs-only receptors have the highest median by coupling class (0.7502 versus 0.5033 for Gs plus other, 0.3022 for Golf) and opsins the highest median among class A ligand families (0.5458, n = 9); 528 positions mutated (528, positions 2-529); 10,927 variants scored in all three assays (10,927; 9,927 missense); Spearman rho of surface with abundance 0.63 (0.6315) and of surface with cAMP 0.66 (0.6628) over the 9,927 missense variants; the three -2 SD cut-offs on the synonymous variants (cAMP -0.3715, abundance -0.3384, surface -0.4423); 1,880 variants (17.2%) losing cAMP signalling (1,880; 17.2%); 889 losing all three, 654 with intact abundance but lost surface and cAMP, 452 losing surface with cAMP intact, and 309 (2.8%) losing cAMP specifically (889, 654, 452, 309; 2.83%); the position-level classes 423 wild-type-like, 32 losing abundance, 35 losing surface and cAMP, 28 losing surface alone and 10 losing cAMP with expression intact (423, 32, 35, 28, 10, using the position-mean z < -2 chain rule in the authors' METHODS); the ten cAMP-specific positions R125, V129, P132, M133, Y208, I211, V214, A215, K267 and Y324 (exactly these); 268 positions resolved in 8SMV (268), of which 18 lie within 4.5 angstrom of the G protein by dist_gs. For Fig. 4b the mean missense surface effect over modelled positions, pooled over variants, is TM2 -0.466, ECL2 -0.483, TM3 -0.455, TM4 -0.398, TM7 -0.322, TM1 -0.317, TM5 -0.216, TM6 -0.173, ICL1 +0.065, ICL2 +0.045 and H8 +0.069 (ECL1, -0.688, rests on four positions and the paper does not name it).",
+        "(9) Not reproduced, not checked, or not used: the observed fraction of designed variants quoted in the paper is a library-level sequencing QC figure computed from the authors' qc_designed_observed table, not from the merged table, and was not recomputed. The loss-of-function fractions for the human gnomAD-observed set and the allele counts in Fig. 5 and its text were attempted from the deposited human_alleles.tsv and did not match the paper's exactly (a set-definition difference: the file carries inclusion flags rather than a pre-filtered set), so that table is not in this package and none of those numbers is used in this package; the library-wide fractions (16.9% cAMP, 18.3% surface) and the ClinVar fractions did reproduce. The colour-scale saturation fraction of Fig. 2c was not recomputed. The authors' coupling-residual range for the masked Fig. 4c colouring was not checked (the full range over 528 positions is -3.805 to +1.450).",
+        "(10) Cross-check: the authors ship no tidy equivalent for the GPCRome table beyond their own processed files, so Supplemental Table 1 was compared with data/processed/canonical_scores_ranked.csv and basal_scores_per_barcode.csv on barcode: 9,819 compared cells (rank, score, score SD, coupling, reads, prior evidence, symbol, both replicate scores and replicate count) with no differences. gpr161_variants and gpr161_positions were compared with their source files for every row and every kept column and are identical; the structure table has 268 + 240 rows and its chain R residues match modeled = true exactly.",
+        "(11) Preprint text: bioRxiv blocks scripted access, so preprint.json was built from the authors' own CC BY 4.0 PDF (https://matthewkhoward.com/Howard_2026_GPR161_constitutive_activity.pdf, the version posted 2026-11-03), with superscript citation numbers restored as [n]; Figs 1, 2, 3 and 5 are the pinned repository PNGs and Fig. 4 is the figure as printed in the PDF, because panels a and c are not deposited.",
+        "(12) quod:fullData lists 62 of the authors' files (about 18.2 MB) unchanged at the pinned commits: the tables, processed data, annotation, scores, library oligos and layout, structure, QC tables, third-party reference workbooks, figure PNGs and documentation of both repositories. It leaves out the Schlebach-lab library file, the 86 per-sample read-count files (8 in repo A, 78 in repo B, about 7.3 MB, upstream of every table here), the figure PDFs, code (MIT) and git housekeeping files; all of these are in the same commits. Raw reads are in SRA BioProjects PRJNA1551037 (GPCRome) and PRJNA1551518 (GPR161).",
+        "(13) Licence of the third-party files in full_data: the two reference workbooks in repo A are CC BY 4.0 in their own right under their own authors (Tedman et al. 2026; GproteinDb and GtoPdb), the two GPCRdb files in repo B are CC BY 4.0 from GPCRdb, and 8smv.cif is PDB 8SMV.",
+        "(14) Columns were not renamed except in gpr161_positions, where structure_8smv's bw is called bw_gpcrdb; booleans that the source writes TRUE/FALSE or True/False are written TRUE/FALSE.",
+        "(15) Ported to the Quod Standard v0.1 (this package). CSV files are byte-identical to the earlier bundle and table schemas are its Frictionless schemas. preprint.json was converted to quod-preprint/1: text is unchanged except that Markdown emphasis asterisks were removed; section headings inside Results and Methods became subsections; the data-availability list became paragraphs. quod:fullData lists the authors' files at the pinned commits. The four graphs were rewritten for the quod-frame render(...) contract, and some graph subtitles were shortened to the 290-character limit."
+      ],
+      "quod:fullData": [
+        {
+          "name": "2026_GPCRome_basal_cAMP/CITATION.cff",
+          "contentSize": 2481,
+          "sha256": "1b31617dd2119da0aa8611db053665e13e359e0d474cd4dcd30d0c3f4c87fb0b",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/CITATION.cff",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/LICENSE-DATA",
+          "contentSize": 1282,
+          "sha256": "30094b18b21e4ea8318bded7b2aa92ce7e67c83e1e380fc6e7f5a786248e41d3",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/LICENSE-DATA",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/README.md",
+          "contentSize": 11902,
+          "sha256": "3b3a8d78403daae14e389531f55d749b768936464b12ec93b07b1c59516c28c2",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/README.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/README.md",
+          "contentSize": 6673,
+          "sha256": "fd8fb6b3d6728c3ced7cce4cdbbb936a376fe609583142b6ba1349d77b1d988e",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/README.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/external/README.md",
+          "contentSize": 1835,
+          "sha256": "1050bb096684e5014ebbf5fe56f1bf7cfc680ab783ea3e3b8fba3f89be6f3f77",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/external/README.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/external/gproteindb/GPCR-G_protein_couplings.xlsx",
+          "contentSize": 824526,
+          "sha256": "fd3a9e4d8b7dc5f181ae791073a20d0a290cdb3bd37a4acc8554aa24aad3bac7",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/external/gproteindb/GPCR-G_protein_couplings.xlsx",
+          "license": "CC-BY-4.0 (third party; see data/external/README.md)"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/external/gproteindb/SOURCE.txt",
+          "contentSize": 339,
+          "sha256": "dd69d67f62e92ec424779c17573eb32906160b66b5f99939039e50a57edb41a4",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/external/gproteindb/SOURCE.txt",
+          "license": "CC-BY-4.0 (third party; see data/external/README.md)"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/external/tedman2026/41467_2026_76564_MOESM3_ESM.xlsx",
+          "contentSize": 336840,
+          "sha256": "be568eb5f010757c63d938a6d3749aa45351bf2d2b6e0679728c5891d6a0abc9",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/external/tedman2026/41467_2026_76564_MOESM3_ESM.xlsx",
+          "license": "CC-BY-4.0 (third party; see data/external/README.md)"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/inhouse/legacy_coupling.csv",
+          "contentSize": 5245,
+          "sha256": "9d7c199d6dfdb5fd41e42071b704e9344954e4279e0a773253ea6ac5e211ca64",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/inhouse/legacy_coupling.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/processed/alt_vs_canonical_isoform.csv",
+          "contentSize": 10389,
+          "sha256": "b3315c82042a0b70e9def6e49bf8f0c33b81e1a4becd1928e30df215e531360e",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/processed/alt_vs_canonical_isoform.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/processed/basal_scores_per_barcode.csv",
+          "contentSize": 121688,
+          "sha256": "8c8de1d4113177230ccaa2bf9000fb5a2455e36f6f29fe5174315673a643bf02",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/processed/basal_scores_per_barcode.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/processed/basal_vs_tedman_pme.csv",
+          "contentSize": 115351,
+          "sha256": "669b31f371362c80a0ee6ed43fa93a0b9c252ee0ee054d2c9991dea774930f24",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/processed/basal_vs_tedman_pme.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/processed/canonical_scores_ranked.csv",
+          "contentSize": 70311,
+          "sha256": "9cc8a1410c5b7a4dc6bb945639fa75994f703def2a3921cceb6b9233a0042687",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/processed/canonical_scores_ranked.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/processed/coupling_annotation.csv",
+          "contentSize": 137130,
+          "sha256": "49717fafefa5bfcdb6c8281299efcb2e6755830254f5fd36bde66a1be577e59e",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/processed/coupling_annotation.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/processed/literature_constitutive_activity.csv",
+          "contentSize": 4830,
+          "sha256": "99b572d4a6c982047512a2c1da102ca001b00d0b13ed1605e43159f8a6015cb5",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/processed/literature_constitutive_activity.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/processed/receptor_construct_features.csv",
+          "contentSize": 85117,
+          "sha256": "52ab980da952e90822e0b70deb4967d161bd82bcdd994ee275374a059f94f05a",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/processed/receptor_construct_features.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/qc/qc_summary.csv",
+          "contentSize": 870,
+          "sha256": "eae981b44c426b972eea221fb31d7fb8d0d796030a848cc8e9341efa869b9838",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/qc/qc_summary.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/data/qc/read_fate.csv",
+          "contentSize": 428,
+          "sha256": "4e090e5a9774c16b8f75bf78763514d683903198fc2437cdb7c5d54a04d412bc",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/data/qc/read_fate.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/docs/FIGURE_MAP.md",
+          "contentSize": 3394,
+          "sha256": "517a32dcd1f032154bb13bd239f5dd836f9487305ecc87917f3654b2e439c810",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/docs/FIGURE_MAP.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/docs/METHODS.md",
+          "contentSize": 8316,
+          "sha256": "3db4be7e1c2191d21260a361c90521d2876da8f12d7c1e9df1cd8552d64091ec",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/docs/METHODS.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/docs/SEQUENCING_QC.md",
+          "contentSize": 1215,
+          "sha256": "5dec08d892f91e42139ee25c01e1ec094afd26f070d9d9102c6a7d6fd9c54ad3",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/docs/SEQUENCING_QC.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/figures/F1_main_with_isoforms.png",
+          "contentSize": 590198,
+          "sha256": "dd3c365fa7ce3d97fb020f8952e470c72b61dc5d0bb754e4a78301d568ea6e10",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/figures/F1_main_with_isoforms.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/figures/P_surface_vs_basal.png",
+          "contentSize": 151450,
+          "sha256": "5b313310afff9e66095c6a44748beb60e6887db0367b4719316414ce58ef11ed",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/figures/P_surface_vs_basal.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/figures/Q1_reads_per_sample.png",
+          "contentSize": 47557,
+          "sha256": "d06f16952123f41046f09c9dc4269665f83edce74429c42fe1e8c49795e7f0a2",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/figures/Q1_reads_per_sample.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/figures/Q2_reads_per_barcode.png",
+          "contentSize": 75531,
+          "sha256": "4f23038d703c92dbb698a857f4b3dedc2ee9cf45154ddd51687a2169da132065",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/figures/Q2_reads_per_barcode.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/figures/Q3_score_histogram.png",
+          "contentSize": 52196,
+          "sha256": "e5f05a45ada4bcdde94e5f235382003fae76c7d00b7d64cfcd70145a3b1cd1d2",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/figures/Q3_score_histogram.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/figures/Q4_replicates.png",
+          "contentSize": 143015,
+          "sha256": "6449943755bbf5673ded8bdf727077a873e6e03018c206f6e1e8309068febcec",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/figures/Q4_replicates.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/figures/S2_isoform_vignettes.png",
+          "contentSize": 391798,
+          "sha256": "452b5e1586c6090e1338f26082f3326a6ce634bd7fb1a865ab9782b87ac2b017",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/figures/S2_isoform_vignettes.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/pipeline/reference/barcode_annotation.csv",
+          "contentSize": 48987,
+          "sha256": "4f9d5538bf39f19fa19e727ff620eb8b93e25eb9761f9f2a10aa3c1711de0bc0",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/pipeline/reference/barcode_annotation.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/pipeline/reference/barcode_mapping.csv",
+          "contentSize": 17983,
+          "sha256": "6a9f42e618d421f618f04ccaaf156efc8e7e3524ba468718b61e7772dc0628b3",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/pipeline/reference/barcode_mapping.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPCRome_basal_cAMP/tables/supp_table1_GPCRome_basal.csv",
+          "contentSize": 150098,
+          "sha256": "b52cc01c4d58dc259f979b3a60e0a4694f186ea35275c1f9b25fc1a4922c8f00",
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/tables/supp_table1_GPCRome_basal.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/CITATION.cff",
+          "contentSize": 3290,
+          "sha256": "4d41eef55da07121ef46eea7881195f5ff3a31d420bf7ba14068936c278132ae",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/CITATION.cff",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/LICENSE-DATA",
+          "contentSize": 1556,
+          "sha256": "ff98401671c326c7d1567b6bc64e198060216e8799552b49cd34abb1fce18c80",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/LICENSE-DATA",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/README.md",
+          "contentSize": 13664,
+          "sha256": "f51f45bcb582c4e6a3fddfd50284842281353e072394f9968985787070d90167",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/README.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/annotation/SOURCE.md",
+          "contentSize": 2970,
+          "sha256": "af415c47b7a15c8b76ec618de27b94160a5b406524dfa178099cfd04eb49e083",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/annotation/SOURCE.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/annotation/gpcrdb_generic_numbers.tsv",
+          "contentSize": 14410,
+          "sha256": "afdb09a58a9525b0894dbf33c0a3f67ea50275999e81dadefac0ddd1b66816ba",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/annotation/gpcrdb_generic_numbers.tsv",
+          "license": "CC-BY-4.0 (GPCRdb)"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/annotation/human_alleles.tsv",
+          "contentSize": 34121,
+          "sha256": "6e2040386fcaba10d093c8b899d09acc400d3e1fbf8911ce8c6e95d40aba2c92",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/annotation/human_alleles.tsv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/annotation/snakeplot_raw.svg",
+          "contentSize": 288209,
+          "sha256": "ac42ad207491c4f921340d3ecffbae69cd1e989c7569601ba708663db62c0317",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/annotation/snakeplot_raw.svg",
+          "license": "CC-BY-4.0 (GPCRdb)"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/annotation/structure_8smv.tsv",
+          "contentSize": 14825,
+          "sha256": "bf55846dac6499cb1789d0b606bcbab2ca833cdf5d90aeb4a6df3a4272db86c1",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/annotation/structure_8smv.tsv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/library/GPR161_experiment_layout.csv",
+          "contentSize": 6431,
+          "sha256": "dba782667a6ea131775ed92ba0d02bc3b09e8f82a8b736f0ce06aa4dc7b65314",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/library/GPR161_experiment_layout.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/library/GPR161_oligos.csv",
+          "contentSize": 2815252,
+          "sha256": "414a13e42038f22a0b2290a32f167b88d8cf5d68e05b13267b40c6ad330ff8b1",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/library/GPR161_oligos.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/processed/merged_variant_scores.tsv",
+          "contentSize": 3369567,
+          "sha256": "9f525ef74f04d9ff32e6526fa5c7c2ac7e271981ec2c6365435f6097b8ec26a0",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/processed/merged_variant_scores.tsv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/processed/position_summary.tsv",
+          "contentSize": 21800,
+          "sha256": "fccfcd9f6737232eea1ad317c931c71ac1868ef6fab7eaa6038a92ac75e852fe",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/processed/position_summary.tsv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/scores/abundance_variant_scores.tsv",
+          "contentSize": 1796861,
+          "sha256": "d2e7b7b54112fa67523236b2db16cb608b4d16c065f2bc97c4ef8f7382123ae7",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/scores/abundance_variant_scores.tsv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/scores/cre_variant_scores.tsv",
+          "contentSize": 1723811,
+          "sha256": "17584191db93636c9e62251c151ee0b56ce504dcbdd65193a649be35991e316c",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/scores/cre_variant_scores.tsv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/scores/surface_variant_scores.tsv",
+          "contentSize": 1752813,
+          "sha256": "bf9d57cc7d1cf48d8b35ef1ed82f5bd08b4918dc319fe8b7c633e75a091bd6cc",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/scores/surface_variant_scores.tsv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/data/structure/8smv.cif",
+          "contentSize": 884760,
+          "sha256": "44962e95292807d4af684cf797e5c73e4de4f22b5ebd969bc87ec7db6c1f6d95",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/structure/8smv.cif",
+          "license": "PDB 8SMV (Hoppe et al. 2024)"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/docs/COLUMNS.md",
+          "contentSize": 5805,
+          "sha256": "0d18f4a0c8717198df50b842e5f4c58302285659e367b18e18b1adcbad6d6ee0",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/docs/COLUMNS.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/docs/DATA_SOURCES.md",
+          "contentSize": 11592,
+          "sha256": "bc38b7b768b19e274a50fbeb7062530a0b2370ccd22aef5409794f26a7a41ac4",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/docs/DATA_SOURCES.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/docs/FIGURES.md",
+          "contentSize": 10591,
+          "sha256": "a4b8343239ae9f67dccc76a2e45c5cb46cff1901889fef339031a33c87aa56ee",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/docs/FIGURES.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/docs/METHODS.md",
+          "contentSize": 15168,
+          "sha256": "43d8a1d253b470928fcaa0c90e08d016a6a0b9d79eb957bc1d50355267d90dd0",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/docs/METHODS.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/docs/RELEASING.md",
+          "contentSize": 4619,
+          "sha256": "d884f183ac45500fcbe2a5102c49eb652d36d96c2431f114a7566ef87706224b",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/docs/RELEASING.md",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/figures/F_QC_panel.png",
+          "contentSize": 202214,
+          "sha256": "d9462b9edc1ae2af6510d3e6c49fe3313c4f8d766f1db29796bbf7ea89d68387",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/figures/F_QC_panel.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/figures/human_variants.png",
+          "contentSize": 371802,
+          "sha256": "df4904b57c3aeab4a9889003b21c526b6a168a43bc20d00854b4ad80199c77c8",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/figures/human_variants.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/figures/landscape_density_heat.png",
+          "contentSize": 290601,
+          "sha256": "c05a6e8357cf3f6a17e88dcc859abf705237811f023726bf590e95e470384775",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/figures/landscape_density_heat.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/figures/phenotype_classes.png",
+          "contentSize": 1054313,
+          "sha256": "857f542a89601ce631126781bf9932c12c15aea75fee68667c21dc72819f0538",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/figures/phenotype_classes.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/figures/segment_effects.png",
+          "contentSize": 41662,
+          "sha256": "bde2dd9349aac7ee7a4be878ee55a1b336ba8248d753f130cdfb318aa6e5bc71",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/figures/segment_effects.png",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/tables/qc_designed_observed.csv",
+          "contentSize": 300,
+          "sha256": "b44606992e10a694d1618129bb300aaeaa488c2d6fd30c905c5124806da51854",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/tables/qc_designed_observed.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/tables/qc_dropout_variants.csv",
+          "contentSize": 2332,
+          "sha256": "aa0e49ab075dde1a1c2f7f9e1895d89806409f1fbcb4d7039b755aeec188c2b4",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/tables/qc_dropout_variants.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/tables/qc_position_coverage.csv",
+          "contentSize": 11720,
+          "sha256": "53a61aadf1f8dc33f9d4b7440e0d7a02dc26333afb344c2acbfb2f6ff4ae3dd1",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/tables/qc_position_coverage.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/tables/qc_sample_coverage.csv",
+          "contentSize": 1516,
+          "sha256": "8e8346ca41baac720a2a078f737c03258911518d447d0697f61f00e0a7dfa674",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/tables/qc_sample_coverage.csv",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "name": "2026_GPR161_mutational_scan/tables/qc_score_se_summary.csv",
+          "contentSize": 415,
+          "sha256": "c949946789e60d3dd6033d2c153a5df0042f96d773a5415cd180bb3c6efc7655",
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/tables/qc_score_se_summary.csv",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "@id": "https://quod.bio",
+      "@type": "Organization",
+      "name": "Quod"
+    },
+    {
+      "@id": "#matthew-k-howard",
+      "@type": "Person",
+      "name": "Matthew K. Howard"
+    },
+    {
+      "@id": "#sara-whiteman",
+      "@type": "Person",
+      "name": "Sara Whiteman"
+    },
+    {
+      "@id": "#patrick-rockefeller-grimes",
+      "@type": "Person",
+      "name": "Patrick Rockefeller Grimes"
+    },
+    {
+      "@id": "#christian-macdonald",
+      "@type": "Person",
+      "name": "Christian Macdonald"
+    },
+    {
+      "@id": "#aashish-manglik",
+      "@type": "Person",
+      "name": "Aashish Manglik"
+    },
+    {
+      "@id": "#willow-coyote-maestas",
+      "@type": "Person",
+      "name": "Willow Coyote-Maestas"
+    },
+    {
+      "@id": "https://doi.org/10.64898/2026.10.30.762644",
+      "@type": "ScholarlyArticle",
+      "name": "Mapping the sequence determinants of constitutive activity in GPCRs",
+      "version": "1",
+      "license": {
+        "@id": "https://creativecommons.org/licenses/by/4.0/"
+      }
+    },
+    {
+      "@id": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/tree/0196f25a26b6c5b8ba14b963d075fda694fe4cc5",
+      "@type": "Dataset",
+      "name": "matthewkarlhoward/2026_GPCRome_basal_cAMP (GPCRome screen; data files CC BY 4.0)",
+      "version": "0196f25a26b6c5b8ba14b963d075fda694fe4cc5",
+      "identifier": "https://doi.org/10.5281/zenodo.23682602",
+      "license": {
+        "@id": "https://creativecommons.org/licenses/by/4.0/"
+      }
+    },
+    {
+      "@id": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/tree/730a0a85284419fb7e506f708c106215f03b6e2e",
+      "@type": "Dataset",
+      "name": "matthewkarlhoward/2026_GPR161_mutational_scan (GPR161 mutational scan; data files CC BY 4.0)",
+      "version": "730a0a85284419fb7e506f708c106215f03b6e2e",
+      "identifier": "https://doi.org/10.5281/zenodo.23682577",
+      "license": {
+        "@id": "https://creativecommons.org/licenses/by/4.0/"
+      }
+    },
+    {
+      "@id": "https://creativecommons.org/licenses/by/4.0/",
+      "@type": "CreativeWork",
+      "name": "CC BY 4.0"
+    },
+    {
+      "@id": "preprint.json",
+      "@type": "File",
+      "name": "Preprint text and metadata",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "PROMPT.md",
+      "@type": "File",
+      "name": "AI assistant starter prompt",
+      "encodingFormat": "text/markdown"
+    },
+    {
+      "@id": "README.md",
+      "@type": "File",
+      "name": "Package summary",
+      "encodingFormat": "text/markdown"
+    },
+    {
+      "@id": "data/gpcrome_basal.csv",
+      "@type": "File",
+      "name": "gpcrome_basal.csv",
+      "encodingFormat": "text/csv",
+      "description": "Basal cAMP reporter score for each of the 946 barcoded human GPCR constructs (canonical receptors and alternative isoforms), with replicate scores, rank, G protein coupling, receptor class and curated prior evidence. 901 constructs are scored on both sort days. One row per construct.",
+      "conformsTo": {
+        "@id": "data/gpcrome_basal.schema.json"
+      },
+      "quod:tableName": "gpcrome_basal",
+      "quod:sources": [
+        {
+          "url": "https://github.com/matthewkarlhoward/2026_GPCRome_basal_cAMP/blob/0196f25a26b6c5b8ba14b963d075fda694fe4cc5/tables/supp_table1_GPCRome_basal.csv",
+          "path": "tables/supp_table1_GPCRome_basal.csv",
+          "cells": "all 946 rows and 25 columns; not_scored added",
+          "figure": "Fig. 1b-e"
+        }
+      ]
+    },
+    {
+      "@id": "data/gpcrome_basal.schema.json",
+      "@type": "File",
+      "name": "gpcrome_basal.schema.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/gpr161_variants.csv",
+      "@type": "File",
+      "name": "gpr161_variants.csv",
+      "encodingFormat": "text/csv",
+      "description": "Effects of 10,927 GPR161 variants (9,927 missense, 502 synonymous, 498 single-residue deletions) on cAMP signalling, whole-cell abundance and surface expression in HEK293T cells, with the authors' z scores and mechanism class, and the mechanism class recomputed with the paper's rule. One row per variant scored in all three assays; designed variants that were not scored in all three are absent.",
+      "conformsTo": {
+        "@id": "data/gpr161_variants.schema.json"
+      },
+      "quod:tableName": "gpr161_variants",
+      "quod:sources": [
+        {
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/processed/merged_variant_scores.tsv",
+          "path": "data/processed/merged_variant_scores.tsv",
+          "cells": "10,927 rows, 14 of 23 columns; mechanism_class_paper_rule added",
+          "figure": "Figs 2b,c, 3b-d, 5a"
+        }
+      ]
+    },
+    {
+      "@id": "data/gpr161_variants.schema.json",
+      "@type": "File",
+      "name": "gpr161_variants.schema.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/gpr161_positions.csv",
+      "@type": "File",
+      "name": "gpr161_positions.csv",
+      "encodingFormat": "text/csv",
+      "description": "One row per assayed GPR161 position (528, positions 2-529): position means of the missense z scores for the three assays, the coupling residual, GPCRdb segment and numbering, whether the position is modelled in PDB 8SMV and its distance to the G protein.",
+      "conformsTo": {
+        "@id": "data/gpr161_positions.schema.json"
+      },
+      "quod:tableName": "gpr161_positions",
+      "quod:sources": [
+        {
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/processed/position_summary.tsv",
+          "path": "data/processed/position_summary.tsv",
+          "cells": "all 528 rows",
+          "figure": "Figs 3c,e, 4a-c"
+        },
+        {
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/annotation/structure_8smv.tsv",
+          "path": "data/annotation/structure_8smv.tsv",
+          "cells": "segment, generic, bw (as bw_gpcrdb), modeled, dist_gs, joined on position"
+        }
+      ]
+    },
+    {
+      "@id": "data/gpr161_positions.schema.json",
+      "@type": "File",
+      "name": "gpr161_positions.schema.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "data/gpr161_structure.csv",
+      "@type": "File",
+      "name": "gpr161_structure.csv",
+      "encodingFormat": "text/csv",
+      "description": "Derived table: C-alpha coordinates of GPR161 (chain R, 268 residues, 28-220 and 266-340) and, for context, G alpha-s (chain A, 240 residues) from the active-state GPR161-Gs cryo-EM structure PDB 8SMV (Hoppe et al. 2024). Join to gpr161_positions on position for chain R.",
+      "conformsTo": {
+        "@id": "data/gpr161_structure.schema.json"
+      },
+      "quod:tableName": "gpr161_structure",
+      "quod:sources": [
+        {
+          "url": "https://github.com/matthewkarlhoward/2026_GPR161_mutational_scan/blob/730a0a85284419fb7e506f708c106215f03b6e2e/data/structure/8smv.cif",
+          "path": "data/structure/8smv.cif",
+          "cells": "C-alpha atoms of chains R and A, model 1",
+          "figure": "Fig. 4a,c"
+        }
+      ]
+    },
+    {
+      "@id": "data/gpr161_structure.schema.json",
+      "@type": "File",
+      "name": "gpr161_structure.schema.json",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "graphs/gpcrome-basal.js",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "Basal activity across human GPCRs, on one scale",
+      "encodingFormat": "text/javascript",
+      "quod:subtitle": "Each dot is one of 901 human G protein-coupled receptor (GPCR) constructs, ranked by how strongly it switches on a cyclic AMP (cAMP) reporter with no ligand added. Dot colour is the G protein the receptor couples to.",
+      "quod:caption": "All of the top 30 receptors (left of the dashed line) are Gs-coupled, and 23 of them have previous reports of ligand-independent activity. Olfactory receptors, 360 of the 727 ranked canonical constructs, score lowest.",
+      "quod:sourceFigure": "Fig. 1b–d",
+      "quod:kind": "svg",
+      "quod:inputs": {
+        "tables": [
+          "gpcrome_basal"
+        ],
+        "files": []
+      }
+    },
+    {
+      "@id": "graphs/variant-mechanisms.js",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "Only ten positions out of 528 specifically lose cAMP signalling",
+      "encodingFormat": "text/javascript",
+      "quod:subtitle": "Each dot is a GPR161 variant. Across: receptor reaching the cell surface. Up: basal cyclic AMP (cAMP) signalling. Both are z-scores, in standard deviations of the silent (synonymous) variants: 0 is a typical silent variant and below −2 is loss of function.",
+      "quod:caption": "Of 10,927 variants, 1,880 (17.2 %) lose basal cAMP signalling, but 1,543 of those also lose surface expression. The 309 that lose cAMP with expression intact (2.8 %) are the cAMP-specific class; averaged by position, that is 10 of 528.",
+      "quod:sourceFigure": "Fig. 3c–e",
+      "quod:kind": "svg",
+      "quod:inputs": {
+        "tables": [
+          "gpr161_variants",
+          "gpr161_positions"
+        ],
+        "files": []
+      }
+    },
+    {
+      "@id": "graphs/structure-positions.js",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "The ten positions sit where the receptor meets the G protein",
+      "encodingFormat": "text/javascript",
+      "quod:subtitle": "The GPR161–Gs structure (PDB 8SMV), turned to the face that looks into the cell. Rose marks loss of cAMP signalling that is not explained by lost expression.",
+      "quod:caption": "Signalling-specific effects are concentrated in the G protein binding site: ten of 528 positions, including the DRY motif arginine (R125) and the NPxxY tyrosine (Y324). Expression defects run through the transmembrane domain.",
+      "quod:sourceFigure": "Fig. 4a–c",
+      "quod:kind": "webgl",
+      "quod:inputs": {
+        "tables": [
+          "gpr161_structure",
+          "gpr161_positions",
+          "gpr161_variants"
+        ],
+        "files": []
+      }
+    },
+    {
+      "@id": "graphs/mutational-landscape.js",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "The mutational landscape of GPR161",
+      "encodingFormat": "text/javascript",
+      "quod:subtitle": "Every position (across) and amino-acid substitution (down) of GPR161, scored for whole-cell abundance, surface expression and cAMP signalling. Rose is loss and blue is gain; amber cells, where shown, are variants that were not observed.",
+      "quod:caption": "Loss is concentrated in the transmembrane helices, while the loops and the two ends are relatively unconstrained.",
+      "quod:sourceFigure": "Fig. 2b–c",
+      "quod:kind": "svg",
+      "quod:inputs": {
+        "tables": [
+          "gpr161_variants",
+          "gpr161_positions"
+        ],
+        "files": []
+      }
+    }
+  ]
+}

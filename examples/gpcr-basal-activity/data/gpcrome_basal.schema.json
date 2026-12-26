@@ -1,0 +1,142 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "barcode"
+  ],
+  "fields": [
+    {
+      "name": "symbol",
+      "type": "string",
+      "description": "HGNC gene symbol of the receptor construct (several constructs can share a symbol: canonical plus alternative isoforms)."
+    },
+    {
+      "name": "uniprot_id",
+      "type": "string",
+      "description": "UniProt accession of the receptor."
+    },
+    {
+      "name": "ensembl_transcript_id",
+      "type": "string",
+      "description": "Ensembl transcript ID of the construct (the join key to Tedman et al. 2026 surface expression)."
+    },
+    {
+      "name": "isoform",
+      "type": "string",
+      "description": "'canonical' or 'alt_isoform'."
+    },
+    {
+      "name": "barcode",
+      "type": "string",
+      "description": "Unique 10-nucleotide barcode of the construct (primary key)."
+    },
+    {
+      "name": "basal_camp_score",
+      "type": "number",
+      "description": "Basal cAMP score: the weighted mean sorting score of the barcode, normalised between 0 and 1 (higher = more ligand-independent cAMP reporter activation). Null where the construct was not scored (not_scored = true)."
+    },
+    {
+      "name": "not_scored",
+      "type": "boolean",
+      "description": "Added by Quod: true where basal_camp_score is empty in the source (no sort day passed the 50-read threshold; n_replicates = 0)."
+    },
+    {
+      "name": "basal_camp_score_sd",
+      "type": "number",
+      "description": "Standard deviation of the score between the two sort days. Null unless n_replicates = 2."
+    },
+    {
+      "name": "n_replicates",
+      "type": "integer",
+      "description": "Number of sorts (0-2) that passed the 50-read threshold. 901 constructs have 2."
+    },
+    {
+      "name": "rep1_score",
+      "type": "number",
+      "description": "Score from the first sort day (20260924). Null if that day did not pass the read threshold."
+    },
+    {
+      "name": "rep2_score",
+      "type": "number",
+      "description": "Score from the second sort day (20260926). Null if that day did not pass the read threshold."
+    },
+    {
+      "name": "total_reads",
+      "type": "integer",
+      "description": "Total barcode reads over both sort days.",
+      "unit": "reads"
+    },
+    {
+      "name": "canonical_rank",
+      "type": "integer",
+      "description": "Rank (1 = highest basal cAMP score) among the 727 canonical constructs scored on both days; null for all other constructs."
+    },
+    {
+      "name": "coupling",
+      "type": "string",
+      "description": "Primary G protein coupling class used for colouring Fig. 1b,d (IUPHAR/Guide to PHARMACOLOGY and GproteinDb, plus in-house annotation). Null for 45 constructs without an annotation."
+    },
+    {
+      "name": "gs_primary",
+      "type": "boolean",
+      "description": "Primary coupling includes Gs (IUPHAR/Guide to PHARMACOLOGY). Null where unannotated."
+    },
+    {
+      "name": "gs_any",
+      "type": "boolean",
+      "description": "Any Gs coupling reported. Null where unannotated."
+    },
+    {
+      "name": "gpcr_class",
+      "type": "string",
+      "description": "GPCR class: A, B, C, F, Taste, Adhesion etc., as annotated by the authors. Null where unannotated."
+    },
+    {
+      "name": "ligand_family",
+      "type": "string",
+      "description": "Ligand family used for Fig. 1e (olfactory, peptide, orphan, aminergic, lipid, nucleotide, opsin, chemokine, other); 'n/a (non-class-A)' for other classes. Null where unannotated."
+    },
+    {
+      "name": "orphan_curated",
+      "type": "boolean",
+      "description": "True for the curated orphan set marked in Fig. 1c (square symbols)."
+    },
+    {
+      "name": "agonist_in_situ",
+      "type": "boolean",
+      "description": "True for receptors flagged as possibly activated by an agonist produced in situ by HEK293 cells (Fig. 1c, triangle symbols)."
+    },
+    {
+      "name": "surface_expression_tedman",
+      "type": "number",
+      "description": "Plasma-membrane expression of the same construct from Tedman et al. 2026 (Supplementary Data 1), an intensity estimate from five sorted quintiles. Null where Tedman et al. report none (87 constructs). Saturates at the top: see surface_value_saturated."
+    },
+    {
+      "name": "surface_value_saturated",
+      "type": "boolean",
+      "description": "True where surface_expression_tedman is 4000 or above, where the estimate saturates and is a lower bound. Null where unannotated."
+    },
+    {
+      "name": "prior_constitutive_evidence",
+      "type": "string",
+      "description": "Hand-curated evidence class for prior reports of ligand-independent activity: established, reported, weak, not assessed, not reviewed. Only the top 40 canonical constructs were reviewed; null for constructs outside the canonical ranking."
+    },
+    {
+      "name": "prior_evidence_mechanism",
+      "type": "string",
+      "description": "Curated note on the prior evidence (free text). Mostly null."
+    },
+    {
+      "name": "prior_evidence_caveat",
+      "type": "string",
+      "description": "Curated caveat on the prior evidence (free text). Mostly null."
+    },
+    {
+      "name": "prior_evidence_source",
+      "type": "string",
+      "description": "Source of the prior evidence: PMC IDs, PMIDs or a short label (free text). Mostly null."
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "position",
+    "mutation"
+  ],
+  "fields": [
+    {
+      "name": "position",
+      "type": "integer",
+      "description": "Residue position in canonical human GPR161 (UniProt Q8N6U8, 529 aa); positions 2-529 were mutated. Not the 549-aa isoform numbering used in part of the literature (+20)."
+    },
+    {
+      "name": "wildtype",
+      "type": "string",
+      "description": "Wild-type amino acid (one-letter code) at the position."
+    },
+    {
+      "name": "mutation",
+      "type": "string",
+      "description": "Substituted amino acid (one-letter code), 'del0' for the single-residue deletion, or the wild-type residue for a synonymous variant."
+    },
+    {
+      "name": "type",
+      "type": "string",
+      "description": "'missense', 'synonymous' or 'deletion'."
+    },
+    {
+      "name": "cre_eff",
+      "type": "number",
+      "description": "Lilace posterior-mean effect of the variant on cAMP signalling, centred on the synonymous mean (negative = less signalling). The authors give no unit."
+    },
+    {
+      "name": "cre_se",
+      "type": "number",
+      "description": "Posterior standard deviation of cre_eff."
+    },
+    {
+      "name": "cre_z",
+      "type": "number",
+      "description": "cre_eff divided by the SD of the 502 synonymous variants for the cAMP assay. Loss of function is z < -2."
+    },
+    {
+      "name": "abundance_eff",
+      "type": "number",
+      "description": "Lilace effect on whole-cell protein abundance (split mNeonGreen complementation), centred on the synonymous mean."
+    },
+    {
+      "name": "abundance_se",
+      "type": "number",
+      "description": "Posterior standard deviation of abundance_eff."
+    },
+    {
+      "name": "abundance_z",
+      "type": "number",
+      "description": "abundance_eff divided by the SD of the synonymous variants for the abundance assay."
+    },
+    {
+      "name": "surface_eff",
+      "type": "number",
+      "description": "Lilace effect on cell-surface expression (anti-FLAG staining of an N-terminal tag), centred on the synonymous mean."
+    },
+    {
+      "name": "surface_se",
+      "type": "number",
+      "description": "Posterior standard deviation of surface_eff."
+    },
+    {
+      "name": "surface_z",
+      "type": "number",
+      "description": "surface_eff divided by the SD of the synonymous variants for the surface assay."
+    },
+    {
+      "name": "class",
+      "type": "string",
+      "description": "The authors' variant-level mechanism class from the repository (five values). Its signalling-selective label does not apply the rule stated in the paper; see mechanism_class_paper_rule and the curation notes."
+    },
+    {
+      "name": "mechanism_class_paper_rule",
+      "type": "string",
+      "description": "Added by Quod: mechanism class recomputed with the rule stated in the paper (loss of function = z < -2 in each assay). Same as class except that variants the repository labels signalling-selective are split into 'cAMP-specific (expressed, uncoupled)' (cre_z < -2 with surface_z and abundance_z both >= -2) and 'cAMP and abundance lost, surface intact'."
+    }
+  ]
+}

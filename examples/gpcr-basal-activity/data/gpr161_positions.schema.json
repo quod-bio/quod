@@ -1,0 +1,77 @@
+{
+  "missingValues": [
+    "",
+    "NA"
+  ],
+  "primaryKey": [
+    "position"
+  ],
+  "fields": [
+    {
+      "name": "position",
+      "type": "integer",
+      "description": "Residue position in canonical GPR161 (UniProt Q8N6U8)."
+    },
+    {
+      "name": "wt",
+      "type": "string",
+      "description": "Wild-type amino acid (one-letter code)."
+    },
+    {
+      "name": "n",
+      "type": "integer",
+      "description": "Number of missense variants measured at the position (16-19)."
+    },
+    {
+      "name": "cre",
+      "type": "number",
+      "description": "Position mean of the missense cAMP z scores (cre_z)."
+    },
+    {
+      "name": "abu",
+      "type": "number",
+      "description": "Position mean of the missense abundance z scores (abundance_z)."
+    },
+    {
+      "name": "surf",
+      "type": "number",
+      "description": "Position mean of the missense surface z scores (surface_z)."
+    },
+    {
+      "name": "resid",
+      "type": "number",
+      "description": "Coupling residual: position mean of cre_z - (-0.074695 + 0.631158 x surface_z), the attribute the authors' hand-built ChimeraX panel (Fig. 4c) is coloured by."
+    },
+    {
+      "name": "bw",
+      "type": "string",
+      "description": "The authors' position_summary.tsv label (Ballesteros-Weinstein number where GPCRdb has one; 243 of 528). 27 TM2 entries are the literal string 'TM2'. For ICL2 positions P132 and M133 this column gives 3.57 and 3.58, whereas GPCRdb (bw_gpcrdb, generic) gives 34.5 and 34.51 and the paper labels them 'ICL2'."
+    },
+    {
+      "name": "bw_gpcrdb",
+      "type": "string",
+      "description": "The bw column of structure_8smv.tsv: GPCRdb's Ballesteros-Weinstein or loop number, copied unchanged (264 of 528 positions; trailing zeros are dropped, e.g. 3.5 for 3.50). GPCRdb (CC BY 4.0)."
+    },
+    {
+      "name": "segment",
+      "type": "string",
+      "description": "GPCRdb segment: N-term, TM1-TM7, ICL1-3, ECL1-3, H8 or C-term. GPCRdb (CC BY 4.0)."
+    },
+    {
+      "name": "generic",
+      "type": "string",
+      "description": "GPCRdb generic residue number (e.g. 3.50x50). Null where GPCRdb gives none. GPCRdb (CC BY 4.0)."
+    },
+    {
+      "name": "modeled",
+      "type": "boolean",
+      "description": "True if the residue has coordinates in PDB 8SMV chain R (268 positions: 28-220 and 266-340)."
+    },
+    {
+      "name": "dist_gs",
+      "type": "number",
+      "description": "Minimum heavy-atom distance from the residue to the G protein heterotrimer (chains A, B, G) in 8SMV, computed by the authors. Null for the 260 positions not modelled.",
+      "unit": "angstrom"
+    }
+  ]
+}

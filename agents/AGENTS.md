@@ -108,7 +108,7 @@ Target **3 interactive graphs** (2 only if no third passes; 4 only with explicit
 
 Graphs execute inside a locked `quod-frame` iframe (`sandbox="allow-scripts"`, CSP `connect-src 'none'`). **Network `fetch()`, CDN imports, and relative file imports are forbidden.** Each `graphs/<slug>.js` MUST be a single self-contained ES module.
 
-`quod-frame` is the locked-iframe runtime that belongs in `page/` (not built yet). Until it is, preview graphs in a local harness that calls the exact `render(...)` signature below under the same sandbox and CSP.
+`quod-frame` is the locked-iframe runtime in `page/`. Preview graphs with `quod-bio dev`, which runs them under the sandbox and CSP with the exact `render(...)` signature below.
 
 ```js
 export const meta = {

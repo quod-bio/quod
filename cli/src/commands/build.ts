@@ -166,11 +166,12 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck }: Bu
     makeOneUrl: "https://quod.bio",
   };
   rmSync(join(outDir, "index.html"), { force: true });
-  if (typeof page.emitPageBundle === "function") await page.emitPageBundle(input, outDir);
+  // The viewer also copies figures and assets; record them so the next build can remove stale ones.
+  if (typeof page.emitPageBundle === "function") written.push(...page.emitPageBundle(input, outDir).files);
   else emitFallbackPage(input, outDir);
   written.push("index.html");
 
-  writeFileSync(target(MANIFEST), `${JSON.stringify(written.slice().sort())}\n`);
+  writeFileSync(target(MANIFEST), `${JSON.stringify([...new Set(written)].sort())}\n`);
   return true;
 }
 
