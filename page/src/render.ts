@@ -140,6 +140,29 @@ function preprintBody({ preprint, assets }: PageModel): { article: Markup[]; con
   return { article, contents };
 }
 
+/**
+ * What a reader without JavaScript (curl, a crawler, an LLM) needs and the rest of the page does not say:
+ * the headline finding, a short inventory of the tables with their schemas, and the machine-readable files.
+ * The abstract is here only when the authors' own "Abstract" section stands in for preprint.json's in the
+ * article. page.js removes the whole block, and CSS hides it before then.
+ */
+function staticSummary({ preprint, description, tables }: PageModel): Markup {
+  const ownAbstract = preprint.sections.some((node) => /^abstract$/i.test(node.heading.trim()));
+  return html`
+<div id="quod-static" class="q-static">
+  <p><strong>${description}</strong></p>
+  ${ownAbstract ? html`<section><h2>Abstract</h2><p>${preprint.abstract}</p></section>` : null}
+  <section><h2>Tables</h2>
+  ${tables.map(({ name, description: about, csv, schemaPath, schema }) => html`<section><h3>${name}</h3>
+    ${about ? html`<p>${about}</p>` : null}
+    <p>Columns: ${schema.fields.map(({ name: column, unit }) => (unit ? `${column} (${unit})` : column)).join(", ")}</p>
+    <p><a href="${csv.path}">${name}.csv</a> · <a href="${schemaPath}">${name}.schema.json</a></p>
+  </section>`)}
+  </section>
+  <p>Machine-readable: <a href="ro-crate-metadata.json">ro-crate-metadata.json</a> · <a href="croissant.json">croissant.json</a> · <a href="llms.txt">llms.txt</a></p>
+</div>`;
+}
+
 function preprintFrame(model: PageModel): Markup {
   const { preprint, licenseUrl } = model;
   const { article, contents } = preprintBody(model);
@@ -159,7 +182,7 @@ function preprintFrame(model: PageModel): Markup {
       <div><dt>DOI</dt><dd class="q-pre__doi">${external(doiUrl, html`<span id="paper-doi">${preprint.doi}</span>${icon("external-link", 12)}`, "q-mono q-plain")}${copyButton("#paper-doi", "Copy DOI", "q-tool q-tool--small", true)}</dd></div>
       <div><dt>Licence</dt><dd>${external(licenseUrl, LICENSE_NAMES[preprint.license], "q-badge")}</dd></div>
     </dl>
-  </div></header>
+  </div></header>${staticSummary(model)}
   <div class="q-pre__cols q-pre__body">
     <aside class="q-toc" aria-label="Contents">
       <button type="button" class="q-toc__toggle" aria-expanded="false" aria-controls="q-toc"><span>Contents</span><span class="q-toc__now q-mono"></span>${icon("chevron-down", 14)}</button>
@@ -323,6 +346,7 @@ ${baseHref ? html`<base href="${baseHref}">\n` : null}<title>${preprint.title}</
 <meta property="og:description" content="${description}">
 ${canonicalUrl ? html`<link rel="canonical" href="${canonicalUrl}">` : null}
 <link rel="describedby" href="ro-crate-metadata.json">
+<link rel="alternate" type="text/markdown" href="llms.txt">
 <link rel="icon" href="${faviconUrl}">
 <script>${raw(BOOT)}</script>
 <link rel="stylesheet" href="assets/quod-fonts.css">

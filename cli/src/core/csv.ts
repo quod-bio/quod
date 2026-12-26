@@ -107,7 +107,9 @@ export function* parseCsv(chunks: Iterable<string>, file = "csv"): Generator<str
 
 const TYPES = new Set(["string", "integer", "number", "boolean"]);
 
-/** Problems with the table schema itself. */
+const isStrings = (value: unknown) => Array.isArray(value) && value.every((v) => typeof v === "string");
+
+/** Problems with the table schema itself; spec/schema/quod-table.schema.json states the same rules. */
 export function schemaProblems(schema: any): string[] {
   if (!Array.isArray(schema?.fields) || schema.fields.length === 0) return ["`fields` must be a non-empty array"];
   const problems: string[] = [];
@@ -118,6 +120,10 @@ export function schemaProblems(schema: any): string[] {
     names.add(field.name);
     if (!TYPES.has(field.type)) problems.push(`field "${field.name}": type must be string, integer, number or boolean`);
     if (typeof field.description !== "string" || !field.description) problems.push(`field "${field.name}" needs a description`);
+    if (field.unit !== undefined && typeof field.unit !== "string") problems.push(`field "${field.name}": unit must be a string`);
+    for (const key of ["trueValues", "falseValues"]) {
+      if (field[key] !== undefined && !isStrings(field[key])) problems.push(`field "${field.name}": ${key} must be an array of strings`);
+    }
   });
   const { primaryKey, missingValues } = schema;
   if (primaryKey !== undefined) {
@@ -125,7 +131,7 @@ export function schemaProblems(schema: any): string[] {
     if (keys.length === 0) problems.push("primaryKey must not be empty");
     for (const key of keys) if (!names.has(key)) problems.push(`primaryKey names unknown column "${key}"`);
   }
-  if (missingValues !== undefined && !(Array.isArray(missingValues) && missingValues.every((v) => typeof v === "string"))) {
+  if (missingValues !== undefined && !isStrings(missingValues)) {
     problems.push("missingValues must be an array of strings");
   }
   return problems;

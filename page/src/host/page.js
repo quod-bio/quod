@@ -9,6 +9,9 @@ const config = JSON.parse(document.getElementById("quod-config").textContent);
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
 
+// The summary for readers without JavaScript; this page says the same itself.
+$("#quod-static")?.remove();
+
 // ---------- Theme ----------
 
 const themeListeners = [];

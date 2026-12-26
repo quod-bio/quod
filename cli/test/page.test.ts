@@ -341,6 +341,7 @@ test("the built Culex page is self-contained, relative and verbatim", () => {
     assert.ok(!/^(https?:)?\/\//.test(url) && !url.startsWith("/"), `not relative: ${url.slice(0, 80)}`);
   }
   for (const [, url] of html.matchAll(/href="((?:data|assets|figures)\/[^"]+|[\w-]+\.json)"/g)) {
+    if (url === "croissant.json") continue; // written by `quod-bio build`, covered in build.test.ts
     assert.ok(existsSync(join(culexOut, decodeURIComponent(url))), `missing ${url}`);
   }
   assert.doesNotMatch(html, /<\/script><script>alert/);
@@ -388,6 +389,8 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     const { page, outside, errors, context: tab } = await open("/culex-repo/");
     const title = readJson(join(example, "preprint.json")).title;
     assert.equal(await page.locator("#paper-title").innerText(), title);
+    assert.equal(await page.locator("#quod-static").count(), 0, "the static summary is gone once the page starts");
+    assert.equal(await page.locator("h1").count(), 1);
     assert.equal(await page.locator("#paper-title").evaluate((node) => getComputedStyle(node).textAlign), "left");
     assert.deepEqual(await page.locator(".q-frame:visible").evaluateAll((all) => all.map((node) => node.id)), ["preprint"]);
 

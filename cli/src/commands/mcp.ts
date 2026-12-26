@@ -1,5 +1,6 @@
 // A small read-only MCP server: newline-delimited JSON-RPC 2.0 on stdio.
 // Only protocol messages go to stdout.
+import { createHash } from "node:crypto";
 import { createInterface } from "node:readline";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -12,6 +13,10 @@ import { checkCrate } from "../core/validate.js";
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 500;
+const MAX_ROW_BYTES = 65536;
+const MAX_DISTINCT = 10_000;
+const MAX_TOP_VALUES = 5;
+const MAX_VALUE_CHARS = 200;
 
 function open(dir: string): LoadedCrate {
   const loaded = loadCrate(dir);
@@ -19,7 +24,8 @@ function open(dir: string): LoadedCrate {
   return loaded;
 }
 
-function table(loaded: LoadedCrate, name: string) {
+/** `keys: false` skips the primaryKey check, which holds every key in memory. */
+function table(loaded: LoadedCrate, name: string, { keys = true } = {}) {
   const file = (path: string) => loaded.data.find((f) => f.path === path);
   const csv = file(`data/${name}.csv`);
   const schemaFile = file(`data/${name}.schema.json`);
@@ -29,7 +35,7 @@ function table(loaded: LoadedCrate, name: string) {
   const schema: TableSchema = JSON.parse(readFileSync(schemaFile.abs, "utf8"));
   const problems = schemaProblems(schema);
   if (problems.length > 0) throw new Error(`data/${name}.schema.json: ${problems.join("; ")}`);
-  return { schema, rows: readTable(csv.abs, schema, csv.path) };
+  return { schema, rows: readTable(csv.abs, keys ? schema : { ...schema, primaryKey: undefined }, csv.path) };
 }
 
 function inspectCrate(dir: string) {
@@ -111,12 +117,89 @@ function queryTable(dir: string, args: any) {
   const page: Row[] = [];
   let total = 0;
   let matched = 0;
+  let bytes = 2; // the enclosing []
+  let truncated = false;
   for (const row of rows) {
     total++;
     if (!matches(row)) continue;
-    if (matched++ >= offset && page.length < limit) page.push(Object.fromEntries(columns.map((c) => [c, row[c]!])));
+    if (matched++ < offset || page.length >= limit || truncated) continue;
+    const picked = Object.fromEntries(columns.map((c) => [c, row[c]!]));
+    bytes += Buffer.byteLength(JSON.stringify(picked)) + (page.length > 0 ? 1 : 0);
+    // The first row always goes in, however big, so paging by next_offset always advances.
+    if (page.length > 0 && bytes > MAX_ROW_BYTES) truncated = true;
+    else page.push(picked);
   }
-  return { table: String(args.table), total_rows: total, matched_rows: matched, offset, limit, rows: page };
+  const end = offset + page.length;
+  return {
+    table: String(args.table), total_rows: total, matched_rows: matched, offset, limit, rows: page,
+    truncated, next_offset: end < matched ? end : null,
+  };
+}
+
+interface ColumnStats {
+  nonNull: number;
+  nulls: number;
+  /** Distinct values and their counts, keyed so that no entry holds a long string. */
+  values: Map<Value, { value: Value; count: number }>;
+  capped: boolean;
+  min: number;
+  max: number;
+  mean: number;
+}
+
+/** A long string is keyed by its hash and kept only as a preview, which bounds memory and the reply. */
+function distinctEntry(value: Value): [Value, { value: Value; count: number; value_truncated?: true }] {
+  if (typeof value !== "string" || value.length <= MAX_VALUE_CHARS) return [value, { value, count: 0 }];
+  const preview = `${value.slice(0, MAX_VALUE_CHARS).replace(/[\ud800-\udbff]$/, "")}…`;
+  return [`sha256:${createHash("sha256").update(value).digest("hex")}${preview}`, { value: preview, count: 0, value_truncated: true }];
+}
+
+function summarizeTable(dir: string, args: any) {
+  const { schema, rows } = table(open(dir), String(args.table), { keys: false });
+  const stats: ColumnStats[] = schema.fields.map(() => ({
+    nonNull: 0, nulls: 0, values: new Map(), capped: false, min: Infinity, max: -Infinity, mean: 0,
+  }));
+  let count = 0;
+  for (const row of rows) {
+    count++;
+    schema.fields.forEach(({ name }, i) => {
+      const column = stats[i]!;
+      const value = row[name]!;
+      if (value === null) return void column.nulls++;
+      column.nonNull++;
+      if (typeof value === "number") {
+        column.min = Math.min(column.min, value);
+        column.max = Math.max(column.max, value);
+        column.mean += (value - column.mean) / column.nonNull;
+      }
+      const [key, entry] = distinctEntry(value);
+      let found = column.values.get(key);
+      if (!found) {
+        if (column.values.size >= MAX_DISTINCT) return void (column.capped = true);
+        column.values.set(key, (found = entry));
+      }
+      found.count++;
+    });
+  }
+  return {
+    table: String(args.table),
+    row_count: count,
+    columns: schema.fields.map(({ name, type, unit }, i) => {
+      const { nonNull, nulls, values, capped, min, max, mean } = stats[i]!;
+      const numeric = type === "integer" || type === "number";
+      return {
+        name, type, unit: unit ?? null,
+        non_null: nonNull, null_count: nulls, distinct_count: values.size, distinct_capped: capped,
+        ...(numeric && nonNull > 0 ? { min, max, mean } : {}),
+        // Ties go to the value that sorts first. Once capped, only the values tracked are ranked.
+        ...(numeric ? {} : {
+          top_values: [...values.values()]
+            .sort((a, b) => b.count - a.count || (String(a.value) < String(b.value) ? -1 : String(a.value) > String(b.value) ? 1 : 0))
+            .slice(0, MAX_TOP_VALUES),
+        }),
+      };
+    }),
+  };
 }
 
 function readPreprint(dir: string, { id }: { id?: string }) {
@@ -148,7 +231,8 @@ const TOOLS = [
   tool("quod_list_tables", "Every table with its row count, primary key and column schema (name, type, unit, description)."),
   tool(
     "quod_query_table",
-    `Schema-cast rows of one table (default ${DEFAULT_LIMIT}, at most ${MAX_LIMIT} per call; page with offset).`,
+    `Schema-cast rows of one table (default ${DEFAULT_LIMIT}, at most ${MAX_LIMIT} per call). Rows are capped at ` +
+      `${MAX_ROW_BYTES / 1024} KB (truncated: true), always returning at least one; pass next_offset as offset for more.`,
     {
       table: { type: "string" },
       limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT },
@@ -164,6 +248,13 @@ const TOOLS = [
     },
     ["table"],
   ),
+  tool(
+    "quod_summarize_table",
+    "Per-column statistics of one whole table: null and distinct counts, min, max and mean of numbers, " +
+      `and the most frequent text and boolean values. Distinct values are counted up to ${MAX_DISTINCT}.`,
+    { table: { type: "string" } },
+    ["table"],
+  ),
   tool("quod_check", "Validate this Quod exactly as `quod-bio check` does."),
   tool("quod_read_preprint", "Preprint metadata, abstract and section list, or one section by id.", { id: { type: "string" } }),
 ];
@@ -172,6 +263,7 @@ const HANDLERS: Record<string, (dir: string, args: any) => object> = {
   quod_inspect_crate: inspectCrate,
   quod_list_tables: listTables,
   quod_query_table: queryTable,
+  quod_summarize_table: summarizeTable,
   quod_check: checkCrate,
   quod_read_preprint: readPreprint,
 };

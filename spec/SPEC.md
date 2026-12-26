@@ -6,8 +6,9 @@ A Quod is one paper and its data as a folder: a **Quod Profile of
 Profile URI: `https://quod.bio/spec/v0.1`. Licence of this document: CC-BY-4.0.
 
 MUST, SHOULD and MAY are used as in RFC 2119. Machine-readable rules:
-[`schema/quod-crate.schema.json`](schema/quod-crate.schema.json) and
-[`schema/quod-preprint.schema.json`](schema/quod-preprint.schema.json).
+[`schema/quod-crate.schema.json`](schema/quod-crate.schema.json),
+[`schema/quod-preprint.schema.json`](schema/quod-preprint.schema.json) and
+[`schema/quod-table.schema.json`](schema/quod-table.schema.json) (each `data/<name>.schema.json`).
 
 ## 1. Package layout
 
@@ -64,7 +65,8 @@ graphs/<id>.js             # one self-contained ES module per graph (section 4)
 `conformsTo: {"@id": "data/<name>.schema.json"}`, `quod:tableName: "<name>"` (`snake_case`), `quod:sources`;
 optional `quod:jsonPath: "data/<name>.json"` and `sha256` (lowercase hex of the file bytes, filled in and verified
 by the CLI). The schema has `fields[]` of `{name, type, description, unit?}` with `type` one of `string`, `integer`,
-`number`, `boolean`, plus `primaryKey` and `missingValues`.
+`number`, `boolean` and, for booleans, optional `trueValues` and `falseValues`, plus optional `primaryKey` and
+`missingValues`. Field names MUST be unique and `primaryKey` MUST name declared fields.
 
 **Non-tabular file** (a `data/` file that is not a table, table schema or JSON twin): `quod:fileKey` (unique), `encodingFormat`, `quod:sources`,
 optional `sha256`; no `conformsTo`.
@@ -178,6 +180,8 @@ ship unstyled native controls. All mark their elements `data-export-ignore`; set
 | --- | --- |
 | `<head>` JSON-LD | The RO-Crate, and a [Croissant 1.0](http://mlcommons.org/croissant/1.0) dataset |
 | `<link rel="describedby">` | Points to `ro-crate-metadata.json` |
+| `<link rel="alternate" type="text/markdown">` | Points to `llms.txt` |
+| Static HTML | The paper, headline finding, tables with CSV and schema links, and machine-readable files, readable without JavaScript |
 | `llms.txt` | Title, headline finding, licence, attribution, links to the crate and `preprint.json`, tables with columns and units |
 | `sha256` | Lowercase hex of each `data/` file, written into the built crate |
 

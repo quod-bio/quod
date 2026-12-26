@@ -29,6 +29,7 @@ export function emitFallbackPage({ crate, preprint, headJsonLd, basePath }: Page
     `<title>${escapeHtml(root.name)}</title>`,
     `<meta name="description" content="${escapeHtml(root["quod:headlineFinding"])}">`,
     '<link rel="describedby" href="ro-crate-metadata.json">',
+    '<link rel="alternate" type="text/markdown" href="llms.txt">',
     ...headJsonLd.map((json) => `<script type="application/ld+json">${json}</script>`),
     "</head>",
     "<body>",

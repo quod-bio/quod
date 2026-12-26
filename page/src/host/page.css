@@ -93,6 +93,8 @@ summary::-webkit-details-marker { display: none; }
 svg { flex: none; }
 
 html:not(.js) .q-js { display: none; }
+.js .q-static { display: none; }
+.q-static { max-width: 72ch; margin: 0 auto; padding: 24px; overflow-wrap: anywhere; }
 .js[data-view="preprint"] .q-frame:not(#preprint),
 .js[data-view="visualise"] .q-frame:not(#visualise),
 .js[data-view="data"] .q-frame:not(#data) { display: none; }

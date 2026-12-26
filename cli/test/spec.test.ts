@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import formats from "ajv-formats";
+import { schemaProblems } from "../src/core/csv.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -13,6 +14,8 @@ const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false, 
 formats.default(ajv);
 const crateSchema = ajv.compile(readJson(join(root, "spec/schema/quod-crate.schema.json")));
 const preprintSchema = ajv.compile(readJson(join(root, "spec/schema/quod-preprint.schema.json")));
+
+const tableSchema = ajv.compile(readJson(join(root, "spec/schema/quod-table.schema.json")));
 
 const examples = readdirSync(join(root, "examples"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
@@ -72,6 +75,52 @@ for (const dir of examples) {
     }
   });
 }
+
+test("every example table schema matches quod-table.schema.json", () => {
+  for (const dir of examples) {
+    const files = readdirSync(join(dir, "data")).filter((file) => file.endsWith(".schema.json"));
+    assert.ok(files.length > 0, dir);
+    for (const file of files) {
+      const schema = readJson(join(dir, "data", file));
+      assert.ok(tableSchema(schema), `${file}: ${ajv.errorsText(tableSchema.errors)}`);
+      assert.deepEqual(schemaProblems(schema), [], file);
+    }
+  }
+});
+
+test("quod-table.schema.json and `check` reject the same broken table schemas", () => {
+  const field = { name: "a", type: "string", description: "A." };
+  const valid = [
+    { fields: [field] },
+    { fields: [{ ...field, type: "boolean", unit: "", trueValues: ["y"], falseValues: ["n"] }], primaryKey: "a", missingValues: [] },
+    { fields: [field], primaryKey: ["a"], title: "Other Frictionless properties are ignored" },
+  ];
+  for (const schema of valid) {
+    assert.ok(tableSchema(schema), ajv.errorsText(tableSchema.errors));
+    assert.deepEqual(schemaProblems(schema), []);
+  }
+  const invalid: unknown[] = [
+    {},
+    { fields: [] },
+    { fields: {} },
+    { fields: [{ type: "string", description: "A." }] },
+    { fields: [{ ...field, name: "" }] },
+    { fields: [{ ...field, type: "date" }] },
+    { fields: [{ name: "a", type: "string" }] },
+    { fields: [{ ...field, description: "" }] },
+    { fields: [{ ...field, unit: 1 }] },
+    { fields: [{ ...field, trueValues: "yes" }] },
+    { fields: [{ ...field, falseValues: [0] }] },
+    { fields: [field], primaryKey: [] },
+    { fields: [field], primaryKey: 1 },
+    { fields: [field], missingValues: "NA" },
+    { fields: [field], missingValues: [null] },
+  ];
+  for (const schema of invalid) {
+    assert.equal(tableSchema(schema), false, JSON.stringify(schema));
+    assert.notDeepEqual(schemaProblems(schema), [], JSON.stringify(schema));
+  }
+});
 
 test("the schemas reject broken input", () => {
   const dir = join(root, "examples/culex-pipiens-pangenome");

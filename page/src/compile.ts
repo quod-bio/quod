@@ -127,7 +127,8 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
         json = write(twin, `${JSON.stringify(cast)}\n`);
         rows = cast.length;
       }
-      tables.push({ name, description: entity.description ?? null, csv: { path: urlPath(path), size }, json, rows, schema });
+      const schemaPath = urlPath(entity.conformsTo["@id"]);
+      tables.push({ name, description: entity.description ?? null, csv: { path: urlPath(path), size }, json, schemaPath, rows, schema });
     } else if (path.startsWith("graphs/")) {
       graphs.push({
         id: path.slice("graphs/".length).replace(/\.js$/, ""),

@@ -26,6 +26,7 @@ export type Table = {
   description: string | null;
   csv: { path: string; size: number };
   json: { path: string; size: number };
+  schemaPath: string;
   rows: number;
   schema: TableSchema;
 };
