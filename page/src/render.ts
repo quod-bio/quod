@@ -1,6 +1,9 @@
+import { Anchors, type Manuscript } from "../../cli/src/core/manuscript.js";
 import { httpUrl, html, type Markup, raw, scriptJson } from "./html.js";
 import { faviconUrl, icon, quodMark } from "./icons.js";
+import { renderManuscript } from "./manuscript.js";
 import { CHAT_LINKS, type ChatText } from "./prompt.js";
+import { contentsAside, type Jump, type TocEntry, type TocGroup } from "./toc.js";
 import type { DataFile, FullDataFile, Graph, Overview, Preprint, Section, Table } from "./types.js";
 
 export type PageModel = {
@@ -14,6 +17,11 @@ export type PageModel = {
   headJsonLd: unknown[];
   /** Absent in a crate without preprint.json: the page then has an overview header and no Preprint tab. */
   preprint?: Preprint;
+  /** manuscript.md, parsed. A crate has this or a preprint, never both. */
+  manuscript?: Manuscript;
+  /** From preprint.json, or from the root dataset's `identifier`. */
+  doi?: string;
+  affiliations: string[];
   dataset: Overview;
   /** Paper figures and supplementary files that were copied into the site, by their preprint.json path. */
   assets: Map<string, { path: string; size: number }>;
@@ -29,8 +37,13 @@ const LICENSE_NAMES = { cc_by: "CC BY 4.0", cc0: "CC0 1.0" };
 const VIEWS = [["preprint", "Preprint"], ["visualise", "Visualise"], ["data", "Data"]] as const;
 
 /** The frames this crate has something to show in. */
-const viewsOf = ({ preprint, graphs }: PageModel) =>
-  VIEWS.filter(([id]) => id === "data" || (id === "preprint" ? Boolean(preprint) : graphs.length > 0));
+const viewsOf = ({ preprint, manuscript, graphs }: PageModel) =>
+  VIEWS.filter(([id]) => id === "data" || (id === "preprint" ? Boolean(preprint || manuscript) : unplaced(graphs, manuscript).length > 0))
+    .map(([id, label]) => [id, id === "preprint" && manuscript ? "Paper" : label] as const);
+
+/** Graphs that manuscript.md does not show inline; these are listed under Visualise. */
+const unplaced = (graphs: Graph[], manuscript?: Manuscript) =>
+  graphs.filter(({ id }) => !manuscript?.figures.some((figure) => figure.graph === id));
 
 /** Headings of end matter, listed under the collapsible group of the contents. */
 const END_MATTER = /^(funding|acknowledge?ments?|(declarations? of )?(conflicts?|competing|interests?)\b|author(s['’]?)? (contributions?|information|details)|credit\b|(data|code|materials?|software|resource)\b.*\bavailability|availability\b|ethic|abbreviations|foot ?notes|(electronic )?supplement|supporting information|(figures?|tables?)( and (figures?|tables?))? (legends?|captions?)|extended data)/i;
@@ -69,39 +82,28 @@ function prose(text: string): (Markup | string)[] {
 
 // ---------- Preprint ----------
 
-type Entry = { id: string; heading: string; level: number; group: "main" | "end" | "references" };
-
-class Anchors {
-  private readonly used = new Set<string>();
-
-  add(text: string): string {
-    const base = `s-${text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section"}`;
-    let id = base;
-    for (let n = 2; this.used.has(id); n += 1) id = `${base}-${n}`;
-    this.used.add(id);
-    return id;
-  }
-}
-
-function preprintBody({ assets }: PageModel, preprint: Preprint): { article: Markup[]; contents: Entry[] } {
+function preprintBody({ assets }: PageModel, preprint: Preprint): { article: Markup[]; contents: TocEntry[] } {
   const anchors = new Anchors();
-  const contents: Entry[] = [];
+  const contents: TocEntry[] = [];
   const article: Markup[] = [];
 
   const heading = (id: string, text: string, level: number) => {
     const tag = raw(`h${Math.min(6, level + 1)}`);
     return html`<${tag} class="q-pre__h" id="${id}">${text}</${tag}>`;
   };
-  const block = (title: string, group: Entry["group"], content: Markup | Markup[]) => {
+  const entry = (id: string, label: string, level: number, group: TocGroup) => {
+    if (level <= 3) contents.push({ kind: "section", id, label, level, group });
+  };
+  const block = (title: string, group: TocGroup, content: Markup | Markup[]) => {
     const id = anchors.add(title);
-    contents.push({ id, heading: title, level: 1, group });
+    entry(id, title, 1, group);
     article.push(html`<section class="q-pre__sec">${heading(id, title, 1)}${content}</section>`);
   };
   const paragraphs = (texts: string[]) => texts.map((text) => html`<p>${prose(text)}</p>`);
-  const section = (node: Section, parentLevel: number, group: Entry["group"]): Markup => {
+  const section = (node: Section, parentLevel: number, group: TocGroup): Markup => {
     const level = node.level ?? parentLevel + 1;
     const id = anchors.add(node.id);
-    contents.push({ id, heading: node.heading, level, group });
+    entry(id, node.heading, level, group);
     return html`<section class="q-pre__sec" data-level="${Math.min(level, 3)}">${heading(id, node.heading, level)}${paragraphs(node.paragraphs)}${
       (node.subsections ?? []).map((child) => section(child, level, group))}</section>`;
   };
@@ -112,22 +114,23 @@ function preprintBody({ assets }: PageModel, preprint: Preprint): { article: Mar
   }
 
   // A flat list may mark subsections with `level`; they stay with the section above them.
-  const groups: Entry["group"][] = [];
+  const groups: TocGroup[] = [];
   for (const node of preprint.sections) {
-    groups.push((node.level ?? 1) > 1 && groups.length ? groups[groups.length - 1] : isEnd(node) ? "end" : "main");
+    groups.push((node.level ?? 1) > 1 && groups.length ? groups[groups.length - 1]! : isEnd(node) ? "end" : "main");
   }
   const lastMain = groups.lastIndexOf("main");
   const figures = () => {
     if (!preprint.figures?.length) return;
-    block("Figures", "main", preprint.figures.map(({ label, caption, path }) => {
+    block("Figures", "main", preprint.figures.map(({ label, caption, path }, i) => {
       const file = assets.get(path);
-      return html`<figure class="q-pre__fig">${file ? html`<a class="q-pre__img" href="${file.path}" target="_blank" rel="noopener" title="Open the full figure"><img src="${file.path}" alt="${label}" loading="lazy" decoding="async"></a>` : null}
+      contents.push({ kind: "figure", id: `fig-${i + 1}`, label });
+      return html`<figure class="q-pre__fig" id="fig-${i + 1}">${file ? html`<a class="q-pre__img" href="${file.path}" target="_blank" rel="noopener" title="Open the full figure"><img src="${file.path}" alt="${label}" loading="lazy" decoding="async"></a>` : null}
 <figcaption><strong>${label}</strong> ${prose(caption)}</figcaption></figure>`;
     }));
   };
   if (lastMain < 0) figures();
   preprint.sections.forEach((node, i) => {
-    article.push(section(node, 0, groups[i]));
+    article.push(section(node, 0, groups[i]!));
     if (i === lastMain) figures();
   });
 
@@ -153,11 +156,11 @@ function preprintBody({ assets }: PageModel, preprint: Preprint): { article: Mar
  * article. page.js removes the whole block, and CSS hides it before then. Without a preprint the
  * overview header already states the finding.
  */
-function staticSummary({ preprint, description, tables }: PageModel): Markup {
+function staticSummary({ preprint, manuscript, description, tables }: PageModel): Markup {
   const ownAbstract = preprint?.sections.some((node) => /^abstract$/i.test(node.heading.trim()));
   return html`
 <div id="quod-static" class="q-static">
-  ${preprint ? html`<p><strong>${description}</strong></p>` : null}
+  ${preprint || manuscript ? html`<p><strong>${description}</strong></p>` : null}
   ${preprint && ownAbstract ? html`<section><h2>Abstract</h2><p>${preprint.abstract}</p></section>` : null}
   ${tables.length ? html`<section><h2>Tables</h2>
   ${tables.map(({ name, description: about, csv, schemaPath, schema }) => html`<section><h3>${name}</h3>
@@ -170,36 +173,40 @@ function staticSummary({ preprint, description, tables }: PageModel): Markup {
 </div>`;
 }
 
-function preprintFrame(model: PageModel, preprint: Preprint): Markup {
-  const { licenseUrl } = model;
-  const { article, contents } = preprintBody(model, preprint);
-  const links = (group: Entry["group"]) => contents.filter((entry) => entry.group === group && entry.level <= 2)
-    .map(({ id, heading, level }) => html`<li><a class="q-toc__link" data-level="${level}" href="#${id}">${heading}</a></li>`);
-  const [main, end, references] = [links("main"), links("end"), links("references")];
-  const doiUrl = `https://doi.org/${preprint.doi}`;
+/** Filled in by page.js where a host describes other versions of this Quod; empty on a self-hosted copy. */
+const hostSlot = html`<div class="q-host q-js" data-quod-host hidden></div>`;
+
+const finding = (text: string) => html`<p class="q-finding"><span class="q-finding__label q-mono">Headline finding</span> ${text}</p>`;
+
+const affiliationLine = ({ affiliations }: PageModel) =>
+  affiliations.length ? html`<p class="q-pre__affiliations">${affiliations.join(" · ")}</p>` : null;
+
+const doiFact = (doi: string) => html`<div><dt>DOI</dt><dd class="q-pre__doi">${external(`https://doi.org/${doi}`, html`<span id="paper-doi">${doi}</span>${icon("external-link", 12)}`, "q-mono q-badge q-plain")}${copyButton("#paper-doi", "Copy DOI", "q-tool q-tool--small", true)}</dd></div>`;
+
+const licenceFact = (url: string, label: string) => html`<div><dt>Licence</dt><dd>${external(url, label, "q-badge")}</dd></div>`;
+
+/** The paper, from preprint.json or manuscript.md, under its title and provenance. */
+function paperFrame(model: PageModel, article: Markup[]): Markup {
+  const { preprint, dataset, description, licenseUrl, doi } = model;
+  const title = preprint?.title ?? dataset.name;
+  const datePublished = preprint?.datePublished ?? dataset.datePublished;
   return html`
-<section class="q-frame q-pre" id="preprint" aria-label="Preprint">
-  <header class="q-pre__head"><div class="q-pre__cols">
-    <div class="q-pre__intro">
-      <h1 class="q-pre__title" id="paper-title" tabindex="-1">${preprint.title}</h1>
-      <p class="q-pre__authors">${preprint.authors.join(", ")}</p>
-    </div>
+<section class="q-frame q-pre" id="preprint" aria-label="${preprint ? "Preprint" : "Paper"}">
+  <header class="q-pre__head"><div class="q-column q-pre__intro">
+    <p class="q-kind q-mono">${preprint ? "Preprint" : "Paper"}</p>
+    <h1 class="q-pre__title" id="paper-title" tabindex="-1">${title}</h1>
+    <p class="q-pre__authors">${(preprint?.authors ?? dataset.authors).join(", ")}</p>
+    ${preprint ? null : affiliationLine(model)}
     <dl class="q-pre__facts">
-      <div><dt>Published</dt><dd class="q-mono"><time datetime="${preprint.datePublished}">${longDate(preprint.datePublished)}</time> · version ${preprint.version}</dd></div>
-      <div><dt>DOI</dt><dd class="q-pre__doi">${external(doiUrl, html`<span id="paper-doi">${preprint.doi}</span>${icon("external-link", 12)}`, "q-mono q-plain")}${copyButton("#paper-doi", "Copy DOI", "q-tool q-tool--small", true)}</dd></div>
-      <div><dt>Licence</dt><dd>${external(licenseUrl, LICENSE_NAMES[preprint.license], "q-badge")}</dd></div>
+      <div><dt>Published</dt><dd class="q-mono"><time datetime="${datePublished}">${longDate(datePublished)}</time>${preprint ? ` · version ${preprint.version}` : null}</dd></div>
+      ${doi ? doiFact(doi) : null}
+      ${licenceFact(licenseUrl, preprint ? LICENSE_NAMES[preprint.license] : licenceName(licenseUrl))}
     </dl>
+    ${hostSlot}
+    ${finding(description)}
   </div></header>${staticSummary(model)}
   <div class="q-pre__cols q-pre__body">
-    <aside class="q-toc" aria-label="Contents">
-      <button type="button" class="q-toc__toggle" aria-expanded="false" aria-controls="q-toc"><span>Contents</span><span class="q-toc__now q-mono"></span>${icon("chevron-down", 14)}</button>
-      <nav class="q-toc__body" id="q-toc" aria-label="Contents">
-        <ul>${main}</ul>
-        ${end.length ? html`<details class="q-toc__more"><summary>${icon("chevron-right", 13)}<span>Supplementary information</span></summary><ul>${end}</ul></details>` : null}
-        ${references.length ? html`<ul>${references}</ul>` : null}
-      </nav>
-    </aside>
-    <article class="q-pre__article">${article}</article>
+    <article class="q-column q-pre__article">${article}</article>
   </div>
 </section>`;
 }
@@ -207,49 +214,60 @@ function preprintFrame(model: PageModel, preprint: Preprint): Markup {
 // ---------- Overview, in place of the preprint ----------
 
 function overview(model: PageModel): Markup {
-  const { dataset, description, licenseUrl, fullData, graphs } = model;
+  const { dataset, description, licenseUrl, fullData, graphs, doi } = model;
   const { name, authors, datePublished, curationNotes } = dataset;
   return html`
 <header class="q-over q-pre__head" id="overview">
-  <div class="q-pre__cols">
-    <div class="q-pre__intro">
-      <p class="q-over__kind q-mono">${graphs.length ? "Overview" : "Dataset"}</p>
-      <h1 class="q-pre__title" id="paper-title">${name}</h1>
-      <p class="q-pre__authors">${authors.join(", ")}</p>
-      <p class="q-over__finding">${description}</p>
-      ${dataset.description === description ? null : html`<p class="q-over__about">${prose(dataset.description)}</p>`}
-      ${curationNotes.length ? html`<section class="q-over__sec"><h2>Curation notes</h2><ul>${curationNotes.map((note) => html`<li>${prose(note)}</li>`)}</ul></section>` : null}
-      ${fullData.length ? html`<section class="q-over__sec"><h2>Full dataset</h2>${fileList(fullData)}</section>` : null}
-    </div>
+  <div class="q-column q-pre__intro">
+    <p class="q-kind q-over__kind q-mono">${graphs.length ? "Overview" : "Dataset"}</p>
+    <h1 class="q-pre__title" id="paper-title">${name}</h1>
+    <p class="q-pre__authors">${authors.join(", ")}</p>
+    ${affiliationLine(model)}
     <dl class="q-pre__facts">
       <div><dt>Published</dt><dd class="q-mono"><time datetime="${datePublished}">${longDate(datePublished)}</time></dd></div>
-      <div><dt>Licence</dt><dd>${external(licenseUrl, licenceName(licenseUrl), "q-badge")}</dd></div>
+      ${doi ? doiFact(doi) : null}
+      ${licenceFact(licenseUrl, licenceName(licenseUrl))}
     </dl>
+    ${hostSlot}
+    ${finding(description)}
+    ${dataset.description === description ? null : html`<p class="q-over__about">${prose(dataset.description)}</p>`}
+    ${curationNotes.length ? html`<section class="q-over__sec"><h2>Curation notes</h2><ul>${curationNotes.map((note) => html`<li>${prose(note)}</li>`)}</ul></section>` : null}
+    ${fullData.length ? html`<section class="q-over__sec"><h2>Full dataset</h2>${fileList(fullData)}</section>` : null}
   </div>
 </header>${staticSummary(model)}`;
 }
 
 // ---------- Visualise ----------
 
-function graphPart({ id, title, subtitle, caption, source }: Graph): Markup {
-  const tool = (action: string, name: "rotate-ccw" | "download", label: string) => html`<button type="button" class="q-tool" data-action="${action}" aria-label="${label}" title="${label}" disabled>${icon(name)}</button>`;
+/** A graph's card. In a manuscript it is a numbered figure, captioned by the Markdown's own text. */
+function graphPart(model: PageModel, graph: Graph, figure?: { number: number; caption: string }): Markup {
+  const { id, title, subtitle, caption, source, kind, tables: tableNames, files: fileKeys } = graph;
+  const tool = (action: string, label: string, content: Markup | string) => html`<button type="button" class="q-tool${typeof content === "string" ? " q-tool--text q-mono" : ""}" data-action="${action}" aria-label="${label}" title="${label}" disabled>${content}</button>`;
+  const inputs = [
+    ...model.tables.filter(({ name }) => tableNames.includes(name)).map(({ name, csv, schemaPath }) => html`<a class="q-file" href="${csv.path}" download>${name}.csv</a> (<a href="${schemaPath}">schema</a>)`),
+    ...model.files.filter(({ key }) => fileKeys.includes(key)).map(({ path }) => html`<a class="q-file" href="${path}" download>${path.split("/").at(-1)}</a>`),
+  ];
+  const heading = raw(figure ? "p" : "h2");
   return html`
-<article class="q-graph" id="g-${id}" data-graph="${id}" aria-labelledby="g-${id}-title">
+<article class="q-graph${figure ? " q-graph--inline" : ""}" id="g-${id}" data-graph="${id}" aria-labelledby="g-${id}-title">
   <header class="q-graph__head">
-    <h2 class="q-graph__title" id="g-${id}-title">${title}</h2>
-    <div class="q-graph__tools q-js">${tool("reset", "rotate-ccw", "Reset view")}${tool("export", "download", "Download PNG")}</div>
+    ${figure ? html`<p class="q-graph__number q-mono">Figure ${figure.number}</p>` : null}
+    <${heading} class="q-graph__title" id="g-${id}-title">${title}</${heading}>
+    <div class="q-graph__tools q-js">${tool("reset", "Reset view", icon("rotate-ccw"))}${tool("export", "Download PNG", icon("download"))}${kind === "svg" ? tool("svg", "Download SVG", "SVG") : null}${tool("fullscreen", "Full screen", icon("maximize"))}</div>
     <p class="q-graph__subtitle">${subtitle}</p>
   </header>
   <div class="q-graph__box"><div class="q-graph__canvas" data-state="idle"><p class="q-graph__wait">Loading graph…</p></div></div>
   <noscript><p class="q-note">This graph needs JavaScript.</p></noscript>
   <p class="q-graph__status" role="status"></p>
+  ${figure?.caption ? html`<p class="q-graph__lead">${figure.caption}</p>` : null}
   <p class="q-graph__caption">${caption} <span class="q-graph__source">(Re-expresses ${source}.)</span></p>
+  ${inputs.length ? html`<p class="q-graph__data q-mono">Data: ${inputs.map((input, i) => html`${i ? " · " : null}${input}`)}</p>` : null}
 </article>`;
 }
 
-const visualiseFrame = ({ graphs }: PageModel) => html`
+const visualiseFrame = (model: PageModel, graphs: Graph[]) => html`
 <section class="q-frame q-vis" id="visualise" aria-label="Visualise" tabindex="-1">
-  ${graphs.map(graphPart)}
+  ${graphs.map((graph) => graphPart(model, graph))}
 </section>`;
 
 // ---------- Data ----------
@@ -259,7 +277,7 @@ const downloadButton = (path: string, name: string) => html`<a class="q-tool" hr
 function tableRow({ name, description, csv, json, rows, schema }: Table): Markup {
   const key = [schema.primaryKey ?? []].flat();
   return html`
-<li class="q-row">
+<li class="q-row" id="t-${name}">
   <details class="q-row__main"><summary>${icon("chevron-right", 14)}<span class="q-row__name">${name}</span></summary>
     <div class="q-row__body">
       <p class="q-row__stats q-mono">${count(rows, "row")} · ${count(schema.fields.length, "column")}</p>
@@ -360,12 +378,13 @@ function fullDataRow(files: FullDataFile[]): Markup {
 }
 
 function dataFrame(model: PageModel, crateSize: number): Markup {
-  const { preprint, graphs, tables, files, fullData, prompt, attribution } = model;
+  const { preprint, manuscript, graphs, tables, files, fullData, prompt, attribution } = model;
+  const paper = Boolean(preprint || manuscript);
   const cards = graphs.length === 0;
   return html`
 <section class="q-frame q-data" id="data" aria-labelledby="data-title">
   <header class="q-data__head"><h2 class="q-data__title" id="data-title" tabindex="-1">Data</h2>
-    <p class="q-note">Download each table as CSV or JSON, or discuss the ${preprint ? "paper" : "dataset"} with an AI assistant.</p></header>
+    <p class="q-note">Download each table as CSV or JSON, or discuss the ${paper ? "paper" : "dataset"} with an AI assistant.</p></header>
   <section class="q-data__sec" aria-labelledby="cite-h">
     <div class="q-data__bar"><h3 id="cite-h">Citation</h3>${copyButton("#citation", "Copy citation", "q-btn q-btn--ghost")}</div>
     <p class="q-cite" id="citation">${preprint ? citation(preprint) : attribution}</p>
@@ -382,7 +401,7 @@ function dataFrame(model: PageModel, crateSize: number): Markup {
   </section>
   <section class="q-data__sec" aria-labelledby="ai-h">
     <div class="q-data__bar"><h3 id="ai-h">Discuss with AI</h3></div>
-    <p class="q-note">A prompt with the ${preprint ? "paper’s title, DOI, abstract" : "dataset’s title, description"} and links to its tables. Copy it, or open an assistant.</p>
+    <p class="q-note">A prompt with the ${preprint ? "paper’s title, DOI, abstract" : manuscript ? "paper’s title, abstract" : "dataset’s title, description"} and links to its tables. Copy it, or open an assistant.</p>
     <div class="q-ai">${copyButton("#prompt", "Copy prompt", "q-btn q-btn--primary")}${CHAT_LINKS.map(({ name, url }) => html`<a class="q-btn q-btn--ghost" href="${url}" target="_blank" rel="noopener noreferrer" data-chat="${name}">${name}${icon("external-link", 13)}</a>`)}</div>
     <p class="q-ai__status q-note" role="status"></p>
     <details class="q-prompt"><summary>${icon("chevron-right", 14)}<span>Read the prompt</span></summary><pre id="prompt" tabindex="0">${prompt}</pre></details>
@@ -402,11 +421,11 @@ const boot = (views: string[]) => `(function(d){var t,b=document.querySelector("
 try{t=localStorage.getItem("quod-theme")}catch(e){}
 if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
 d.dataset.theme=t;d.classList.add("js");
-var h=location.hash,a=${JSON.stringify(views)},v=h==="#visualise"||h.indexOf("#g-")===0?"visualise":h==="#data"?"data":"preprint";
+var h=location.hash,a=${JSON.stringify(views)},v=h==="#visualise"||h.indexOf("#g-")===0?"visualise":h==="#data"||h.indexOf("#t-")===0?"data":"preprint";
 d.dataset.view=a.indexOf(v)<0?a[0]:v})(document.documentElement)`;
 
 export function renderPage(model: PageModel, crateSize: number): string {
-  const { preprint, dataset, description, headJsonLd, canonicalUrl, baseHref, makeOneUrl, slug, graphs, tables, files, chat } = model;
+  const { preprint, manuscript, dataset, description, headJsonLd, canonicalUrl, baseHref, makeOneUrl, slug, graphs, tables, files, chat, doi } = model;
   const title = preprint?.title ?? dataset.name;
   const views = viewsOf(model);
   const home = `#${views[0]![0]}`;
@@ -414,7 +433,7 @@ export function renderPage(model: PageModel, crateSize: number): string {
   const filePath = new Map(files.map((file) => [file.key, file.path]));
   const config = {
     slug,
-    doi: preprint?.doi,
+    doi,
     chat,
     graphs: graphs.map(({ id, title, path, tables: names, files: keys }) => ({
       id,
@@ -424,6 +443,36 @@ export function renderPage(model: PageModel, crateSize: number): string {
       files: Object.fromEntries(keys.map((key) => [key, filePath.get(key)])),
     })),
   };
+
+  let article: Markup[] = [];
+  let contents: TocEntry[] = [];
+  let math = false;
+  if (preprint) ({ article, contents } = preprintBody(model, preprint));
+  else if (manuscript) {
+    ({ article, contents, math } = renderManuscript(manuscript, {
+      graph: (name, figure) => {
+        const graph = graphs.find(({ id }) => id === name);
+        return graph && { markup: graphPart(model, graph, figure), title: graph.title };
+      },
+      image: (path) => model.assets.get(path)?.path,
+    }));
+  }
+  const rest = unplaced(graphs, manuscript);
+  const jumps: Jump[] = [
+    {
+      label: "Figures",
+      links: [
+        ...contents.flatMap((entry) => (entry.kind === "figure" ? [{ label: entry.label, href: `#${entry.id}` }] : [])),
+        ...rest.map(({ id, title: label }) => ({ label, href: `#g-${id}` })),
+      ],
+    },
+    { label: "Data tables", links: tables.map(({ name }) => ({ label: name, href: `#t-${name}` })) },
+    {
+      label: "Machine-readable files",
+      links: [["RO-Crate", "ro-crate-metadata.json"], ["Croissant", "croissant.json"], ["llms.txt", "llms.txt"]]
+        .map(([label, href]) => ({ label: label!, href: href! })),
+    },
+  ];
   const step = (target: number, name: "arrow-left" | "arrow-right") => html`<a class="q-tool q-pager__step" href="#" data-step="${target}">${icon(name)}</a>`;
   // frame-src 'none' does not touch the srcdoc graph iframes; it stops a graph navigating its iframe to
   // another site. script-src cannot be set here: the iframes inherit this policy and need inline scripts.
@@ -444,16 +493,20 @@ ${canonicalUrl ? html`<link rel="canonical" href="${canonicalUrl}">` : null}
 <script>${raw(boot(views.map(([id]) => id)))}</script>
 <link rel="stylesheet" href="assets/quod-fonts.css">
 <link rel="stylesheet" href="assets/quod-page.css">
+${math ? html`<link rel="stylesheet" href="assets/katex/katex.min.css">\n` : null}
 <script type="module" src="assets/quod-page.js"></script>
 ${headJsonLd.map((value) => html`<script type="application/ld+json">${scriptJson(value)}</script>\n`)}</head>
 <body${views.length === 1 ? raw(' class="q-solo"') : null}>
 <header class="q-nav">
   <a class="q-nav__brand" href="${home}">${quodMark(22)}<span>Quod</span></a>
-  <a class="q-nav__paper" href="${home}" title="${title}"><span class="q-nav__title">${title}</span>${preprint ? html`<span class="q-nav__doi q-mono">${preprint.doi}</span>` : null}</a>
+  <a class="q-nav__paper" href="${home}" title="${title}"><span class="q-nav__title">${title}</span>${doi ? html`<span class="q-nav__doi q-mono">${doi}</span>` : null}</a>
   <button type="button" class="q-tool q-nav__theme q-js" aria-label="Switch theme" title="Switch theme">${icon("sun")}${icon("moon")}</button>
   <a class="q-btn q-btn--ghost q-nav__cta" href="${makeOneUrl}" aria-label="Make one for your paper"><span class="q-nav__long">Make one for your paper</span><span class="q-nav__short" aria-hidden="true">Make one</span>${icon("arrow-right", 14)}</a>
 </header>
-<main>${preprint ? preprintFrame(model, preprint) : overview(model)}${graphs.length ? visualiseFrame(model) : null}${dataFrame(model, crateSize)}</main>
+<div class="q-shell">
+${contentsAside(contents, jumps)}
+<main>${preprint || manuscript ? paperFrame(model, article) : overview(model)}${rest.length ? visualiseFrame(model, rest) : null}${dataFrame(model, crateSize)}</main>
+</div>
 ${views.length > 1 ? html`<nav class="q-pager" aria-label="Frames">
   ${step(-1, "arrow-left")}
   <ul>${views.map(([id, label]) => html`<li><a class="q-pager__tab" data-view="${id}" href="#${id}">${label}</a></li>`)}</ul>

@@ -1,6 +1,8 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { doiFromIdentifier } from "../../cli/src/core/compilers.js";
+import { parseManuscript } from "../../cli/src/core/manuscript.js";
 import { readTable, sha256File, type TableSchema, type Value } from "../../cli/src/core/csv.js";
 import { summarizeRows } from "../../cli/src/core/summary.js";
 import { httpUrl } from "./html.js";
@@ -18,6 +20,8 @@ export type PageBundleInput = {
   crate: Crate;
   /** Parsed preprint.json, if the crate has one. */
   preprint?: Preprint;
+  /** Text of manuscript.md, if the crate has one. */
+  manuscript?: string;
   /** Text of PROMPT.md, if the crate has one. */
   promptMd?: string;
   /** JSON-LD for <head>: one object or JSON string, or an array of them. One <script> each. */
@@ -105,6 +109,7 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
   const parts = (root.hasPart as { "@id": string }[]).map((ref) => entities.get(ref["@id"])).filter((entity): entity is Entity => Boolean(entity));
 
   if (preprint) write("preprint.json", `${JSON.stringify(preprint, null, 2)}\n`);
+  if (input.manuscript !== undefined) write("manuscript.md", input.manuscript);
   if (promptMd !== undefined) write("PROMPT.md", promptMd);
   const crateJson = write("ro-crate-metadata.json", `${JSON.stringify(crate, null, 2)}\n`);
 
@@ -140,6 +145,7 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
         subtitle: entity["quod:subtitle"],
         caption: entity["quod:caption"],
         source: entity["quod:sourceFigure"],
+        kind: entity["quod:kind"],
         path: urlPath(path),
         tables: entity["quod:inputs"].tables,
         files: entity["quod:inputs"].files,
@@ -176,16 +182,28 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
     curationNotes: root["quod:curationNotes"] ?? [],
   };
 
+  const manuscript = input.manuscript === undefined ? undefined : parseManuscript(input.manuscript, dataset.name);
+  const doi = preprint?.doi ?? doiFromIdentifier(root.identifier);
+  const affiliations = [root.author ?? []].flat().flatMap((ref) => [entities.get(ref["@id"])?.affiliation ?? []].flat())
+    .map((ref: any) => (typeof ref === "string" ? ref : entities.get(ref["@id"])?.name)).filter(Boolean) as string[];
+
   const paperFiles: PageModel["assets"] = new Map();
   for (const { path } of [...(preprint?.figures ?? []), ...(preprint?.supplementary ?? [])]) {
     // A remote path is not fetched or embedded: the page loads nothing from another site.
     if (path && !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(path)) paperFiles.set(path, copy(path));
   }
+  for (const { image } of manuscript?.figures ?? []) {
+    // A missing image is reported by `check`; a build that skipped it leaves the caption alone.
+    if (image && existsSync(join(crateDir, image))) paperFiles.set(image, copy(image));
+  }
 
-  cpSync(assets, join(outDir, "assets"), { recursive: true });
+  // Math fonts are only copied for a manuscript that may use them.
+  const math = manuscript !== undefined && manuscript.source.includes("$");
+  const wanted = (path: string) => math || !/[\\/]katex([\\/]|$)/.test(path.slice(assets.length - 1));
+  cpSync(assets, join(outDir, "assets"), { recursive: true, filter: wanted });
   // Each file by name, so a later build can remove exactly what this one added.
   for (const entry of readdirSync(assets, { recursive: true, withFileTypes: true })) {
-    if (entry.isFile()) written.add(`assets/${relative(assets, join(entry.parentPath, entry.name)).replaceAll("\\", "/")}`);
+    if (entry.isFile() && wanted(join(entry.parentPath, entry.name))) written.add(`assets/${relative(assets, join(entry.parentPath, entry.name)).replaceAll("\\", "/")}`);
   }
 
   const { basePath = "/" } = input;
@@ -200,13 +218,16 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
     makeOneUrl: httpUrl(input.makeOneUrl) ?? "https://quod.bio",
     headJsonLd: [input.headJsonLd ?? []].flat().map((value) => (typeof value === "string" ? JSON.parse(value) : value)),
     preprint,
+    manuscript,
+    doi,
+    affiliations: [...new Set(affiliations)],
     dataset,
     assets: paperFiles,
     graphs,
     tables,
     files,
     fullData: root["quod:fullData"] ?? [],
-    ...buildPrompt({ preprint, dataset, tables, graphs, promptMd }),
+    ...buildPrompt({ preprint, manuscript, dataset, tables, graphs, promptMd }),
   }, crateJson.size));
   return { files: [...written].sort() };
 }

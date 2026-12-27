@@ -1,6 +1,7 @@
 // Deterministic compilers: the same input always gives the same bytes. No timestamps.
 import { byId, entities, refIds, tableStem } from "./crate.js";
 import type { TableSchema } from "./csv.js";
+import { MANUSCRIPT, parseManuscript } from "./manuscript.js";
 
 export type Schemas = Record<string, TableSchema>;
 
@@ -49,6 +50,14 @@ export const authorNames = (crate: any): string[] => {
   const ids = byId(crate);
   return refIds(ids.get("./")?.author).map((id) => ids.get(id)?.name ?? id);
 };
+
+/** The DOI in the root dataset's `identifier`, written as "10.…", "doi:10.…" or a doi.org address. */
+export function doiFromIdentifier(identifier: unknown): string | undefined {
+  for (const value of [identifier].flat()) {
+    const doi = typeof value === "string" && /^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?(10\.\d{4,9}\/\S+)$/i.exec(value.trim())?.[1];
+    if (doi) return doi;
+  }
+}
 
 /** Table names in hasPart order. */
 export const tableNames = (crate: any): string[] =>
@@ -100,7 +109,19 @@ export function compileCroissant(crate: any, schemas: Schemas, hashes: Record<st
 
 const oneLine = (text: unknown) => String(text ?? "").replace(/\s+/g, " ").trim();
 
-export function compileLlmsTxt(crate: any, schemas: Schemas): string {
+/** The abstract and the heading tree of manuscript.md. */
+function manuscriptOutline(manuscript: string, root: any): string[] {
+  const { abstract, headings } = parseManuscript(manuscript, root.name);
+  return [
+    "",
+    "## Abstract",
+    "",
+    (abstract ?? String(root.description ?? "")).trim(),
+    ...(headings.length ? ["", "## Outline", "", ...headings.map(({ text, level }) => `${"  ".repeat(level - 1)}- ${oneLine(text)}`)] : []),
+  ];
+}
+
+export function compileLlmsTxt(crate: any, schemas: Schemas, manuscript?: string): string {
   const root = byId(crate).get("./") ?? {};
   const lines = [
     `# ${oneLine(root.name)}`,
@@ -115,8 +136,10 @@ export function compileLlmsTxt(crate: any, schemas: Schemas): string {
     "",
     "- [RO-Crate](ro-crate-metadata.json): provenance, sources and licences",
     ...(refIds(root.hasPart).includes("preprint.json") ? ["- [Preprint](preprint.json): the authors' own text"] : []),
+    ...(manuscript === undefined ? [] : [`- [Manuscript](${MANUSCRIPT}): the authors' own text, in Markdown`]),
     "- [Croissant](croissant.json): machine-readable description of the tables",
   ];
+  if (manuscript !== undefined) lines.push(...manuscriptOutline(manuscript, root));
   if (tableNames(crate).length > 0) lines.push("", "## Tables");
   for (const table of tableNames(crate)) {
     lines.push("", `### ${table}`, "", `[data/${table}.csv](data/${table}.csv)`, "");

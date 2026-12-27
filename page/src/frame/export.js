@@ -1,4 +1,4 @@
-// Turns an export pass into a PNG inside the iframe, so the host only ever receives pixels.
+// Turns an export pass into a PNG or an SVG inside the iframe. The host treats both as untrusted.
 
 /** Computed properties copied onto the SVG clone, so it draws the same away from this document's CSS. */
 const STYLE_PROPS = [
@@ -92,4 +92,27 @@ export async function toPng(payload, stage, { width, height, pixelRatio }) {
   const blob = await new Promise((resolve) => out.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("the PNG could not be encoded");
   return blob.arrayBuffer();
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/** The visible SVGs of the pass as one SVG document of `width` x `height`, on `background`. */
+export function toSvg(payload, stage, { width, height }, background) {
+  const svgs = payload?.element instanceof Element ? outerSvgs(payload.element) : [];
+  if (payload?.kind === "webgl" || !svgs.length) throw new Error("this graph has no SVG to export");
+  const origin = stage.getBoundingClientRect();
+  const out = document.createElementNS(SVG, "svg");
+  for (const [name, value] of Object.entries({ width, height, viewBox: `0 0 ${width} ${height}` })) out.setAttribute(name, value);
+  const paper = document.createElementNS(SVG, "rect");
+  for (const [name, value] of Object.entries({ width, height, fill: background })) paper.setAttribute(name, value);
+  out.append(paper);
+  for (const svg of svgs) {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) continue;
+    const part = new DOMParser().parseFromString(serialise(svg, rect, 1), "image/svg+xml").documentElement;
+    part.setAttribute("x", rect.left - origin.left);
+    part.setAttribute("y", rect.top - origin.top);
+    out.append(document.importNode(part, true));
+  }
+  return new TextEncoder().encode(new XMLSerializer().serializeToString(out)).buffer;
 }

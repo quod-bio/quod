@@ -51,6 +51,7 @@ export type Graph = {
   subtitle: string;
   caption: string;
   source: string;
+  kind: "svg" | "webgl";
   path: string;
   tables: string[];
   files: string[];

@@ -415,7 +415,11 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     await page.evaluate(async () => { for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame); });
     assert.equal(await page.locator(".q-row__main[open]").count(), 0);
     const row = page.locator(".q-row", { hasText: "d_statistics" });
-    await row.locator(".q-row__main > summary").click();
+    // Under load two frames are not always enough, so click again only while the row is still closed.
+    await until(async () => {
+      if (!(await row.locator(".q-row__main[open]").count())) await row.locator(".q-row__main > summary").click();
+      return row.locator(".q-row__main[open]").count();
+    }, (open) => open === 1, "the table row to open");
     await row.getByText("16 rows · 16 columns").waitFor();
     await row.locator(".q-menu > summary").click();
     assert.deepEqual(await row.locator(".q-menu__list a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))), ["data/d_statistics.csv", "data/d_statistics.json"]);

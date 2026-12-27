@@ -30,6 +30,13 @@ npx quod-bio init my-paper --from-doi 10.1101/...    # a bioRxiv or medRxiv prep
 The two options combine. `--from-doi` uses the bioRxiv API and needs a CC BY 4.0 or CC0 1.0 preprint. Column
 descriptions, `quod:sources` and the headline finding are left as placeholders for you to replace.
 
+## Writing the paper in Markdown
+
+Put the paper's text in `manuscript.md` and list it in the root `hasPart`. It is GitHub Flavored Markdown with
+footnotes and LaTeX math, and `![Caption](graphs/fig1.js)` places a live graph in the text. See
+[the spec](spec/SPEC.md#32-manuscriptmd) and
+[a complete small example](cli/test/fixtures/markdown-paper/).
+
 ## Toolchain
 
 | Path | Contents | Licence |

@@ -1,0 +1,146 @@
+{
+  "@context": [
+    "https://w3id.org/ro/crate/1.1/context",
+    {
+      "quod": "https://quod.bio/ns/v0.1#"
+    }
+  ],
+  "@graph": [
+    {
+      "@id": "ro-crate-metadata.json",
+      "@type": "CreativeWork",
+      "about": {
+        "@id": "./"
+      },
+      "conformsTo": [
+        {
+          "@id": "https://w3id.org/ro/crate/1.1"
+        },
+        {
+          "@id": "https://quod.bio/spec/v0.1"
+        }
+      ]
+    },
+    {
+      "@id": "./",
+      "@type": "Dataset",
+      "name": "Positional entropy of a short sequence motif",
+      "identifier": "https://doi.org/10.5555/quod.example",
+      "description": "A worked example with invented frequencies showing how Shannon entropy summarises variability along an eight-position motif.",
+      "datePublished": "2026-01-15",
+      "license": {
+        "@id": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "author": [
+        {
+          "@id": "#ada"
+        },
+        {
+          "@id": "#example"
+        }
+      ],
+      "publisher": {
+        "@id": "#quod"
+      },
+      "quod:slug": "motif-entropy",
+      "quod:headlineFinding": "In this invented example, one of eight motif positions reaches the 2-bit maximum and two are nearly invariant.",
+      "quod:attribution": "Example Author. Positional entropy of a short sequence motif. 2026 (CC0 1.0).",
+      "quod:curationNotes": [
+        "Invented test data; no biological claim is made."
+      ],
+      "hasPart": [
+        {
+          "@id": "manuscript.md"
+        },
+        {
+          "@id": "data/site_entropy.csv"
+        },
+        {
+          "@id": "data/site_entropy.schema.json"
+        },
+        {
+          "@id": "graphs/fig1.js"
+        }
+      ]
+    },
+    {
+      "@id": "#ada",
+      "@type": "Person",
+      "name": "Example Author",
+      "affiliation": {
+        "@id": "#lab"
+      }
+    },
+    {
+      "@id": "#example",
+      "@type": "Person",
+      "name": "Second Author",
+      "affiliation": {
+        "@id": "#lab"
+      }
+    },
+    {
+      "@id": "#lab",
+      "@type": "Organization",
+      "name": "Example Laboratory"
+    },
+    {
+      "@id": "#quod",
+      "@type": "Organization",
+      "name": "Quod"
+    },
+    {
+      "@id": "manuscript.md",
+      "@type": [
+        "File",
+        "ScholarlyArticle"
+      ],
+      "name": "Manuscript",
+      "encodingFormat": "text/markdown",
+      "license": {
+        "@id": "https://creativecommons.org/publicdomain/zero/1.0/"
+      }
+    },
+    {
+      "@id": "data/site_entropy.csv",
+      "@type": "File",
+      "name": "site_entropy",
+      "description": "Base frequencies and entropy at each motif position (invented).",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/site_entropy.schema.json"
+      },
+      "quod:tableName": "site_entropy",
+      "quod:sources": [
+        {
+          "url": "https://example.org/motif-entropy",
+          "path": "site_entropy.csv"
+        }
+      ]
+    },
+    {
+      "@id": "data/site_entropy.schema.json",
+      "@type": "File",
+      "name": "site_entropy schema",
+      "encodingFormat": "application/json"
+    },
+    {
+      "@id": "graphs/fig1.js",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "Entropy along the motif",
+      "quod:subtitle": "Shannon entropy of base frequencies at each of eight positions.",
+      "quod:caption": "Bars show the entropy in bits. The dashed line marks 2 bits, where all four bases are equally likely.",
+      "quod:sourceFigure": "Table 1",
+      "quod:kind": "svg",
+      "quod:inputs": {
+        "tables": [
+          "site_entropy"
+        ],
+        "files": []
+      }
+    }
+  ]
+}

@@ -51,6 +51,18 @@ async function fonts(outdir) {
   await writeFile(join(outdir, "quod-frame-fonts.css"), frame);
 }
 
+/** KaTeX's stylesheet and fonts, woff2 only, for manuscripts with math. */
+async function katex(outdir) {
+  const source = join(modules, "katex/dist");
+  const out = join(outdir, "katex");
+  await mkdir(join(out, "fonts"), { recursive: true });
+  const css = (await readFile(join(source, "katex.min.css"), "utf8")).replace(/,url\(fonts\/[^)]+\.(woff|ttf)\) format\("(woff|truetype)"\)/g, "");
+  await writeFile(join(out, "katex.min.css"), css);
+  for (const name of await readdir(join(source, "fonts"))) {
+    if (name.endsWith(".woff2")) await copyFile(join(source, "fonts", name), join(out, "fonts", name));
+  }
+}
+
 /** Packages that d3's prebuilt files already contain, so esbuild never sees them as inputs. */
 const INLINED = ["delaunator", "internmap", "robust-predicates"];
 
@@ -77,10 +89,12 @@ export async function buildPage(outdir) {
     build({ ...shared, entryPoints: { "quod-frame": here("src/frame/runtime.js"), "quod-libs": here("src/frame/libs.js") }, format: "iife", outdir }),
     build({ ...shared, entryPoints: { "quod-page": here("src/host/page.css"), "quod-frame": here("src/frame/frame.css") }, outdir }),
     fonts(outdir),
+    katex(outdir),
   ]);
   await writeLicenses(join(outdir, "THIRD-PARTY-LICENSES.txt"), [
     ...FONTS.map(({ css }) => css),
     ...INLINED,
+    "katex",
     ...Object.keys(scripts.metafile.inputs).filter((path) => path.includes("node_modules/")),
   ]);
   // The host inlines these in <script> and <style>, so nothing in them may close the element early.

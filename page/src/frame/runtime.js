@@ -8,11 +8,11 @@
 //                  theme  { theme }
 //                  reset
 //                  leave  the pointer left the iframe
-//                  export { id }
-//   frame -> host  rendered | error { message } | exported { id, png } | export-error { id, message }
+//                  export { id, format: "png" | "svg" }
+//   frame -> host  rendered | error { message } | exported { id, bytes } | export-error { id, message }
 //
 // Resizing needs no message: the host sizes the iframe and the frame watches its own viewport.
-import { toPng } from "./export.js";
+import { toPng, toSvg } from "./export.js";
 import { kit } from "./kit.js";
 
 const COMPACT_BELOW = 640;
@@ -144,7 +144,7 @@ function start(port, { source, tables, files, theme }) {
     }
   };
 
-  async function exportPng(id) {
+  async function exportImage(id, format) {
     const stage = makeRoot(EXPORT_PASS);
     stage.classList.add("quod-stage");
     stage.setAttribute("aria-hidden", "true");
@@ -157,8 +157,8 @@ function start(port, { source, tables, files, theme }) {
     try {
       const payload = await ready.promise;
       await document.fonts.ready;
-      const png = await toPng(payload, stage, EXPORT_PASS);
-      port.postMessage({ type: "exported", id, png }, [png]);
+      const bytes = format === "svg" ? toSvg(payload, stage, EXPORT_PASS, theme.tokens.bg) : await toPng(payload, stage, EXPORT_PASS);
+      port.postMessage({ type: "exported", id, bytes }, [bytes]);
     } catch (error) {
       console.error(error);
       port.postMessage({ type: "export-error", id, message: String(error?.message ?? error) });
@@ -181,7 +181,7 @@ function start(port, { source, tables, files, theme }) {
     } else if (message.type === "leave") {
       leave();
     } else if (message.type === "export") {
-      enqueue(() => exportPng(message.id));
+      enqueue(() => exportImage(message.id, message.format));
     }
   };
 

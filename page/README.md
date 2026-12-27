@@ -6,7 +6,9 @@ Licensed under [Apache-2.0](../LICENSE).
 | Path | What it is |
 |---|---|
 | `src/compile.ts` | `emitPageBundle(input, outDir)`, called by `quod-bio build` to write a Quod's page |
-| `src/render.ts` | The page's HTML: Preprint, Visualise and Data |
+| `src/render.ts` | The page's HTML: the paper, Visualise and Data |
+| `src/manuscript.ts` | A parsed `manuscript.md` as HTML (the parser is `cli/src/core/manuscript.ts`) |
+| `src/toc.ts` | The contents tree beside the page |
 | `src/host/` | What runs on the page: navigation, theme, graph iframes, PNG composition |
 | `src/frame/` | What runs inside each graph iframe: libraries, runtime, `kit` and `kit.ui` |
 | `build.js` | Bundles `src/host`, `src/frame` and the fonts into `dist/page` (part of `npm run build`) |
@@ -14,10 +16,17 @@ Licensed under [Apache-2.0](../LICENSE).
 The text is in `index.html` itself, so the paper can be read without JavaScript. All links are relative,
 so the same files work at `/` and at `/<repo>/`. Serve the folder over HTTP; `file://` does not work.
 
+## Host metadata
+
+A host may describe other versions of a Quod by setting `window.__QUOD_HOST_META__`, or adding
+`<script type="application/json" data-quod-versions>`, with
+`{ "author": { "handle": "…", "url": "…" }, "versions": [{ "label": "v2", "url": "…", "current": true }] }`.
+The page then shows a version menu and the handle under the title. A self-hosted copy shows neither.
+
 ## Graph sandbox
 
-The page shows only the views a crate has content for: Preprint (with `preprint.json`), Visualise (with graphs)
-and Data. Without a preprint, an overview from the root dataset heads the page. Without graphs, Data gives each
+The page shows only the views a crate has content for: Preprint or Paper (with `preprint.json` or
+`manuscript.md`), Visualise (with graphs not placed in the manuscript) and Data. Without either, an overview from the root dataset heads the page. Without graphs, Data gives each
 table column statistics and its first 50 rows, computed at build time.
 
 Graph code is untrusted. Each graph runs in an iframe with exactly `sandbox="allow-scripts"`, so it has an
@@ -25,7 +34,8 @@ opaque origin, and with the Content Security Policy in [the spec](../spec/SPEC.m
 
 - The page builds the iframe from one `srcdoc` with the libraries and fonts inline, then sends the graph
   source, its declared inputs and the theme. After that they talk over a `MessagePort`. The page accepts
-  only a status, a hover flag, an error text and PNG bytes.
+  only a status, a hover flag, an error text and exported image bytes. SVG is rebuilt from an allow list
+  (`src/host/export-svg.js`) before it is saved.
 - Neither the sandbox nor `connect-src` stops a frame from navigating itself, which could carry data out in
   a URL. The page's own policy, `frame-src 'none'`, blocks that. If the iframe loads a second document, it is
   removed.

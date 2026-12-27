@@ -11,13 +11,13 @@ const HOSTED_LIMIT = 50 * 1024 * 1024;
 const NOT_SIGNED_IN = "Not signed in. Run quod-bio login first.";
 
 const UPLOADED =
-  /^(?:ro-crate-metadata\.json|preprint\.json|PROMPT\.md|README\.md|croissant\.json|llms\.txt|data\/[^/]+|graphs\/[^/]+\.js|figures\/[^/]+)$/;
+  /^(?:ro-crate-metadata\.json|preprint\.json|manuscript\.md|PROMPT\.md|README\.md|croissant\.json|llms\.txt|data\/[^/]+|graphs\/[^/]+\.js|figures\/[^/]+|assets\/(?!quod-|THIRD-PARTY)[^/]+\.(?:png|jpe?g|gif|webp))$/i;
 /** What a build adds for its own page. Never uploaded, and not worth a warning. */
 const PAGE_ONLY = /^(?:index\.html|\.quod-build\.json|\.nojekyll|assets\/.*)$/;
 
 const TYPES: Record<string, string> = {
   ".json": "application/json", ".js": "text/javascript", ".csv": "text/csv", ".md": "text/markdown",
-  ".txt": "text/plain", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+  ".txt": "text/plain", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
 };
 
 const size = (bytes: number) =>

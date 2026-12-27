@@ -4,9 +4,10 @@ import { createInterface } from "node:readline";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import pkg from "../../../package.json" with { type: "json" };
-import { authorNames, tableNames } from "../core/compilers.js";
+import { authorNames, doiFromIdentifier, tableNames } from "../core/compilers.js";
 import { byId, entities, loadCrate, type LoadedCrate } from "../core/crate.js";
 import { castValue, readTable, schemaProblems, type Row, type TableSchema, type Value } from "../core/csv.js";
+import { MANUSCRIPT, parseManuscript, sectionSource } from "../core/manuscript.js";
 import { MAX_DISTINCT, summarizeRows } from "../core/summary.js";
 import { checkCrate } from "../core/validate.js";
 
@@ -35,14 +36,39 @@ function table(loaded: LoadedCrate, name: string, { keys = true } = {}) {
   return { schema, rows: readTable(csv.abs, keys ? schema : { ...schema, primaryKey: undefined }, csv.path) };
 }
 
+const doiOf = ({ crate, preprint }: LoadedCrate): string | undefined =>
+  preprint?.doi ?? doiFromIdentifier(byId(crate).get("./")?.identifier);
+
+/** manuscript.md has no metadata of its own: it all comes from the crate. */
+function readManuscript(loaded: LoadedCrate, id: string | undefined) {
+  const root = byId(loaded.crate).get("./") ?? {};
+  const parsed = parseManuscript(loaded.manuscript!, root.name);
+  if (id !== undefined) {
+    const heading = parsed.headings.find((h) => h.id === id || h.id === `s-${id}`);
+    if (!heading) throw new Error(`unknown section "${id}"; sections: ${parsed.headings.map((h) => h.id).join(", ")}`);
+    return { section: { id: heading.id, heading: heading.text, level: heading.level, markdown: sectionSource(parsed, heading.id) } };
+  }
+  const doi = doiOf(loaded);
+  return {
+    format: "text/markdown",
+    ...(doi === undefined ? {} : { doi }),
+    title: root.name, authors: authorNames(loaded.crate), datePublished: root.datePublished, license: root.license?.["@id"],
+    abstract: parsed.abstract ?? root.description,
+    sections: parsed.headings.map((h) => ({ id: h.id, heading: h.text, level: h.level })),
+    // A manuscript with no headings has no sections to ask for, so it comes whole.
+    ...(parsed.headings.length ? {} : { markdown: parsed.source }),
+  };
+}
+
 function inspectCrate(dir: string) {
   const loaded = open(dir);
-  const { crate, preprint } = loaded;
+  const { crate } = loaded;
   const root = byId(crate).get("./") ?? {};
   return {
     title: root.name,
     slug: root["quod:slug"],
-    ...(preprint?.doi === undefined ? {} : { doi: preprint.doi }),
+    ...(doiOf(loaded) === undefined ? {} : { doi: doiOf(loaded) }),
+    ...(loaded.manuscript === undefined ? {} : { manuscript: MANUSCRIPT }),
     license: root.license?.["@id"],
     headline_finding: root["quod:headlineFinding"],
     attribution: root["quod:attribution"],
@@ -139,7 +165,9 @@ function summarizeTable(dir: string, args: any) {
 }
 
 function readPreprint(dir: string, { id }: { id?: string }) {
-  const { preprint, issues } = open(dir);
+  const loaded = open(dir);
+  const { preprint, issues } = loaded;
+  if (!preprint && loaded.manuscript !== undefined) return readManuscript(loaded, id);
   if (!preprint) {
     const broken = issues.some((issue) => issue.file === "preprint.json");
     throw new Error(broken ? "preprint.json is not a readable JSON file" : "this crate has no preprint.json");
@@ -195,7 +223,7 @@ const TOOLS = [
     ["table"],
   ),
   tool("quod_check", "Validate this Quod exactly as `quod-bio check` does."),
-  tool("quod_read_preprint", "Preprint metadata, abstract and section list, or one section by id.", { id: { type: "string" } }),
+  tool("quod_read_preprint", "Metadata, abstract and section list of the paper (preprint.json or manuscript.md), or one section by id.", { id: { type: "string" } }),
 ];
 
 const HANDLERS: Record<string, (dir: string, args: any) => object> = {
@@ -222,7 +250,7 @@ function handle(dir: string, method: string, params: any): object {
         protocolVersion: PROTOCOL_VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSIONS[0],
         capabilities: { tools: {} },
         serverInfo: { name: "quod-bio", version: pkg.version },
-        instructions: "Read-only access to one Quod: its tables, provenance and any preprint text.",
+        instructions: "Read-only access to one Quod: its tables, provenance and any paper text.",
       };
     case "ping":
       return {};

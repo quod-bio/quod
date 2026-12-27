@@ -95,6 +95,8 @@ function route({ focus = true } = {}) {
   if (changed) showView(frame.id);
   if (target && target !== frame) {
     target.closest("details")?.setAttribute("open", "");
+    // A table listed as a row opens to show what the link named.
+    target.querySelector(":scope > details.q-row__main")?.setAttribute("open", "");
     target.scrollIntoView();
   } else if (changed) scrollTo(0, scrolls.get(frame.id) ?? 0);
   if (changed && focus) ($("[tabindex='-1']", frame) ?? frame).focus({ preventScroll: true });
@@ -104,13 +106,12 @@ history.scrollRestoration = "manual";
 addEventListener("scroll", () => scrolls.set(view, scrollY), { passive: true });
 addEventListener("hashchange", () => route());
 
-// ---------- Contents list ----------
+// ---------- Contents tree ----------
 
-if ($(".q-toc")) {
+{
   const toc = $(".q-toc");
   const toggle = $(".q-toc__toggle");
-  const more = $(".q-toc__more");
-  const items = $$(".q-toc__link").map((link) => ({ link, target: document.getElementById(link.hash.slice(1)) }));
+  const items = $$(".q-toc__link").map((link) => ({ link, target: document.getElementById(link.hash.slice(1)) })).filter(({ target }) => target);
   const order = [...items].sort((a, b) => (a.target.compareDocumentPosition(b.target) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
   const setOpen = (open) => {
     toc.toggleAttribute("data-open", open);
@@ -118,7 +119,12 @@ if ($(".q-toc")) {
   };
   let current = null;
   const spy = () => {
-    if (view !== "preprint") return;
+    if (view !== "preprint") {
+      current?.link.removeAttribute("aria-current");
+      current = null;
+      $(".q-toc__now").textContent = "";
+      return;
+    }
     const line = innerHeight * 0.3;
     const atEnd = innerHeight + scrollY >= document.body.scrollHeight - 4 && scrollY > 0;
     const passed = order.filter(({ target }) => target.getBoundingClientRect().top <= line);
@@ -127,7 +133,7 @@ if ($(".q-toc")) {
     current?.link.removeAttribute("aria-current");
     current = next;
     current.link.setAttribute("aria-current", "true");
-    more?.toggleAttribute("data-current", more.contains(current.link));
+    for (const group of $$("details", toc)) group.toggleAttribute("data-current", group.contains(current.link));
     $(".q-toc__now").textContent = current.link.textContent;
     const list = $(".q-toc__body");
     const box = list.getBoundingClientRect();
@@ -135,9 +141,66 @@ if ($(".q-toc")) {
     if (at.height && (at.top < box.top || at.bottom > box.bottom)) list.scrollTop += at.top - box.top - box.height / 2;
   };
   toggle.addEventListener("click", () => setOpen(!toc.hasAttribute("data-open")));
-  toc.addEventListener("click", (event) => { if (event.target.closest("a")) setOpen(false); });
+  toc.addEventListener("click", (event) => {
+    const fold = event.target.closest(".q-toc__fold");
+    if (fold) fold.setAttribute("aria-expanded", String(fold.getAttribute("aria-expanded") !== "true"));
+    else if (event.target.closest("a")) setOpen(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && toc.hasAttribute("data-open")) {
+      setOpen(false);
+      toggle.focus();
+    }
+  });
   addEventListener("scroll", () => requestAnimationFrame(spy), { passive: true });
   viewListeners.push(() => requestAnimationFrame(spy));
+}
+
+// ---------- Versions, where a host describes them ----------
+
+// A host such as quod.bio sets window.__QUOD_HOST_META__, or adds
+// <script type="application/json" data-quod-versions>, with
+// { author: { handle, url }, versions: [{ label, url, current }] }. A self-hosted copy has neither.
+{
+  let meta = window.__QUOD_HOST_META__;
+  const block = $('script[type="application/json"][data-quod-versions]');
+  if (!meta && block) {
+    try { meta = JSON.parse(block.textContent); } catch (error) { console.warn("data-quod-versions is not JSON", error); }
+  }
+  /** Web addresses only, so host data can never make a javascript: link. */
+  const anchor = (text, url) => {
+    const node = document.createElement("a");
+    node.textContent = String(text);
+    try {
+      const target = new URL(String(url), location.href);
+      if (["http:", "https:"].includes(target.protocol)) node.href = target.href;
+    } catch { /* no link */ }
+    return node;
+  };
+  const versions = Array.isArray(meta?.versions) ? meta.versions.filter((version) => version?.label) : [];
+  const handle = meta?.author?.handle;
+  for (const slot of meta && (versions.length || handle) ? $$("[data-quod-host]") : []) {
+    if (versions.length) {
+      const current = versions.find((version) => version.current) ?? versions.at(-1);
+      const menu = document.createElement("details");
+      menu.className = "q-menu q-versions";
+      const summary = document.createElement("summary");
+      summary.className = "q-badge";
+      summary.textContent = `${current.label} \u25be`;
+      summary.setAttribute("aria-label", `Version ${current.label}. Show all versions`);
+      const list = document.createElement("div");
+      list.className = "q-menu__list";
+      list.append(...versions.map((version) => {
+        const link = anchor(version.label, version.url);
+        if (version === current) link.setAttribute("aria-current", "true");
+        return link;
+      }));
+      menu.append(summary, list);
+      slot.append(menu);
+    }
+    if (handle) slot.append(Object.assign(anchor(`@${String(handle).replace(/^@/, "")}`, meta.author.url), { className: "q-host__handle q-mono" }));
+    slot.hidden = false;
+  }
 }
 
 // ---------- Copying ----------
@@ -316,20 +379,30 @@ async function startGraph(section, graph) {
       onError: fail,
     });
     themeListeners.push(frame.setTheme);
-    const [reset, png] = buttons;
-    reset.addEventListener("click", frame.reset);
-    png.addEventListener("click", async () => {
-      png.disabled = true;
+    const action = (name) => $(`[data-action="${name}"]`, section);
+    action("reset").addEventListener("click", frame.reset);
+    const saves = (kind, make) => action(kind === "png" ? "export" : "svg")?.addEventListener("click", async ({ currentTarget: button }) => {
+      button.disabled = true;
       status.textContent = "";
-      const theme = { ...currentTheme(), fontDisplay: getComputedStyle(root).getPropertyValue("--q-font-display").trim() };
       try {
-        download(await composePng(await frame.exportPng(), { title: graph.title, doi: config.doi, theme }), `${config.slug}-${graph.id}.png`);
+        download(await make(), `${config.slug}-${graph.id}.${kind}`);
       } catch (error) {
         console.error(error);
-        status.textContent = `The PNG could not be made: ${error.message}`;
+        status.textContent = `The ${kind.toUpperCase()} could not be made: ${error.message}`;
       } finally {
-        png.disabled = canvas.dataset.state !== "ready";
+        button.disabled = canvas.dataset.state !== "ready";
       }
+    });
+    saves("png", async () => {
+      const theme = { ...currentTheme(), fontDisplay: getComputedStyle(root).getPropertyValue("--q-font-display").trim() };
+      return composePng(await frame.exportPng(), { title: graph.title, doi: config.doi, theme });
+    });
+    saves("svg", () => frame.exportSvg());
+    const full = action("fullscreen");
+    if (!section.requestFullscreen) full.hidden = true;
+    full.addEventListener("click", () => {
+      if (document.fullscreenElement === section) document.exitFullscreen();
+      else section.requestFullscreen().catch((error) => { status.textContent = `Full screen is not available: ${error.message}`; });
     });
   } catch (error) {
     console.error(error);

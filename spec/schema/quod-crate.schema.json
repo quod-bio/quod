@@ -121,6 +121,30 @@
               "properties": {
                 "@id": {
                   "type": "string",
+                  "const": "manuscript.md"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "encodingFormat"
+              ],
+              "properties": {
+                "encodingFormat": {
+                  "const": "text/markdown"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "@id"
+              ],
+              "properties": {
+                "@id": {
+                  "type": "string",
                   "pattern": "^data/.*\\.csv$"
                 }
               }
@@ -477,7 +501,7 @@
             "properties": {
               "@id": {
                 "type": "string",
-                "pattern": "^(preprint\\.json$|data/|graphs/)"
+                "pattern": "^(preprint\\.json$|manuscript\\.md$|data/|graphs/)"
               }
             }
           }

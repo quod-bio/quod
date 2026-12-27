@@ -14,7 +14,8 @@ MUST, SHOULD and MAY are used as in RFC 2119. Machine-readable rules:
 
 ```
 ro-crate-metadata.json     # the descriptor (section 2)
-preprint.json              # the authors' text (section 3)
+manuscript.md              # the authors' text in Markdown (section 3.2), or
+preprint.json              # the authors' text imported from a preprint (section 3.1)
 README.md                  # human summary
 PROMPT.md                  # starter prompt for an AI assistant
 data/<name>.csv            # canonical tables: UTF-8, LF, one observation per row
@@ -32,9 +33,9 @@ graphs/<id>.js             # one self-contained ES module per graph (section 4)
 *Informative: a host such as `quod.bio` may enforce its own upload limits at publish time.*
 
 Only `ro-crate-metadata.json` and at least one **content part** are required. A content part is
-`preprint.json`, a file in `data/` or a graph in `graphs/`, so all of these are Quods: a paper with its data and
-figures, a paper's text alone, a figure with its data, or a dataset. `check` requires neither `README.md` nor
-`PROMPT.md`.
+`manuscript.md`, `preprint.json`, a file in `data/` or a graph in `graphs/`, so all of these are Quods: a paper with
+its data and figures, a paper's text alone, a figure with its data, or a dataset. A crate MUST NOT have both
+`manuscript.md` and `preprint.json`. `check` requires neither `README.md` nor `PROMPT.md`.
 
 ## 2. `ro-crate-metadata.json`
 
@@ -52,19 +53,24 @@ figures, a paper's text alone, a figure with its data, or a dataset. `check` req
 
 | Property | Value |
 | --- | --- |
-| `name` | Latest preprint title, verbatim; without a preprint, the title of the dataset |
+| `name` | The paper's title, verbatim (of the latest preprint version); without a paper, the title of the dataset |
 | `description` | Plain text, normally the abstract or a description of the dataset |
 | `datePublished` | `YYYY-MM-DD` of the latest preprint version, or of the dataset |
 | `license` | `{"@id": "https://creativecommons.org/licenses/by/4.0/"}` or the CC0 1.0 URI |
 | `author` | `Person` references in order of authorship |
 | `publisher` | Reference to an `Organization` |
 | `isBasedOn` | References to the preprint (`ScholarlyArticle`) and every source `Dataset`, each with a licence; source datasets pinned to a commit SHA or record version. Required, and not empty, when the crate has `preprint.json`; otherwise optional and may be empty (original data) |
+| `identifier` | Optional: the DOI of this work, as `https://doi.org/10.…`. With `preprint.json`, its `doi` is used instead |
 | `quod:slug` | `^[a-z0-9]+(-[a-z0-9]+)*$` |
 | `quod:headlineFinding` | One verified sentence, at most 260 characters |
 | `quod:attribution` | Footer citation |
 | `quod:curationNotes` | Array of strings: the audit trail |
 | `quod:fullData` | Optional: `[{name, contentSize (bytes), sha256, url, license}]` |
-| `hasPart` | References to `preprint.json` if present, every `data/` file and every graph (graphs in display order), with at least one of these; `PROMPT.md` if present SHOULD be listed |
+| `hasPart` | References to `manuscript.md` or `preprint.json` if present, every `data/` file and every graph (graphs in display order), with at least one of these; `PROMPT.md` if present SHOULD be listed |
+
+**Manuscript** (`manuscript.md`): `@type` `File` with `MediaObject` or `ScholarlyArticle`,
+`encodingFormat: "text/markdown"`. As a `ScholarlyArticle` given as a single type it needs a `license`, like any
+other.
 
 **Table** (`data/<name>.csv`, `@type: "File"`): `encodingFormat: "text/csv"`,
 `conformsTo: {"@id": "data/<name>.schema.json"}`, `quod:tableName: "<name>"` (`snake_case`), `quod:sources`;
@@ -85,10 +91,14 @@ optional `sha256`; no `conformsTo`.
 `quod:inputs: {"tables": [...], "files": [...]}` naming table names and file keys.
 
 **Conformance** is the JSON Schema plus these checks: `@id`s are unique; every `hasPart` and `conformsTo`
-reference resolves to an entity and a file; `preprint.json`, if present, and every file in `data/` and `graphs/` are in `hasPart`; table names match file names; graph inputs name declared tables and
+reference resolves to an entity and a file; `manuscript.md` or `preprint.json`, if present, and every file in `data/` and `graphs/` are in `hasPart`; table names match file names; graph inputs name declared tables and
 file keys; each module's `meta` matches its entity; CSVs validate against their schemas; twins and hashes match.
 
-## 3. `preprint.json` (`quod-preprint/1`)
+## 3. The paper's text
+
+A crate MAY carry its paper as `manuscript.md` or as `preprint.json`, never both. A dataset has neither.
+
+### 3.1 `preprint.json` (`quod-preprint/1`)
 
 Optional. When present it MUST match this format.
 
@@ -103,6 +113,30 @@ Optional. When present it MUST match this format.
 
 `level`, `subsections`, `figures`, `supplementary` and `references` are optional. `license` is `cc_by` or `cc0`.
 Text is the authors' own, verbatim. Quod notes never go here; they go in `quod:curationNotes`.
+
+### 3.2 `manuscript.md`
+
+The body of the paper as UTF-8 [GitHub Flavored Markdown](https://github.github.com/gfm/), with footnotes
+(`[^1]`) and LaTeX math. It carries prose only: title, authors, DOI, licence, date and headline finding come from
+`ro-crate-metadata.json`, which is their single source. A YAML frontmatter block is ignored, and so is a leading
+`#` heading that repeats the title. A section headed "Abstract" is read as the abstract; without one,
+`description` stands in.
+
+It is compiled to static HTML at build time, so no Markdown or math code runs in the page.
+
+- **Headings** `#` to `####` form the contents tree; the highest level used is the top of the tree. Each has the
+  anchor `s-<slug>`: the heading's letters and digits in lower case, without accents, joined by `-`, with `-2`,
+  `-3` for repeats. A link to `#<slug>` reaches it too.
+- **Math** is inline `$…$` or display `$$…$$`, typeset with KaTeX. Inline math opens before a non-space and closes
+  after one, never before a digit, so "$5 and $10" is text; `\$` is always a dollar sign. Invalid LaTeX fails
+  `check`.
+- **Figures** are images in a paragraph of their own, numbered in order, with the alt text as caption.
+  `![Caption](graphs/<id>.js)` shows that graph live, in its locked iframe (section 4.1); the crate MUST declare
+  it, and it MAY be placed only once. Graphs not placed in the text are listed after it. Any other image MUST be
+  a `.png`, `.jpg`, `.jpeg`, `.gif` or `.webp` file directly in `figures/` or `assets/`; names starting
+  `assets/quod-` belong to the viewer. SVG is not accepted: opened on its own it could run script on the site. Images from other sites are not allowed.
+- **Raw HTML** is shown as text, and comments are dropped. Links may be web or mail addresses, anchors or paths in
+  the crate; other schemes are not made into links.
 
 ## 4. Runtime: `quod-frame` and `kit`
 
@@ -128,6 +162,11 @@ Graphs lay out from `width` and `height` at any size. Test desktop roots at `120
 `@font-face` rules and computed styles, or reads the WebGL canvas (`preserveDrawingBuffer: true`). Elements marked
 `data-export-ignore` are dropped. The host stamps the title (Newsreader, centred above), 48 px padding, the Quod
 mark bottom-left and the DOI bottom-right, so default-view content MUST be inside the SVG or canvas.
+
+**SVG export** (graphs of `kind: "svg"`): the same offscreen pass, saved as SVG without the stamp. The graph's
+output is untrusted, so the host MUST rebuild it from an allow list before saving: no script, event handler,
+`foreignObject` or address outside the file; embedded data is limited to raster images and fonts, and `<use>` to
+references inside the file.
 
 ### 4.2 `render(...)`
 
@@ -188,8 +227,8 @@ ship unstyled native controls. All mark their elements `data-export-ignore`; set
 | `<head>` JSON-LD | The RO-Crate, and a [Croissant 1.0](http://mlcommons.org/croissant/1.0) dataset |
 | `<link rel="describedby">` | Points to `ro-crate-metadata.json` |
 | `<link rel="alternate" type="text/markdown">` | Points to `llms.txt` |
-| Static HTML | The paper (or an overview from the root dataset), headline finding, tables with CSV and schema links, and machine-readable files, readable without JavaScript |
-| `llms.txt` | Title, headline finding, licence, attribution, links to the crate and any `preprint.json`, tables with columns and units |
+| Static HTML | The paper, with math already typeset (or an overview from the root dataset), headline finding, tables with CSV and schema links, and machine-readable files, readable without JavaScript |
+| `llms.txt` | Title, headline finding, licence, attribution, links to the crate and any `manuscript.md` or `preprint.json`, a manuscript's abstract and outline, tables with columns and units |
 | `sha256` | Lowercase hex of each `data/` file, written into the built crate |
 
 | Croissant | From |

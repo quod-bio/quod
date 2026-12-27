@@ -6,6 +6,8 @@ export interface PageInput {
   crate: any;
   /** Absent in a crate without preprint.json. */
   preprint?: any;
+  /** Text of manuscript.md, if the crate has one. */
+  manuscript?: string;
   promptMd: string | undefined;
   /** JSON-LD strings, already safe to place inside a script element. */
   headJsonLd: string[];

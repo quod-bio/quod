@@ -8,6 +8,7 @@ import * as page from "virtual:quod-page";
 import { compileCroissant, compileLlmsTxt, tableNames, type Schemas } from "../core/compilers.js";
 import { byId, loadCrate, refIds } from "../core/crate.js";
 import { formatIssue, readTable, type TableSchema } from "../core/csv.js";
+import { MANUSCRIPT } from "../core/manuscript.js";
 import { emitFallbackPage, type PageInput } from "../core/page.js";
 import { validateCrate } from "../core/validate.js";
 import { printReport } from "./check.js";
@@ -92,11 +93,13 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck }: Bu
     }
   }
   const { crate: source, preprint } = loaded;
-  // preprint.json is optional, but one that is there and cannot be read is never silently left out.
-  const badPreprint = preprint === undefined && loaded.issues.some((issue) => issue.file === "preprint.json");
-  if (!source || badPreprint || !byId(source).get("./")) {
+  const { manuscript } = loaded;
+  // The paper's text is optional, but one that is there and cannot be read is never silently left out.
+  const unread = loaded.issues.find((issue) =>
+    (issue.file === "preprint.json" && preprint === undefined) || (issue.file === MANUSCRIPT && manuscript === undefined))?.file;
+  if (!source || unread || !byId(source).get("./")) {
     for (const issue of loaded.issues) console.error(`error  ${formatIssue(issue)}`);
-    throw new Error(`cannot build without a readable ro-crate-metadata.json${badPreprint ? " and preprint.json" : ""}`);
+    throw new Error(`cannot build without a readable ro-crate-metadata.json${unread ? ` and ${unread}` : ""}`);
   }
   for (const issue of loaded.issues) console.error(`skipped  ${formatIssue(issue)}`);
 
@@ -116,7 +119,7 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck }: Bu
   };
   const put = (name: string, content: string) => writeFileSync(target(name), content);
 
-  for (const name of ["preprint.json", "PROMPT.md", "README.md"]) {
+  for (const name of ["preprint.json", MANUSCRIPT, "PROMPT.md", "README.md"]) {
     if (lstatSync(join(loaded.dir, name), { throwIfNoEntry: false })?.isFile()) {
       copyFileSync(join(loaded.dir, name), target(name));
     }
@@ -156,12 +159,13 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck }: Bu
   const croissant = compileCroissant(crate, schemas, hashes);
   put("ro-crate-metadata.json", `${JSON.stringify(crate, null, 2)}\n`);
   put("croissant.json", `${JSON.stringify(croissant, null, 2)}\n`);
-  put("llms.txt", compileLlmsTxt(crate, schemas));
+  put("llms.txt", compileLlmsTxt(crate, schemas, manuscript));
 
   const input: PageInput = {
     crateDir: loaded.dir,
     crate,
     preprint: preprint ?? undefined,
+    manuscript,
     promptMd: loaded.promptMd,
     headJsonLd: [scriptSafe(crate), scriptSafe(croissant)],
     basePath: base,

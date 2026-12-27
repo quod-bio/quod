@@ -1,7 +1,10 @@
 // The host side of quod-frame: one locked iframe per graph (spec/SPEC.md section 4.1).
 //
 // Everything a graph sends back is untrusted. The iframe can only reply over the MessagePort it was given,
-// and the host reads nothing from it but a status, a hover flag, an error string and PNG bytes.
+// and the host reads nothing from it but a status, a hover flag, an error string and exported image bytes.
+// PNG bytes are only drawn as a picture; SVG is rebuilt from an allow list (export-svg.js) before saving.
+
+import { sanitizeSvg } from "./export-svg.js";
 
 /** Exactly this, and never allow-same-origin: the graph must keep an opaque origin. */
 const SANDBOX = "allow-scripts";
@@ -29,7 +32,7 @@ function frameDocument() {
 
 /**
  * Run `source` (a graph module's text) in a locked iframe inside `box`.
- * Returns { setTheme(theme), reset(), exportPng(): Promise<Blob> }.
+ * Returns { setTheme(theme), reset(), exportPng(): Promise<Blob>, exportSvg(): Promise<Blob> }.
  */
 export async function mountGraph(box, { title, source, tables, files, theme, onRendered, onError }) {
   const iframe = document.createElement("iframe");
@@ -58,8 +61,8 @@ export async function mountGraph(box, { title, source, tables, files, theme, onR
     if (data?.type === "rendered") onRendered();
     else if (data?.type === "hover") hovered = true;
     else if (data?.type === "error") onError(`This graph could not be drawn: ${text(data.message)}`);
-    else if (data?.type === "exported" && data.png instanceof ArrayBuffer) {
-      settle(data.id, ({ resolve }) => resolve(new Blob([data.png], { type: "image/png" })));
+    else if (data?.type === "exported" && data.bytes instanceof ArrayBuffer) {
+      settle(data.id, ({ resolve }) => resolve(data.bytes));
     } else if (data?.type === "export-error") settle(data.id, ({ reject }) => reject(new Error(text(data.message))));
   };
 
@@ -86,17 +89,20 @@ export async function mountGraph(box, { title, source, tables, files, theme, onR
   });
   box.append(iframe);
 
+  const exportImage = (format) => {
+    if (stopped) return Promise.reject(new Error(stopped));
+    return new Promise((resolve, reject) => {
+      const id = nextExport++;
+      const timer = setTimeout(() => settle(id, (waiting) => waiting.reject(new Error("the graph did not answer"))), EXPORT_TIMEOUT_MS);
+      exports.set(id, { resolve, reject, timer });
+      port.postMessage({ type: "export", id, format });
+    });
+  };
+
   return {
     setTheme(next) { port.postMessage({ type: "theme", theme: next }); },
     reset() { port.postMessage({ type: "reset" }); },
-    exportPng() {
-      if (stopped) return Promise.reject(new Error(stopped));
-      return new Promise((resolve, reject) => {
-        const id = nextExport++;
-        const timer = setTimeout(() => settle(id, (waiting) => waiting.reject(new Error("the graph did not answer"))), EXPORT_TIMEOUT_MS);
-        exports.set(id, { resolve, reject, timer });
-        port.postMessage({ type: "export", id });
-      });
-    },
+    exportPng: async () => new Blob([await exportImage("png")], { type: "image/png" }),
+    exportSvg: async () => sanitizeSvg(await exportImage("svg")),
   };
 }

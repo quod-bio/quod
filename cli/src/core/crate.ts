@@ -7,6 +7,8 @@ export interface LoadedCrate {
   dir: string;
   crate: any;
   preprint: any;
+  /** Text of manuscript.md, if the crate has one. */
+  manuscript?: string;
   promptMd?: string;
   readme?: string;
   data: CrateFile[];
@@ -82,6 +84,7 @@ export function loadCrate(directory: string): LoadedCrate {
     crate: readJson("ro-crate-metadata.json"),
     // Optional: a dataset-only Quod has none.
     preprint: readJson("preprint.json", false),
+    manuscript: readFile("manuscript.md", false),
     promptMd: readFile("PROMPT.md", false),
     readme: readFile("README.md", false),
     data: list("data"),

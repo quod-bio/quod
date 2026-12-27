@@ -14,10 +14,16 @@ const TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
   ".woff2": "font/woff2",
 };
 
-const ROOT_FILES = new Set(["ro-crate-metadata.json", "preprint.json", "PROMPT.md", "README.md", "data", "graphs"]);
+const ROOT_FILES = new Set([
+  "ro-crate-metadata.json", "preprint.json", "manuscript.md", "PROMPT.md", "README.md", "data", "graphs", "figures", "assets",
+]);
 
 /**
  * The size and write time of everything watched. Windows also reports a file merely being read, as each
@@ -104,7 +110,7 @@ export async function dev(directory: string, { port = "4173" }: { port?: string 
   // Folders, not files, are watched: editors often save by renaming over the file.
   const folders = new Map<string, FSWatcher>();
   const watchFolders = () => {
-    for (const name of ["data", "graphs"]) {
+    for (const name of ["data", "graphs", "figures", "assets"]) {
       const path = join(dir, name);
       const exists = lstatSync(path, { throwIfNoEntry: false })?.isDirectory();
       if (exists && !folders.has(name)) {

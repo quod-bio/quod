@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
@@ -7,6 +7,7 @@ import crateSchema from "../../../spec/schema/quod-crate.schema.json" with { typ
 import preprintSchema from "../../../spec/schema/quod-preprint.schema.json" with { type: "json" };
 import { byId, entities, loadCrate, refIds, tableStem, type LoadedCrate } from "./crate.js";
 import { DataError, readJsonArray, readTable, readText, schemaProblems, type Issue, type TableSchema } from "./csv.js";
+import { MANUSCRIPT, parseManuscript } from "./manuscript.js";
 import { readGraphMeta } from "./meta.js";
 
 export interface Report {
@@ -40,7 +41,7 @@ function schemaIssues(file: string, data: any, errors: ErrorObject[]): Issue[] {
         const wanted = (e.parentSchema as any)?.contains ?? (e.schema as any);
         detail = ` ${JSON.stringify(wanted?.properties?.["@id"]?.const ?? wanted?.const ?? wanted ?? "")}`;
         // The one `contains` on hasPart asks for content, which a pattern says badly.
-        if (e.instancePath.endsWith("/hasPart")) detail = ": preprint.json, a data/ file or a graphs/ module";
+        if (e.instancePath.endsWith("/hasPart")) detail = ": manuscript.md, preprint.json, a data/ file or a graphs/ module";
       }
       return `${where}: ${e.message}${detail}`;
     });
@@ -76,7 +77,7 @@ export function validateCrate(loaded: LoadedCrate): Report {
 
   const onDisk = new Map([...data, ...graphs].map((f) => [f.path, f]));
   const exists = (id: string) =>
-    onDisk.has(id) || (["preprint.json", "PROMPT.md", "README.md"].includes(id) && existsSync(join(dir, id)));
+    onDisk.has(id) || (["preprint.json", MANUSCRIPT, "PROMPT.md", "README.md"].includes(id) && existsSync(join(dir, id)));
   const resolveRef = (from: string, property: string, id: string, needsFile: boolean) => {
     if (!ids.has(id)) fail(META, `${from} ${property} refers to "${id}", which has no entity`);
     if (needsFile && !exists(id)) fail(id, `referenced by ${from} ${property} but the file is missing`);
@@ -92,6 +93,7 @@ export function validateCrate(loaded: LoadedCrate): Report {
   if (!parts.has("preprint.json") && existsSync(join(dir, "preprint.json"))) {
     fail("preprint.json", "file is not listed in the root hasPart");
   }
+  checkManuscript(loaded, ids, parts, onDisk, fail);
   for (const e of all) {
     const id = String(e["@id"]);
     if (id !== META) for (const target of refIds(e.hasPart)) if (id !== "./") resolveRef(id, "hasPart", target, true);
@@ -186,6 +188,30 @@ export function validateCrate(loaded: LoadedCrate): Report {
     }
   }
   return done();
+}
+
+/** manuscript.md: one paper text per crate, listed, and every figure it shows present. */
+function checkManuscript(
+  { dir, crate, manuscript }: LoadedCrate,
+  ids: Map<string, any>,
+  parts: Set<string>,
+  onDisk: Map<string, unknown>,
+  fail: (file: string, message: string) => void,
+): void {
+  if (!existsSync(join(dir, MANUSCRIPT))) return;
+  if (existsSync(join(dir, "preprint.json"))) fail(MANUSCRIPT, "a crate has manuscript.md or preprint.json, not both");
+  if (!parts.has(MANUSCRIPT)) fail(MANUSCRIPT, "file is not listed in the root hasPart");
+  if (manuscript === undefined) return;
+  const parsed = parseManuscript(manuscript, byId(crate).get("./")?.name);
+  for (const problem of parsed.problems) fail(MANUSCRIPT, problem);
+  for (const { graph, image } of parsed.figures) {
+    if (graph) {
+      const path = `graphs/${graph}.js`;
+      if (!onDisk.has(path) || !ids.has(path)) fail(MANUSCRIPT, `shows ${path}, which is not a graph of this crate`);
+    } else if (!lstatSync(join(dir, image!), { throwIfNoEntry: false })?.isFile()) {
+      fail(MANUSCRIPT, `shows ${image}, which is not a file in the crate`);
+    }
+  }
 }
 
 /** Validates the CSV and compares any committed twin row by row. Returns the row count. */

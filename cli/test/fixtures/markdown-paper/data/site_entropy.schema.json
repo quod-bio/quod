@@ -1,0 +1,12 @@
+{
+  "fields": [
+    { "name": "position", "type": "integer", "description": "Position in the motif, from 1." },
+    { "name": "p_a", "type": "number", "description": "Frequency of A at this position." },
+    { "name": "p_c", "type": "number", "description": "Frequency of C at this position." },
+    { "name": "p_g", "type": "number", "description": "Frequency of G at this position." },
+    { "name": "p_t", "type": "number", "description": "Frequency of T at this position." },
+    { "name": "entropy_bits", "type": "number", "unit": "bit", "description": "Shannon entropy of the four frequencies." }
+  ],
+  "primaryKey": "position",
+  "missingValues": [""]
+}
