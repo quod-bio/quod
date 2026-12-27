@@ -52,7 +52,15 @@ export function checkCrate(dir: string): Report {
   return validateCrate(loadCrate(dir));
 }
 
-export function validateCrate(loaded: LoadedCrate): Report {
+/** The crate as the schema sees a draft: its root licence, chosen or not, is not judged. */
+function withLicence(crate: any): unknown {
+  const copy = structuredClone(crate);
+  const root = byId(copy).get("./");
+  if (root) root.license = { "@id": "https://creativecommons.org/licenses/by/4.0/" };
+  return copy;
+}
+
+export function validateCrate(loaded: LoadedCrate, { draft = false } = {}): Report {
   const { dir, crate, preprint, data, graphs } = loaded;
   const errors: Issue[] = [...loaded.issues];
   const summary = { tables: 0, rows: 0, files: 0, graphs: graphs.length };
@@ -65,7 +73,7 @@ export function validateCrate(loaded: LoadedCrate): Report {
   }
   if (crate === undefined) return done();
   const META = "ro-crate-metadata.json";
-  if (!validators.crate(crate)) errors.push(...schemaIssues(META, crate, validators.crate.errors!));
+  if (!validators.crate(draft ? withLicence(crate) : crate)) errors.push(...schemaIssues(META, crate, validators.crate.errors!));
 
   const all = entities(crate);
   const ids = byId(crate);

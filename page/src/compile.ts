@@ -3,7 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { doiFromIdentifier } from "../../cli/src/core/compilers.js";
 import { parseManuscript } from "../../cli/src/core/manuscript.js";
-import { readTable, sha256File, type TableSchema, type Value } from "../../cli/src/core/csv.js";
+import { readJsonArray, readTable, readText, sha256File, type TableSchema, type Value } from "../../cli/src/core/csv.js";
 import { summarizeRows } from "../../cli/src/core/summary.js";
 import { httpUrl } from "./html.js";
 import { buildPrompt } from "./prompt.js";
@@ -130,7 +130,9 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
       let rows: number;
       if (isBuilt(twin) || existsSync(join(crateDir, twin))) {
         json = copy(twin);
-        rows = JSON.parse(readFileSync(join(outDir, twin), "utf8")).length;
+        // Counted as a stream: a table may be larger than one string can hold.
+        rows = 0;
+        for (const _ of readJsonArray(readText(join(outDir, twin)))) rows++;
       } else {
         const cast = [...readTable(crateFile(crateDir, path), schema, path)];
         json = write(twin, `${JSON.stringify(cast)}\n`);
@@ -212,7 +214,7 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
     slug: root["quod:slug"],
     description: root["quod:headlineFinding"],
     attribution: root["quod:attribution"],
-    licenseUrl: root.license["@id"],
+    licenseUrl: root.license?.["@id"] ?? "",
     canonicalUrl: base && (base.endsWith("/") ? base : `${base}/`),
     baseHref: basePath !== "/" && basePath.startsWith("/") ? basePath : null,
     makeOneUrl: httpUrl(input.makeOneUrl) ?? "https://quod.bio",

@@ -59,10 +59,17 @@ const commands: Record<string, Command> = {
     usage:
       "publish [dir] --to <github-pages|quod> [--dry-run] [--skip-check]\n" +
       "  github-pages: [--branch <name>] [--remote <name>] [--base <path>] [--workflow] [--force]\n" +
-      "  quod:         [--slug <slug>] [--url <publishUrl>]",
+      "  quod:         [--slug <slug>] [--visibility <public|unlisted|private>] [--url <publishUrl>]",
+    details: [
+      "--to quod publishes to https://quod.bio/<handle>/<slug>. Only new or changed files are uploaded.",
+      "",
+      "  --visibility <v>  public, unlisted or private. Omitted, a repository keeps its visibility and a",
+      "                    new one is public. Only unlisted and private may lack an open licence.",
+      "  --url <url>       The server's functions URL, for a self-hosted server",
+    ].join("\n"),
     options: {
       to: string, branch: string, remote: string, base: string,
-      workflow: boolean, "dry-run": boolean, "skip-check": boolean, force: boolean, slug: string, url: string,
+      workflow: boolean, "dry-run": boolean, "skip-check": boolean, force: boolean, slug: string, url: string, visibility: string,
     },
     run: publish,
   },

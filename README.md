@@ -96,10 +96,23 @@ Actions if you use `--workflow`. The workflow runs `quod-bio` from npm. `--force
 quod-bio login                        # sign in through your browser
 quod-bio publish --to quod --dry-run  # list what would be uploaded, send nothing
 quod-bio publish --to quod
+quod-bio publish --to quod --visibility unlisted  # or private, or public
 quod-bio logout
 ```
 
-The page is published under your handle and the crate's `quod:slug`.
+The page is published under your handle and the crate's `quod:slug`, at
+`https://quod.bio/<handle>/<slug>`. Each publish is a new, immutable version, also pinned at
+`https://quod.bio/<handle>/<slug>/v/<n>`.
+
+Files are streamed straight to storage, and only new or changed ones are sent. A file may be up
+to 5 GiB (`ro-crate-metadata.json` and `preprint.json` 5 MiB) and a version up to 1000 files;
+your account's storage quota also applies.
+
+`--visibility` is `public`, `unlisted` or `private`. Omit it to keep a repository's current
+visibility; a new one is public. A first unlisted publish prints a shareable link once. A public
+page needs a CC BY 4.0 or CC0 1.0 licence. With `--visibility private` or `unlisted`, the crate
+may leave the licence out while it is a draft; pass the flag on each publish of such a draft.
+`quod-bio check` on its own always asks for the licence.
 
 ## Development
 

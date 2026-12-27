@@ -9,4 +9,5 @@ export interface PublishOptions {
   force?: boolean;
   slug?: string;
   url?: string;
+  visibility?: string;
 }

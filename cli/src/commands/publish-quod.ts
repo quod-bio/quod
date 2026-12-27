@@ -1,27 +1,18 @@
 import { lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, extname, join, sep } from "node:path";
+import { join, sep } from "node:path";
 import { loadCredentials, isToken, saveCredentials, secureUrl, type Credentials } from "../core/credentials.js";
 import { byId, loadCrate } from "../core/crate.js";
+import { assertWithinLimits, isHostedPath, MAX_REQUEST_BYTES, size } from "../core/hosted.js";
+import { hashFile, uploadFiles, type Upload } from "../core/upload.js";
 import { buildCrate } from "./build.js";
 import type { PublishOptions } from "./publish-options.js";
 
-/** The hosted service's cap on the size of one crate. */
-const HOSTED_LIMIT = 50 * 1024 * 1024;
 const NOT_SIGNED_IN = "Not signed in. Run quod-bio login first.";
-
-const UPLOADED =
-  /^(?:ro-crate-metadata\.json|preprint\.json|manuscript\.md|PROMPT\.md|README\.md|croissant\.json|llms\.txt|data\/[^/]+|graphs\/[^/]+\.js|figures\/[^/]+|assets\/(?!quod-|THIRD-PARTY)[^/]+\.(?:png|jpe?g|gif|webp))$/i;
 /** What a build adds for its own page. Never uploaded, and not worth a warning. */
-const PAGE_ONLY = /^(?:index\.html|\.quod-build\.json|\.nojekyll|assets\/.*)$/;
-
-const TYPES: Record<string, string> = {
-  ".json": "application/json", ".js": "text/javascript", ".csv": "text/csv", ".md": "text/markdown",
-  ".txt": "text/plain", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
-};
-
-const size = (bytes: number) =>
-  bytes < 1024 ? `${bytes} B` : bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+const PAGE_ONLY = /^(?:index\.html|\.quod-build\.json|\.nojekyll|assets\/.*|figures\/.*)$/;
+/** Folders read from the crate itself: the build only copies what its page shows. */
+const FROM_SOURCE = ["assets", "figures"];
 
 /** Text from a server, made safe to print. */
 const clean = (text: unknown) => String(text).replace(/\p{Cc}+/gu, " ").slice(0, 500);
@@ -77,30 +68,64 @@ const REASONS: Record<number, string> = {
   400: "the server rejected the crate",
   401: "your session was not accepted; run quod-bio login again",
   403: "not allowed: you can only publish under your own handle",
-  409: "conflict with an existing publication",
-  413: "the crate is larger than the server accepts (50 MB on quod.bio)",
-  429: "publication limit reached (25 on quod.bio)",
+  404: "not found: the upload is unknown, or this server has no direct upload",
+  409: "conflict with an existing publication, or the upload is incomplete or out of date",
+  410: "the upload session expired; publish again",
+  413: "larger than the server accepts (a file, the request or your storage quota)",
+  429: "publication limit reached, or too many unfinished publishes",
 };
+
+interface LocalFile { path: string; abs: string; size: number }
+
+/** Regular files under a folder, as crate paths. Links are never followed. */
+function walk(root: string, folder: string): LocalFile[] {
+  const dir = join(root, folder);
+  if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = `${folder}/${entry.name}`;
+    if (entry.name.startsWith(".")) return [];
+    if (entry.isDirectory()) return walk(root, path);
+    if (!entry.isFile()) {
+      console.error(`warning  ${path} is a link and is not uploaded`);
+      return [];
+    }
+    return [{ path, abs: join(dir, entry.name), size: lstatSync(join(dir, entry.name)).size }];
+  });
+}
+
+/** The base of the server's functions, from a URL naming the base or any publish function. */
+function functionsBase(destination: string): (name: string) => string {
+  const url = new URL(secureUrl(destination, "publish URL"));
+  const base = url.pathname.replace(/\/+$/, "").replace(/\/publish-(?:crate|init|commit)$/, "");
+  return (name) => {
+    url.pathname = `${base}/${name}`;
+    return url.href;
+  };
+}
+
+function refused(status: number, body: any): number {
+  const reason = REASONS[status] ?? (status >= 500 ? "the server is unavailable; try again later" : "unexpected response");
+  const detail = body?.error ? `\n${clean(body.error)}` : "";
+  console.error(`quod-bio: publish failed (HTTP ${status}): ${reason}${detail}`);
+  return 1;
+}
 
 export async function publishQuod(dir: string, options: PublishOptions): Promise<number> {
   let credentials = loadCredentials();
   const refreshing = credentials && refreshSettings(credentials);
   const expiresAt = credentials?.expires_at;
-  // Refresh a minute early, so the token does not run out during the upload.
-  const stale = expiresAt !== undefined && expiresAt <= now() + 60;
   if (!credentials || (expiresAt !== undefined && expiresAt <= now() && !refreshing)) {
     console.error(NOT_SIGNED_IN);
     return 1;
   }
 
   const supabase = process.env.QUOD_SUPABASE_URL?.replace(/\/+$/, "");
-  const override =
-    options.url || process.env.QUOD_PUBLISH_URL || (supabase ? `${supabase}/functions/v1/publish-crate` : undefined);
-  const destination = override || credentials.publish_url;
+  const destination =
+    options.url || process.env.QUOD_PUBLISH_URL || (supabase ? `${supabase}/functions/v1` : credentials.publish_url);
   if (!destination) {
     throw new Error("no publish URL: run quod-bio login again, or pass --url (or set QUOD_PUBLISH_URL)");
   }
-  const target = secureUrl(destination, "publish URL");
+  const endpoint = functionsBase(destination);
 
   // quod.bio only accepts the crate's own slug, so a different one is refused before building or sending.
   const source = loadCrate(dir).crate;
@@ -112,73 +137,145 @@ export async function publishQuod(dir: string, options: PublishOptions): Promise
     );
   }
 
+  // Refused here, before a build copies a file that could never be sent.
+  const own = FROM_SOURCE.flatMap((folder) => walk(dir, folder));
+  assertWithinLimits([...own, ...walk(dir, "data"), ...walk(dir, "graphs")].filter((f) => isHostedPath(f.path)));
+
+  // A repository that is not public may not have chosen an open licence yet.
+  const draft = options.visibility === "private" || options.visibility === "unlisted";
+
   const temp = mkdtempSync(join(tmpdir(), "quod-publish-"));
   try {
     const site = join(temp, "site");
-    if (!(await buildCrate(dir, { out: site, skipCheck: options["skip-check"] }))) return 1;
-
-    const built = readdirSync(site, { recursive: true, encoding: "utf8" })
-      .filter((name) => lstatSync(join(site, name)).isFile())
-      .map((name) => name.split(sep).join("/"))
-      .sort();
-    const files = built.filter((name) => UPLOADED.test(name));
-    for (const name of built) {
-      if (!UPLOADED.test(name) && !PAGE_ONLY.test(name)) console.error(`warning  ${name} is not uploaded to quod.bio`);
+    if (!(await buildCrate(dir, { out: site, skipCheck: options["skip-check"], draft }))) {
+      if (!draft && source && !byId(source).get("./")?.license) console.error("A draft without an open licence can be published with --visibility private or unlisted.");
+      return 1;
     }
+
+    const built: LocalFile[] = readdirSync(site, { recursive: true, encoding: "utf8" })
+      .filter((name) => lstatSync(join(site, name)).isFile())
+      .map((name) => {
+        const path = name.split(sep).join("/");
+        return { path, abs: join(site, name), size: lstatSync(join(site, name)).size };
+      });
+    for (const { path } of built) {
+      if (!isHostedPath(path) && !PAGE_ONLY.test(path)) console.error(`warning  ${path} is not uploaded to quod.bio`);
+    }
+    for (const { path } of own) {
+      if (!isHostedPath(path) && !/\/(?:quod-|THIRD-PARTY)[^/]*$/.test(path)) {
+        console.error(`warning  ${path} is not uploaded to quod.bio`);
+      }
+    }
+    const files = [...built.filter((f) => !FROM_SOURCE.includes(f.path.split("/")[0]!)), ...own]
+      .filter((f) => isHostedPath(f.path))
+      .sort((a, b) => (a.path < b.path ? -1 : 1));
+    assertWithinLimits(files);
 
     const crate = JSON.parse(readFileSync(join(site, "ro-crate-metadata.json"), "utf8"));
     const slug = byId(crate).get("./")?.["quod:slug"] ?? options.slug;
     if (typeof slug !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
       throw new Error(slug === undefined ? "the crate has no quod:slug; pass --slug" : `invalid slug "${slug}": use a-z, 0-9 and single hyphens`);
     }
-
-    const total = files.reduce((sum, name) => sum + lstatSync(join(site, name)).size, 0);
-    if (total > HOSTED_LIMIT) {
-      const message = `the crate is ${size(total)}; quod.bio accepts at most 50 MB`;
-      // A server named by the user may allow more, so let it decide.
-      if (!override) throw new Error(`${message}. For a self-hosted server with a higher limit, pass --url.`);
-      console.error(`warning  ${message}`);
-    }
+    const total = files.reduce((sum, f) => sum + f.size, 0);
 
     if (options["dry-run"]) {
       console.log(
         [
           "dry run: nothing was sent",
-          `target  ${target}`,
-          `handle  ${credentials.handle}`,
-          `slug    ${slug}`,
-          `files   ${files.length}`,
-          `size    ${total} bytes (${size(total)})`,
-          ...files.map((file) => `  ${file}`),
+          `target      ${endpoint("publish-init")}`,
+          `handle      ${credentials.handle}`,
+          `slug        ${slug}`,
+          `visibility  ${options.visibility ?? "unchanged (a new repository is public)"}`,
+          `url         https://quod.bio/${credentials.handle}/${slug}`,
+          `files       ${files.length}`,
+          `size        ${total} bytes (${size(total)})`,
+          ...files.map((f) => `  ${f.path}  ${size(f.size)}`),
         ].join("\n"),
       );
       return 0;
     }
 
-    if (stale && refreshing) credentials = await refresh(credentials, refreshing);
-
-    const form = new FormData();
-    form.append("slug", slug);
-    form.append("handle", credentials.handle);
-    for (const name of files) {
-      const type = TYPES[extname(name).toLowerCase()] ?? "application/octet-stream";
-      form.append(name, new Blob([readFileSync(join(site, name))], { type }), basename(name));
+    const manifest: { path: string; sha256: string; size_bytes: number }[] = [];
+    const byHash = new Map<string, LocalFile>();
+    for (const file of files) {
+      const hashed = await hashFile(file.abs);
+      manifest.push({ path: file.path, sha256: hashed.sha256, size_bytes: hashed.size });
+      byHash.set(hashed.sha256, { ...file, size: hashed.size });
     }
-    const { status, body } = await post(
-      target,
-      { headers: { authorization: `Bearer ${credentials.access_token}` }, body: form },
-      10 * 60_000,
+    const request = JSON.stringify({
+      slug,
+      visibility: options.visibility,
+      handle: credentials.handle,
+      files: manifest,
+      crate_metadata: crate,
+    });
+    if (Buffer.byteLength(request) > MAX_REQUEST_BYTES) {
+      throw new Error(
+        `the file list and ro-crate-metadata.json come to ${size(Buffer.byteLength(request))}; ` +
+          `quod.bio accepts at most ${size(MAX_REQUEST_BYTES)}. Use fewer files or a smaller descriptor.`,
+      );
+    }
+
+    /** POSTs as the signed-in user, refreshing an expired or refused session once. */
+    const call = async (name: string, json: string) => {
+      let refreshed = false;
+      const renew = async () => {
+        refreshed = true;
+        credentials = await refresh(credentials!, refreshSettings(credentials!)!);
+      };
+      // Refresh a minute early, so the token does not run out on the way.
+      if (credentials!.expires_at !== undefined && credentials!.expires_at <= now() + 60 && refreshing) await renew();
+      for (;;) {
+        const result = await post(
+          endpoint(name),
+          { headers: { authorization: `Bearer ${credentials!.access_token}`, "content-type": "application/json" }, body: json },
+          10 * 60_000,
+        );
+        if (result.status !== 401 || refreshed || !refreshing) return result;
+        await renew();
+      }
+    };
+
+    const init = await call("publish-init", request);
+    const { upload_id, next_version, existing_hashes, upload_urls } = init.body ?? {};
+    if (init.status !== 200 || init.body?.ok !== true) return refused(init.status, init.body);
+    if (typeof upload_id !== "string" || !Array.isArray(existing_hashes) || !Array.isArray(upload_urls)) {
+      throw new Error("publish-init sent an unexpected response");
+    }
+
+    const uploads: Upload[] = upload_urls.map((entry: any) => {
+      const file = byHash.get(entry?.sha256);
+      if (!file || typeof entry.signed_url !== "string" || typeof entry.content_type !== "string") {
+        throw new Error("publish-init asked for a file that is not in the crate");
+      }
+      return { path: file.path, abs: file.abs, size: file.size, url: entry.signed_url, contentType: entry.content_type };
+    });
+    const existing = new Set(existing_hashes);
+    const reused = manifest.filter((f) => existing.has(f.sha256)).length;
+    const bytes = uploads.reduce((sum, u) => sum + u.size, 0);
+    const plural = (n: number) => (n === 1 ? "" : "s");
+    console.log(
+      `v${clean(next_version)}: uploading ${uploads.length} new file${plural(uploads.length)} (${size(bytes)}), ` +
+        `reusing ${reused} unchanged file${plural(reused)}`,
     );
+    await uploadFiles(uploads);
 
-    if ((status === 200 || status === 201) && body?.ok === true) {
-      console.log(`published to ${clean(body.url ?? `https://quod.bio/p/${credentials.handle}/${slug}`)}`);
-      console.log(`${status === 201 ? "new publication" : "updated"}, ${size(Number(body.size_bytes ?? total))}`);
-      return 0;
+    const commit = await call("publish-commit", JSON.stringify({ upload_id }));
+    const result = commit.body;
+    if (commit.status !== 200 || result?.ok !== true) return refused(commit.status, result);
+    console.log(`Canonical URL: ${clean(result.url)}`);
+    console.log(`Version URL:   ${clean(result.version_url)}`);
+    console.log(
+      `v${clean(result.version)} · ${clean(result.visibility)} · ` +
+        `${clean(result.uploaded_count)} uploaded, ${clean(result.deduped_count)} deduped`,
+    );
+    if (result.unlisted_url) {
+      console.log(
+        "\nShareable unlisted link (shown once — save it or rotate later in quod.bio/dashboard): " +
+          clean(result.unlisted_url),
+      );
     }
-    const reason = REASONS[status] ?? (status >= 500 ? "the server is unavailable; try again later" : "unexpected response");
-    const detail = body?.error ? `\n${clean(body.error)}` : "";
-    console.error(`quod-bio: publish failed (HTTP ${status}): ${reason}${detail}`);
-    return 1;
+    return 0;
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }

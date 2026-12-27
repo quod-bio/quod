@@ -80,13 +80,19 @@ function writeTwin(csv: string, schema: TableSchema, name: string, target: strin
 
 const scriptSafe = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
 
-export interface BuildOptions { out: string; base?: string; skipCheck?: boolean }
+export interface BuildOptions {
+  out: string;
+  base?: string;
+  skipCheck?: boolean;
+  /** Accept a crate that has no open licence yet. */
+  draft?: boolean;
+}
 
 /** Returns false when the crate fails validation. */
-export async function buildCrate(dir: string, { out, base = "/", skipCheck }: BuildOptions): Promise<boolean> {
+export async function buildCrate(dir: string, { out, base = "/", skipCheck, draft }: BuildOptions): Promise<boolean> {
   const loaded = loadCrate(dir);
   if (!skipCheck) {
-    const report = validateCrate(loaded);
+    const report = validateCrate(loaded, { draft });
     if (!report.ok) {
       printReport(report);
       return false;

@@ -128,7 +128,7 @@ export function compileLlmsTxt(crate: any, schemas: Schemas, manuscript?: string
     "",
     `> ${oneLine(root["quod:headlineFinding"])}`,
     "",
-    `- Licence: ${root.license?.["@id"]}`,
+    `- Licence: ${root.license?.["@id"] ?? "not chosen"}`,
     `- Attribution: ${oneLine(root["quod:attribution"])}`,
     `- Authors: ${authorNames(crate).join(", ")}`,
     "",
