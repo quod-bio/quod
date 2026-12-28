@@ -1,0 +1,29 @@
+# Conformance: types
+
+> Synthetic data that tests one part of the standard.
+
+- Licence: https://creativecommons.org/licenses/by/4.0/
+- Attribution: Quod conformance suite, types (CC BY 4.0).
+- Authors: Test Author
+
+## Metadata
+
+- [RO-Crate](ro-crate-metadata.json): provenance, sources and licences
+- [Croissant](croissant.json): machine-readable description of the tables
+
+## Tables
+
+### types
+
+[data/types.parquet](data/types.parquet) (Parquet, 3 rows, 2815 bytes)
+
+- text (string): The text.
+- category (string): The category.
+- small (integer): The small.
+- unsigned (integer): The unsigned.
+- big (integer): The largest exact integers.
+- single (number): The single.
+- double (number): The double.
+- decimal (number): The decimal.
+- whole (number): Integers read as numbers.
+- flag (boolean): The flag.

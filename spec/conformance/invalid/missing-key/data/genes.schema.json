@@ -1,0 +1,21 @@
+{
+  "fields": [
+    {
+      "name": "gene",
+      "type": "string",
+      "description": "Gene symbol."
+    },
+    {
+      "name": "count",
+      "type": "integer",
+      "description": "Reads."
+    },
+    {
+      "name": "score",
+      "type": "number",
+      "description": "Effect size.",
+      "unit": "log2 fold change"
+    }
+  ],
+  "primaryKey": "gene"
+}

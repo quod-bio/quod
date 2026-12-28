@@ -1,0 +1,215 @@
+{
+  "@context": {
+    "@language": "en",
+    "@vocab": "https://schema.org/",
+    "citeAs": "cr:citeAs",
+    "column": "cr:column",
+    "conformsTo": "dct:conformsTo",
+    "cr": "http://mlcommons.org/croissant/",
+    "data": {
+      "@id": "cr:data",
+      "@type": "@json"
+    },
+    "dataType": {
+      "@id": "cr:dataType",
+      "@type": "@vocab"
+    },
+    "dct": "http://purl.org/dc/terms/",
+    "equivalentProperty": "cr:equivalentProperty",
+    "examples": {
+      "@id": "cr:examples",
+      "@type": "@json"
+    },
+    "extract": "cr:extract",
+    "field": "cr:field",
+    "fileObject": "cr:fileObject",
+    "fileProperty": "cr:fileProperty",
+    "fileSet": "cr:fileSet",
+    "format": "cr:format",
+    "includes": "cr:includes",
+    "isLiveDataset": "cr:isLiveDataset",
+    "jsonPath": "cr:jsonPath",
+    "key": "cr:key",
+    "md5": "cr:md5",
+    "parentField": "cr:parentField",
+    "path": "cr:path",
+    "rai": "http://mlcommons.org/croissant/RAI/",
+    "recordSet": "cr:recordSet",
+    "references": "cr:references",
+    "regex": "cr:regex",
+    "repeated": "cr:repeated",
+    "replace": "cr:replace",
+    "samplingRate": "cr:samplingRate",
+    "sc": "https://schema.org/",
+    "separator": "cr:separator",
+    "source": "cr:source",
+    "subField": "cr:subField",
+    "transform": "cr:transform"
+  },
+  "@type": "sc:Dataset",
+  "conformsTo": "http://mlcommons.org/croissant/1.0",
+  "name": "Conformance: mixed",
+  "description": "A CSV and a Parquet table side by side, and a graph that reads some columns of each.",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "citeAs": "Quod conformance suite, mixed (CC BY 4.0).",
+  "creator": [
+    {
+      "@type": "sc:Person",
+      "name": "Test Author"
+    }
+  ],
+  "datePublished": "2026-01-01",
+  "distribution": [
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/sites.csv",
+      "name": "data/sites.csv",
+      "contentUrl": "data/sites.csv",
+      "encodingFormat": "text/csv",
+      "sha256": "83c0d4f2747ea9ddf7a50eed5c6c47d3d107d618e811de6f6d824d53597062de"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/sites.json",
+      "name": "data/sites.json",
+      "contentUrl": "data/sites.json",
+      "encodingFormat": "application/json",
+      "sha256": "6cce47e8b297a251166e728b2e5a983d12529d5d9663cf52d627d2f7a560c433"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/sites.schema.json",
+      "name": "data/sites.schema.json",
+      "contentUrl": "data/sites.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "c82c131e93ec27850d3fc4ddbb7f2b5768b65332fb4652c2e592edf0a516d616"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/genes.parquet",
+      "name": "data/genes.parquet",
+      "contentUrl": "data/genes.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "ba5ee3c987d97bb5bee74cd5aeb749b62b4d7ea71a981ce9367acaf12093f854"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/genes.schema.json",
+      "name": "data/genes.schema.json",
+      "contentUrl": "data/genes.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "54cb864a8abf282a3e6043cc45bde82b2651d8ae239ff660543277111b80ac1c"
+    }
+  ],
+  "recordSet": [
+    {
+      "@type": "cr:RecordSet",
+      "@id": "sites",
+      "name": "sites",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "sites/gene",
+          "name": "sites/gene",
+          "description": "The gene.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "data/sites.csv"
+            },
+            "extract": {
+              "column": "gene"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "sites/position",
+          "name": "sites/position",
+          "description": "The position.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "data/sites.csv"
+            },
+            "extract": {
+              "column": "position"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "sites/note",
+          "name": "sites/note",
+          "description": "The note.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "data/sites.csv"
+            },
+            "extract": {
+              "column": "note"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "genes",
+      "name": "genes",
+      "key": [
+        {
+          "@id": "genes/gene"
+        }
+      ],
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "genes/gene",
+          "name": "genes/gene",
+          "description": "Gene symbol.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "data/genes.parquet"
+            },
+            "extract": {
+              "column": "gene"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "genes/count",
+          "name": "genes/count",
+          "description": "Reads.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "data/genes.parquet"
+            },
+            "extract": {
+              "column": "count"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "genes/score",
+          "name": "genes/score",
+          "description": "Effect size.",
+          "dataType": "sc:Float",
+          "source": {
+            "fileObject": {
+              "@id": "data/genes.parquet"
+            },
+            "extract": {
+              "column": "score"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

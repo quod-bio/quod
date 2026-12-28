@@ -1,0 +1,31 @@
+# Conformance: dates
+
+> Synthetic data that tests one part of the standard.
+
+- Licence: https://creativecommons.org/licenses/by/4.0/
+- Attribution: Quod conformance suite, dates (CC BY 4.0).
+- Authors: Test Author
+
+## Metadata
+
+- [RO-Crate](ro-crate-metadata.json): provenance, sources and licences
+- [Croissant](croissant.json): machine-readable description of the tables
+
+## Tables
+
+### visits
+
+[data/visits.csv](data/visits.csv)
+
+- day (date): The day.
+- seen (datetime): The seen.
+
+### samples
+
+[data/samples.parquet](data/samples.parquet) (Parquet, 3 rows, 1206 bytes)
+
+- day (date): The day.
+- seconds (datetime): The seconds.
+- micros (datetime): The micros.
+- local (datetime): Without a time zone.
+- nanos (datetime): The nanos.

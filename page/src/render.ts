@@ -1,10 +1,12 @@
+import { externalFormat, type TableFormat } from "../../cli/src/core/crate.js";
+import type { TableSchema } from "../../cli/src/core/csv.js";
 import { Anchors, type Manuscript } from "../../cli/src/core/manuscript.js";
 import { httpUrl, html, type Markup, raw, scriptJson } from "./html.js";
 import { faviconUrl, icon, quodMark } from "./icons.js";
 import { renderManuscript } from "./manuscript.js";
 import { CHAT_LINKS, type ChatText } from "./prompt.js";
 import { contentsAside, type Jump, type TocEntry, type TocGroup } from "./toc.js";
-import type { DataFile, FullDataFile, Graph, Overview, Preprint, Section, Table } from "./types.js";
+import type { DataFile, ExternalTable, FullDataFile, Graph, Overview, Preprint, Section, Table } from "./types.js";
 
 export type PageModel = {
   slug: string;
@@ -28,7 +30,10 @@ export type PageModel = {
   graphs: Graph[];
   tables: Table[];
   files: DataFile[];
+  /** Full datasets hosted elsewhere, without a schema here. */
   fullData: FullDataFile[];
+  /** Those with one. Graphs cannot read them; the Data view says what they hold and how to load them. */
+  external: ExternalTable[];
   prompt: string;
   chat: ChatText;
 };
@@ -149,6 +154,8 @@ function preprintBody({ assets }: PageModel, preprint: Preprint): { article: Mar
   return { article, contents };
 }
 
+const columnList = ({ fields }: TableSchema) => fields.map(({ name, unit }) => (unit ? `${name} (${unit})` : name)).join(", ");
+
 /**
  * What a reader without JavaScript (curl, a crawler, an LLM) needs and the rest of the page does not say:
  * the headline finding, a short inventory of the tables with their schemas, and the machine-readable files.
@@ -156,17 +163,23 @@ function preprintBody({ assets }: PageModel, preprint: Preprint): { article: Mar
  * article. page.js removes the whole block, and CSS hides it before then. Without a preprint the
  * overview header already states the finding.
  */
-function staticSummary({ preprint, manuscript, description, tables }: PageModel): Markup {
+function staticSummary({ preprint, manuscript, description, tables, external: remote }: PageModel): Markup {
   const ownAbstract = preprint?.sections.some((node) => /^abstract$/i.test(node.heading.trim()));
   return html`
 <div id="quod-static" class="q-static">
   ${preprint || manuscript ? html`<p><strong>${description}</strong></p>` : null}
   ${preprint && ownAbstract ? html`<section><h2>Abstract</h2><p>${preprint.abstract}</p></section>` : null}
   ${tables.length ? html`<section><h2>Tables</h2>
-  ${tables.map(({ name, description: about, csv, schemaPath, schema }) => html`<section><h3>${name}</h3>
+  ${tables.map(({ name, description: about, format, file, schemaPath, schema }) => html`<section><h3>${name}</h3>
     ${about ? html`<p>${about}</p>` : null}
-    <p>Columns: ${schema.fields.map(({ name: column, unit }) => (unit ? `${column} (${unit})` : column)).join(", ")}</p>
-    <p><a href="${csv.path}">${name}.csv</a> · <a href="${schemaPath}">${name}.schema.json</a></p>
+    <p>Columns: ${columnList(schema)}</p>
+    <p><a href="${file.path}">${name}.${format}</a> · <a href="${schemaPath}">${name}.schema.json</a></p>
+  </section>`)}
+  </section>` : null}
+  ${remote.length ? html`<section><h2>External tables</h2>
+  ${remote.map(({ tableName, url, schemaPath, columns }) => html`<section><h3>${tableName}</h3>
+    <p>Columns: ${columnList(columns)}</p>
+    <p><a href="${url}">${url}</a> · <a href="${schemaPath}">${tableName}.schema.json</a></p>
   </section>`)}
   </section>` : null}
   <p>Machine-readable: <a href="ro-crate-metadata.json">ro-crate-metadata.json</a> · <a href="croissant.json">croissant.json</a> · <a href="llms.txt">llms.txt</a></p>
@@ -244,7 +257,7 @@ function graphPart(model: PageModel, graph: Graph, figure?: { number: number; ca
   const { id, title, subtitle, caption, source, kind, tables: tableNames, files: fileKeys } = graph;
   const tool = (action: string, label: string, content: Markup | string) => html`<button type="button" class="q-tool${typeof content === "string" ? " q-tool--text q-mono" : ""}" data-action="${action}" aria-label="${label}" title="${label}" disabled>${content}</button>`;
   const inputs = [
-    ...model.tables.filter(({ name }) => tableNames.includes(name)).map(({ name, csv, schemaPath }) => html`<a class="q-file" href="${csv.path}" download>${name}.csv</a> (<a href="${schemaPath}">schema</a>)`),
+    ...model.tables.filter(({ name }) => tableNames.includes(name)).map(({ name, format, file, schemaPath }) => html`<a class="q-file" href="${file.path}" download>${name}.${format}</a> (<a href="${schemaPath}">schema</a>)`),
     ...model.files.filter(({ key }) => fileKeys.includes(key)).map(({ path }) => html`<a class="q-file" href="${path}" download>${path.split("/").at(-1)}</a>`),
   ];
   const heading = raw(figure ? "p" : "h2");
@@ -274,26 +287,73 @@ const visualiseFrame = (model: PageModel, graphs: Graph[]) => html`
 
 const downloadButton = (path: string, name: string) => html`<a class="q-tool" href="${path}" download aria-label="Download ${name}" title="Download ${name}">${icon("download", 15)}</a>`;
 
-function tableRow({ name, description, csv, json, rows, schema }: Table): Markup {
+const FORMAT_NAMES: Record<TableFormat, string> = { csv: "CSV", parquet: "Parquet" };
+
+/** The files a table can be downloaded as. */
+const downloads = ({ format, file, json }: Table): { label: string; path: string; size: number }[] =>
+  [{ label: FORMAT_NAMES[format], ...file }, ...(json ? [{ label: "JSON", ...json }] : [])];
+
+function fieldTable(name: string, schema: TableSchema): Markup {
   const key = [schema.primaryKey ?? []].flat();
+  return html`<div class="q-scroll" tabindex="0" role="region" aria-label="Fields of ${name}"><table class="q-fields">
+        <thead><tr><th scope="col">Field</th><th scope="col">Description</th></tr></thead>
+        <tbody>${schema.fields.map((field) => html`<tr><td><span class="q-mono">${field.name}</span><span class="q-fields__type">${[field.type, field.unit, key.includes(field.name) ? "key" : null].filter(Boolean).join(" · ")}</span></td><td>${field.description}</td></tr>`)}</tbody>
+      </table></div>`;
+}
+
+function tableRow(table: Table): Markup {
+  const { name, description, rows, schema } = table;
   return html`
 <li class="q-row" id="t-${name}">
   <details class="q-row__main"><summary>${icon("chevron-right", 14)}<span class="q-row__name">${name}</span></summary>
     <div class="q-row__body">
       <p class="q-row__stats q-mono">${count(rows, "row")} · ${count(schema.fields.length, "column")}</p>
       ${description ? html`<p class="q-note">${description}</p>` : null}
-      <div class="q-scroll" tabindex="0" role="region" aria-label="Fields of ${name}"><table class="q-fields">
-        <thead><tr><th scope="col">Field</th><th scope="col">Description</th></tr></thead>
-        <tbody>${schema.fields.map((field) => html`<tr><td><span class="q-mono">${field.name}</span><span class="q-fields__type">${[field.type, field.unit, key.includes(field.name) ? "key" : null].filter(Boolean).join(" · ")}</span></td><td>${field.description}</td></tr>`)}</tbody>
-      </table></div>
+      ${fieldTable(name, schema)}
     </div>
   </details>
   <details class="q-menu"><summary class="q-tool" aria-label="Download ${name}" title="Download ${name}">${icon("download", 15)}</summary>
-    <div class="q-menu__list">${[["CSV", csv], ["JSON", json]].map(([label, file]) => {
-      const { path, size } = file as Table["csv"];
-      return html`<a href="${path}" download><span>${label as string}</span><span class="q-muted">${fileSize(size)}</span></a>`;
-    })}</div>
+    <div class="q-menu__list">${downloads(table).map(({ label, path, size }) => html`<a href="${path}" download><span>${label}</span><span class="q-muted">${fileSize(size)}</span></a>`)}</div>
   </details>
+</li>`;
+}
+
+/** Code to copy, with what it is for. */
+const snippet = (id: string, label: string, code: Markup | string) => html`
+<div class="q-code"><div class="q-code__bar"><span class="q-mono">${label}</span>${copyButton(`#${id}`, `Copy ${label} code`, "q-tool q-tool--small", true)}</div><pre id="${id}" tabindex="0">${code}</pre></div>`;
+
+/** A table hosted elsewhere: its checked schema, its size and checksum, and how to load it. Nothing is fetched. */
+function externalRow(table: ExternalTable, canonicalUrl: string | null): Markup {
+  const { tableName, name, url, contentSize, sha256, license, rowCount, schemaPath, columns } = table;
+  const format = externalFormat(table);
+  const rows = rowCount === undefined ? null : count(rowCount, "row");
+  const host = new URL(url).host;
+  const fact = (label: string, value: Markup | string) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  // The page's own address replaces the one here once a browser knows it.
+  const python = html`import quod_bio
+
+q = quod_bio.open("<span data-page-url>${canonicalUrl ? new URL(canonicalUrl).href : "."}</span>")
+table = q.tables["${tableName}"]`;
+  const duckdb = `SELECT * FROM ${format === "parquet" ? "read_parquet" : "read_csv"}('${url.replaceAll("'", "''")}') LIMIT 100;`;
+  return html`
+<li class="q-row" id="t-${tableName}">
+  <details class="q-row__main"><summary>${icon("chevron-right", 14)}<span class="q-row__name">${tableName}</span><span class="q-row__meta q-mono">External ${FORMAT_NAMES[format]} · ${rows ? `${rows} · ` : ""}${fileSize(contentSize)}</span></summary>
+    <div class="q-row__body">
+      <p class="q-row__stats q-mono">${rows ? `${rows} · ` : ""}${count(columns.fields.length, "column")}</p>
+      <p class="q-note">Hosted at ${host}, not on this page. Its columns are described here:</p>
+      ${fieldTable(tableName, columns)}
+      <dl class="q-ext__facts">
+        ${fact("File", external(url, html`${icon("external-link", 12)}<span>${name}</span>`, "q-file"))}
+        ${fact("Size", html`<span class="q-mono">${contentSize.toLocaleString("en-US")} bytes</span>`)}
+        ${fact("SHA-256", html`<code class="q-mono">${sha256}</code>`)}
+        ${fact("Licence", licenceName(license))}
+        ${fact("Schema", html`<a class="q-file" href="${schemaPath}" download>${tableName}.schema.json</a>`)}
+      </dl>
+      ${snippet(`t-${tableName}-py`, "Python", python)}
+      ${snippet(`t-${tableName}-sql`, "DuckDB", duckdb)}
+    </div>
+  </details>
+  <a class="q-tool" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Download ${tableName} from ${host}" title="Download ${tableName} from ${host}">${icon("download", 15)}</a>
 </li>`;
 }
 
@@ -328,7 +388,8 @@ function columnCard(column: Column, about: string, key: boolean): Markup {
 }
 
 /** A table with its statistics, first rows and downloads, all in the HTML: no script is needed. */
-function tableSection({ name, description, csv, json, schemaPath, rows, schema, summary }: Table): Markup {
+function tableSection(table: Table): Markup {
+  const { name, description, schemaPath, rows, schema, summary } = table;
   const key = [schema.primaryKey ?? []].flat();
   const { columns, preview } = summary!;
   const link = (label: string, path: string, size?: number) =>
@@ -346,7 +407,7 @@ function tableSection({ name, description, csv, json, schemaPath, rows, schema, 
       <tbody>${preview.map((row) => html`<tr>${row.map((value) => (value === null ? html`<td class="q-null">—</td>` : html`<td>${short(value, 120)}</td>`))}</tr>`)}</tbody>
     </table></div>
   </div>` : null}
-  <p class="q-table__files">${link("CSV", csv.path, csv.size)}${link("JSON", json.path, json.size)}${link("Schema", schemaPath)}</p>
+  <p class="q-table__files">${downloads(table).map(({ label, path, size }) => link(label, path, size))}${link("Schema", schemaPath)}</p>
 </article>`;
 }
 
@@ -378,13 +439,13 @@ function fullDataRow(files: FullDataFile[]): Markup {
 }
 
 function dataFrame(model: PageModel, crateSize: number): Markup {
-  const { preprint, manuscript, graphs, tables, files, fullData, prompt, attribution } = model;
+  const { preprint, manuscript, graphs, tables, files, fullData, external: remote, prompt, attribution } = model;
   const paper = Boolean(preprint || manuscript);
   const cards = graphs.length === 0;
   return html`
 <section class="q-frame q-data" id="data" aria-labelledby="data-title">
   <header class="q-data__head"><h2 class="q-data__title" id="data-title" tabindex="-1">Data</h2>
-    <p class="q-note">Download each table as CSV or JSON, or discuss the ${paper ? "paper" : "dataset"} with an AI assistant.</p></header>
+    <p class="q-note">Download each table${tables.every(({ format }) => format === "csv") ? " as CSV or JSON" : ""}, or discuss the ${paper ? "paper" : "dataset"} with an AI assistant.</p></header>
   <section class="q-data__sec" aria-labelledby="cite-h">
     <div class="q-data__bar"><h3 id="cite-h">Citation</h3>${copyButton("#citation", "Copy citation", "q-btn q-btn--ghost")}</div>
     <p class="q-cite" id="citation">${preprint ? citation(preprint) : attribution}</p>
@@ -394,6 +455,7 @@ function dataFrame(model: PageModel, crateSize: number): Markup {
     ${cards ? tables.map(tableSection) : null}
     <ul class="q-rows">
       ${cards ? null : tables.map(tableRow)}
+      ${remote.map((table) => externalRow(table, model.canonicalUrl))}
       ${files.map(({ name, path, size }) => fileRow(name, path, size))}
       ${fileRow("Package metadata (RO-Crate)", "ro-crate-metadata.json", crateSize)}
       ${fullData.length ? fullDataRow(fullData) : null}
@@ -429,17 +491,24 @@ export function renderPage(model: PageModel, crateSize: number): string {
   const title = preprint?.title ?? dataset.name;
   const views = viewsOf(model);
   const home = `#${views[0]![0]}`;
-  const tablePath = new Map(tables.map((table) => [table.name, table.json.path]));
+  /** Where the page finds the rows a graph asks for: a CSV's JSON twin, or the Parquet file and how to read it. */
+  const tableInput = (name: string, wanted?: string[]) => {
+    const { format, file, json, schema } = tables.find((table) => table.name === name)!;
+    const fields = schema.fields.filter((field) => !wanted || wanted.includes(field.name));
+    return format === "parquet"
+      ? { format, ...file, fields: fields.map(({ name: column, type }) => ({ name: column, type })) }
+      : { format, path: json!.path, ...(wanted ? { columns: fields.map((field) => field.name) } : {}) };
+  };
   const filePath = new Map(files.map((file) => [file.key, file.path]));
   const config = {
     slug,
     doi,
     chat,
-    graphs: graphs.map(({ id, title, path, tables: names, files: keys }) => ({
+    graphs: graphs.map(({ id, title, path, tables: names, files: keys, tableColumns }) => ({
       id,
       title,
       path,
-      tables: Object.fromEntries(names.map((name) => [name, tablePath.get(name)])),
+      tables: Object.fromEntries(names.map((name) => [name, tableInput(name, tableColumns && Object.hasOwn(tableColumns, name) ? tableColumns[name] : undefined)])),
       files: Object.fromEntries(keys.map((key) => [key, filePath.get(key)])),
     })),
   };
@@ -466,7 +535,7 @@ export function renderPage(model: PageModel, crateSize: number): string {
         ...rest.map(({ id, title: label }) => ({ label, href: `#g-${id}` })),
       ],
     },
-    { label: "Data tables", links: tables.map(({ name }) => ({ label: name, href: `#t-${name}` })) },
+    { label: "Data tables", links: [...tables.map(({ name }) => name), ...model.external.map(({ tableName }) => tableName)].map((name) => ({ label: name, href: `#t-${name}` })) },
     {
       label: "Machine-readable files",
       links: [["RO-Crate", "ro-crate-metadata.json"], ["Croissant", "croissant.json"], ["llms.txt", "llms.txt"]]

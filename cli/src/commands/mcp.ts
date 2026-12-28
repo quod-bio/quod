@@ -5,9 +5,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import pkg from "../../../package.json" with { type: "json" };
 import { authorNames, doiFromIdentifier, tableNames } from "../core/compilers.js";
-import { byId, entities, loadCrate, type LoadedCrate } from "../core/crate.js";
-import { castValue, readTable, schemaProblems, type Row, type TableSchema, type Value } from "../core/csv.js";
+import {
+  byId, entities, externalFormat, externalTables, fullData, loadCrate, localTables, type CrateFile, type ExternalTable, type LoadedCrate,
+  type TableFormat,
+} from "../core/crate.js";
+import { castValue, readTable, schemaProblems, type Field, type Row, type TableSchema, type Value } from "../core/csv.js";
 import { MANUSCRIPT, parseManuscript, sectionSource } from "../core/manuscript.js";
+import { excludes, parquetFooter, parquetRowCount, readParquet } from "../core/parquet.js";
 import { MAX_DISTINCT, summarizeRows } from "../core/summary.js";
 import { checkCrate } from "../core/validate.js";
 
@@ -22,18 +26,65 @@ function open(dir: string): LoadedCrate {
   return loaded;
 }
 
-/** `keys: false` skips the primaryKey check, which holds every key in memory. */
-function table(loaded: LoadedCrate, name: string, { keys = true } = {}) {
-  const file = (path: string) => loaded.data.find((f) => f.path === path);
-  const csv = file(`data/${name}.csv`);
-  const schemaFile = file(`data/${name}.schema.json`);
-  if (!csv || !schemaFile || !tableNames(loaded.crate).includes(name)) {
-    throw new Error(`unknown table "${name}"; tables: ${tableNames(loaded.crate).join(", ")}`);
-  }
-  const schema: TableSchema = JSON.parse(readFileSync(schemaFile.abs, "utf8"));
+interface OpenTable { schema: TableSchema; file: CrateFile; format: TableFormat }
+
+function readSchema(loaded: LoadedCrate, path: string): TableSchema {
+  const file = loaded.data.find((f) => f.path === path);
+  if (!file) throw new Error(`${path} is missing`);
+  const schema: TableSchema = JSON.parse(readFileSync(file.abs, "utf8"));
   const problems = schemaProblems(schema);
-  if (problems.length > 0) throw new Error(`data/${name}.schema.json: ${problems.join("; ")}`);
-  return { schema, rows: readTable(csv.abs, keys ? schema : { ...schema, primaryKey: undefined }, csv.path) };
+  if (problems.length > 0) throw new Error(`${path}: ${problems.join("; ")}`);
+  return schema;
+}
+
+function table(loaded: LoadedCrate, name: string): OpenTable {
+  const found = localTables(loaded.crate).find((t) => t.name === name);
+  const file = loaded.data.find((f) => f.path === found?.path);
+  if (!found || !file) {
+    const names = [...tableNames(loaded.crate), ...externalTables(loaded.crate).map((t) => `${t.tableName} (external)`)];
+    throw new Error(`unknown table "${name}"; tables: ${names.join(", ")}`);
+  }
+  return { schema: readSchema(loaded, `data/${name}.schema.json`), file, format: found.format };
+}
+
+/** Every row, or of a Parquet table only the columns asked for. The primaryKey check holds every key in memory. */
+function allRows({ schema, file, format }: OpenTable, { keys = false, columns }: { keys?: boolean; columns?: string[] } = {}): Iterable<Row> {
+  if (format === "parquet") return readParquet(file.abs, schema, file.path, undefined, { columns, keys });
+  return readTable(file.abs, keys ? schema : { ...schema, primaryKey: undefined }, file.path);
+}
+
+const describeColumns = ({ fields }: TableSchema) =>
+  fields.map(({ name, type, unit, description }) => ({ name, type, unit: unit ?? null, description }));
+const primaryKey = ({ primaryKey: key }: TableSchema) => (key === undefined ? null : [key].flat());
+
+/** What is known of an external table without fetching it. */
+function describeExternal(loaded: LoadedCrate, entry: ExternalTable) {
+  const schema = readSchema(loaded, entry.schema);
+  return {
+    name: entry.tableName,
+    location: "external",
+    format: externalFormat(entry),
+    row_count: entry.rowCount ?? null,
+    primary_key: primaryKey(schema),
+    columns: describeColumns(schema),
+    content_size: entry.contentSize,
+    sha256: entry.sha256,
+    url: entry.url,
+    encoding_format: entry.encodingFormat,
+    license: entry.license,
+  };
+}
+
+/** The answer to a question about an external table's rows: how to get them. This server never does. */
+function pointer(loaded: LoadedCrate, name: string): object | undefined {
+  const entry = externalTables(loaded.crate).find((t) => t.tableName === name);
+  if (!entry || tableNames(loaded.crate).includes(name)) return undefined;
+  return {
+    table: name,
+    ...describeExternal(loaded, entry),
+    message: `"${name}" is hosted elsewhere and this server works offline, so it has no rows to read. Load it with the snippet, or download url and verify it against sha256.`,
+    snippet: `import quod_bio\n\nq = quod_bio.open(${JSON.stringify(loaded.dir)})\ntable = q.tables[${JSON.stringify(name)}]`,
+  };
 }
 
 const doiOf = ({ crate, preprint }: LoadedCrate): string | undefined =>
@@ -78,6 +129,11 @@ function inspectCrate(dir: string) {
     files: entities(crate)
       .filter((e) => e["quod:fileKey"] !== undefined)
       .map((e) => ({ path: e["@id"], key: e["quod:fileKey"], name: e.name, encoding_format: e.encodingFormat })),
+    full_data: fullData(crate).map((e) => ({
+      name: e.name, url: e.url, content_size: e.contentSize, sha256: e.sha256, license: e.license,
+      ...(e.encodingFormat === undefined ? {} : { encoding_format: e.encodingFormat }),
+      ...(e.tableName === undefined ? {} : { table: e.tableName, schema: e.schema, row_count: e.rowCount ?? null }),
+    })),
     graphs: loaded.graphs.map((g) => {
       const e = byId(crate).get(g.path) ?? {};
       return { path: g.path, title: e.name, subtitle: e["quod:subtitle"], inputs: e["quod:inputs"] };
@@ -88,17 +144,19 @@ function inspectCrate(dir: string) {
 function listTables(dir: string) {
   const loaded = open(dir);
   return {
-    tables: tableNames(loaded.crate).map((name) => {
-      const { schema, rows } = table(loaded, name);
-      let count = 0;
-      for (const _ of rows) count++;
-      return {
-        name,
-        row_count: count,
-        primary_key: schema.primaryKey === undefined ? null : [schema.primaryKey].flat(),
-        columns: schema.fields.map(({ name, type, unit, description }) => ({ name, type, unit: unit ?? null, description })),
-      };
-    }),
+    tables: [
+      ...tableNames(loaded.crate).map((name) => {
+        const open = table(loaded, name);
+        let count = 0;
+        if (open.format === "parquet") count = parquetRowCount(open.file.abs, open.file.path);
+        else for (const _ of allRows(open, { keys: true })) count++;
+        return {
+          name, location: "local", format: open.format, row_count: count,
+          primary_key: primaryKey(open.schema), columns: describeColumns(open.schema),
+        };
+      }),
+      ...externalTables(loaded.crate).map((entry) => describeExternal(loaded, entry)),
+    ],
   };
 }
 
@@ -108,21 +166,74 @@ function integer(value: unknown, fallback: number, minimum: number, label: strin
   return value as number;
 }
 
-function queryTable(dir: string, args: any) {
-  const { schema, rows } = table(open(dir), String(args.table));
-  const field = (name: unknown) => {
-    const found = schema.fields.find((f) => f.name === name);
-    if (!found) throw new Error(`unknown column "${name}"; columns: ${schema.fields.map((f) => f.name).join(", ")}`);
-    return found;
+function fieldOf({ fields }: TableSchema, name: unknown): Field {
+  const found = fields.find((f) => f.name === name);
+  if (!found) throw new Error(`unknown column "${name}"; columns: ${fields.map((f) => f.name).join(", ")}`);
+  return found;
+}
+
+function columnNames(schema: TableSchema, columns: unknown): string[] {
+  if (!(Array.isArray(columns) && columns.length > 0)) throw new Error("columns must be a non-empty array of column names");
+  return columns.map((name) => fieldOf(schema, name).name);
+}
+
+interface Filter { field: Field; matches: (row: Row) => boolean; equals?: Value }
+
+/**
+ * The rows of `offset` to `offset + limit` that match, and the counts, from as little of a Parquet file as will do:
+ * the filter column of the row groups its statistics cannot rule out, then the wanted columns of the matching rows.
+ */
+function queryParquet({ schema, file }: OpenTable, columns: string[], filter: Filter | undefined, offset: number, limit: number) {
+  const metadata = parquetFooter(file.abs, file.path);
+  const read = (options: object) => readParquet(file.abs, schema, file.path, undefined, { metadata, keys: false, ...options });
+  const total = Number(metadata.num_rows);
+  if (!filter) return { total, matched: total, rows: read({ columns, start: offset, end: offset + limit }) };
+
+  const { field, matches, equals } = filter;
+  const index = schema.fields.indexOf(field);
+  const wanted: number[] = [];
+  let matched = 0;
+  let start = 0;
+  const groups: { start: number; end: number }[] = [];
+  for (const group of metadata.row_groups) {
+    const end = start + Number(group.num_rows);
+    groups.push({ start, end });
+    if (!("equals" in filter && excludes(group.columns[index]?.meta_data?.statistics, field, equals))) {
+      let at = start;
+      for (const row of read({ columns: [field.name], start, end })) {
+        if (matches(row) && matched++ >= offset && wanted.length < limit) wanted.push(at);
+        at++;
+      }
+    }
+    start = end;
+  }
+  const rows = function* () {
+    let next = 0;
+    for (const group of groups) {
+      const first = next;
+      while (next < wanted.length && wanted[next]! < group.end) next++;
+      if (next === first) continue;
+      const picked = new Set(wanted.slice(first, next));
+      let at = wanted[first]!;
+      for (const row of read({ columns, start: at, end: wanted[next - 1]! + 1 })) if (picked.has(at++)) yield row;
+    }
   };
+  return { total, matched, rows: rows() };
+}
+
+function queryTable(dir: string, args: any) {
+  const loaded = open(dir);
+  const external = pointer(loaded, String(args.table));
+  if (external) return external;
+  const opened = table(loaded, String(args.table));
+  const { schema } = opened;
+  const field = (name: unknown) => fieldOf(schema, name);
   const limit = Math.min(integer(args.limit, DEFAULT_LIMIT, 1, "limit"), MAX_LIMIT);
   const offset = integer(args.offset, 0, 0, "offset");
-  if (args.columns !== undefined && !(Array.isArray(args.columns) && args.columns.length > 0)) {
-    throw new Error("columns must be a non-empty array of column names");
-  }
-  const columns: string[] = args.columns?.map((name: unknown) => field(name).name) ?? schema.fields.map((f) => f.name);
+  const columns = args.columns === undefined ? schema.fields.map((f) => f.name) : columnNames(schema, args.columns);
 
   let matches: (row: Row) => boolean = () => true;
+  let filter: Filter | undefined;
   if (args.filter !== undefined) {
     const { column, equals, contains } = args.filter;
     const found = field(column);
@@ -131,9 +242,11 @@ function queryTable(dir: string, args: any) {
     if (equals !== undefined) {
       const wanted: Value | undefined = typeof equals === "string" && type !== "string" ? castValue(equals, found) : equals;
       matches = (row) => row[name] === wanted;
+      filter = { field: found, matches, equals: wanted };
     } else {
       const needle = String(contains).toLowerCase();
       matches = (row) => row[name] !== null && String(row[name]).toLowerCase().includes(needle);
+      filter = { field: found, matches };
     }
   }
 
@@ -142,15 +255,26 @@ function queryTable(dir: string, args: any) {
   let matched = 0;
   let bytes = 2; // the enclosing []
   let truncated = false;
-  for (const row of rows) {
-    total++;
-    if (!matches(row)) continue;
-    if (matched++ < offset || page.length >= limit || truncated) continue;
+  /** Adds a row to the page, or marks the page as full. */
+  const add = (row: Row) => {
     const picked = Object.fromEntries(columns.map((c) => [c, row[c]!]));
     bytes += Buffer.byteLength(JSON.stringify(picked)) + (page.length > 0 ? 1 : 0);
     // The first row always goes in, however big, so paging by next_offset always advances.
     if (page.length > 0 && bytes > MAX_ROW_BYTES) truncated = true;
     else page.push(picked);
+  };
+  if (opened.format === "parquet") {
+    const found = queryParquet(opened, columns, filter, offset, limit);
+    ({ total, matched } = found);
+    for (const row of found.rows) {
+      add(row);
+      if (truncated) break;
+    }
+  } else {
+    for (const row of allRows(opened, { keys: true })) {
+      total++;
+      if (matches(row) && matched++ >= offset && page.length < limit && !truncated) add(row);
+    }
   }
   const end = offset + page.length;
   return {
@@ -160,8 +284,15 @@ function queryTable(dir: string, args: any) {
 }
 
 function summarizeTable(dir: string, args: any) {
-  const { schema, rows } = table(open(dir), String(args.table), { keys: false });
-  return { table: String(args.table), ...summarizeRows(schema, rows) };
+  const loaded = open(dir);
+  const external = pointer(loaded, String(args.table));
+  if (external) return external;
+  const opened = table(loaded, String(args.table));
+  const { schema } = opened;
+  if (args.columns === undefined) return { table: String(args.table), ...summarizeRows(schema, allRows(opened)) };
+  const columns = columnNames(schema, args.columns);
+  const fields = schema.fields.filter((f) => columns.includes(f.name));
+  return { table: String(args.table), ...summarizeRows({ fields }, allRows(opened, { columns })) };
 }
 
 function readPreprint(dir: string, { id }: { id?: string }) {
@@ -194,12 +325,13 @@ const tool = (name: string, description: string, properties: object = {}, requir
 });
 
 const TOOLS = [
-  tool("quod_inspect_crate", "Title, DOI (if it has a preprint), licence, headline finding, authors, curation notes, tables, files and graphs of this Quod."),
-  tool("quod_list_tables", "Every table with its row count, primary key and column schema (name, type, unit, description)."),
+  tool("quod_inspect_crate", "Title, DOI (if it has a preprint), licence, headline finding, authors, curation notes, tables, files, graphs and links to full datasets of this Quod."),
+  tool("quod_list_tables", "Every table with its row count, primary key and column schema (name, type, unit, description). Local tables can be queried here; " +
+    "external ones are hosted elsewhere and come with their url, size and sha256."),
   tool(
     "quod_query_table",
     `Schema-cast rows of one table (default ${DEFAULT_LIMIT}, at most ${MAX_LIMIT} per call). Rows are capped at ` +
-      `${MAX_ROW_BYTES / 1024} KB (truncated: true), always returning at least one; pass next_offset as offset for more.`,
+      `${MAX_ROW_BYTES / 1024} KB (truncated: true), always returning at least one; pass next_offset as offset for more. For an external table, returns where and how to load it instead of rows.`,
     {
       table: { type: "string" },
       limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT },
@@ -218,8 +350,9 @@ const TOOLS = [
   tool(
     "quod_summarize_table",
     "Per-column statistics of one whole table: null and distinct counts, min, max and mean of numbers, " +
-      `and the most frequent text and boolean values. Distinct values are counted up to ${MAX_DISTINCT}.`,
-    { table: { type: "string" } },
+      `and the most frequent text, date and boolean values. Distinct values are counted up to ${MAX_DISTINCT}. ` +
+      "For an external table, returns where and how to load it instead.",
+    { table: { type: "string" }, columns: { type: "array", items: { type: "string" }, minItems: 1 } },
     ["table"],
   ),
   tool("quod_check", "Validate this Quod exactly as `quod-bio check` does."),

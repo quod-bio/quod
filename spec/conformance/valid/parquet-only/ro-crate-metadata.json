@@ -1,0 +1,173 @@
+{
+  "@context": [
+    "https://w3id.org/ro/crate/1.1/context",
+    {
+      "quod": "https://quod.bio/ns/v0.1#"
+    }
+  ],
+  "@graph": [
+    {
+      "@id": "ro-crate-metadata.json",
+      "@type": "CreativeWork",
+      "about": {
+        "@id": "./"
+      },
+      "conformsTo": [
+        {
+          "@id": "https://w3id.org/ro/crate/1.1"
+        },
+        {
+          "@id": "https://quod.bio/spec/v0.1"
+        }
+      ]
+    },
+    {
+      "@id": "./",
+      "@type": "Dataset",
+      "name": "Conformance: parquet-only",
+      "description": "The same table in each allowed compression, in several row groups and page versions.",
+      "datePublished": "2026-01-01",
+      "license": {
+        "@id": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "author": [
+        {
+          "@id": "#author"
+        }
+      ],
+      "publisher": {
+        "@id": "https://quod.bio"
+      },
+      "quod:slug": "parquet-only",
+      "quod:headlineFinding": "Synthetic data that tests one part of the standard.",
+      "quod:attribution": "Quod conformance suite, parquet-only (CC BY 4.0).",
+      "quod:curationNotes": [
+        "Synthetic: no value was measured."
+      ],
+      "hasPart": [
+        {
+          "@id": "data/with_snappy.parquet"
+        },
+        {
+          "@id": "data/with_snappy.schema.json"
+        },
+        {
+          "@id": "data/with_zstd.parquet"
+        },
+        {
+          "@id": "data/with_zstd.schema.json"
+        },
+        {
+          "@id": "data/with_gzip.parquet"
+        },
+        {
+          "@id": "data/with_gzip.schema.json"
+        },
+        {
+          "@id": "data/with_none.parquet"
+        },
+        {
+          "@id": "data/with_none.schema.json"
+        }
+      ]
+    },
+    {
+      "@id": "#author",
+      "@type": "Person",
+      "name": "Test Author"
+    },
+    {
+      "@id": "https://quod.bio",
+      "@type": "Organization",
+      "name": "Quod"
+    },
+    {
+      "@id": "data/with_snappy.parquet",
+      "@type": "File",
+      "name": "with_snappy.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "conformsTo": {
+        "@id": "data/with_snappy.schema.json"
+      },
+      "quod:tableName": "with_snappy",
+      "quod:sources": [
+        {
+          "url": "https://example.org/source",
+          "path": "with_snappy.txt"
+        }
+      ]
+    },
+    {
+      "@id": "data/with_snappy.schema.json",
+      "@type": "File",
+      "name": "with_snappy.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/with_zstd.parquet",
+      "@type": "File",
+      "name": "with_zstd.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "conformsTo": {
+        "@id": "data/with_zstd.schema.json"
+      },
+      "quod:tableName": "with_zstd",
+      "quod:sources": [
+        {
+          "url": "https://example.org/source",
+          "path": "with_zstd.txt"
+        }
+      ]
+    },
+    {
+      "@id": "data/with_zstd.schema.json",
+      "@type": "File",
+      "name": "with_zstd.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/with_gzip.parquet",
+      "@type": "File",
+      "name": "with_gzip.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "conformsTo": {
+        "@id": "data/with_gzip.schema.json"
+      },
+      "quod:tableName": "with_gzip",
+      "quod:sources": [
+        {
+          "url": "https://example.org/source",
+          "path": "with_gzip.txt"
+        }
+      ]
+    },
+    {
+      "@id": "data/with_gzip.schema.json",
+      "@type": "File",
+      "name": "with_gzip.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/with_none.parquet",
+      "@type": "File",
+      "name": "with_none.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "conformsTo": {
+        "@id": "data/with_none.schema.json"
+      },
+      "quod:tableName": "with_none",
+      "quod:sources": [
+        {
+          "url": "https://example.org/source",
+          "path": "with_none.txt"
+        }
+      ]
+    },
+    {
+      "@id": "data/with_none.schema.json",
+      "@type": "File",
+      "name": "with_none.schema.json",
+      "encodingFormat": "application/schema+json"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "fields": [
+    {
+      "name": "site",
+      "type": "integer",
+      "description": "Position.",
+      "unit": "bp"
+    }
+  ]
+}

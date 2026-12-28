@@ -1,0 +1,7 @@
+{
+"types": [
+{"text": "naïve Ünï", "category": "x", "small": -128, "unsigned": 0, "big": 9007199254740991, "single": 0.5, "double": 0.1, "decimal": 12.34, "whole": 1, "flag": true},
+{"text": "", "category": null, "small": null, "unsigned": 4294967295, "big": -9007199254740991, "single": null, "double": 1e+300, "decimal": null, "whole": 2, "flag": false},
+{"text": null, "category": "x", "small": 127, "unsigned": null, "big": null, "single": -2.25, "double": null, "decimal": -0.05, "whole": null, "flag": null}
+]
+}

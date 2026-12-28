@@ -1,0 +1,46 @@
+# Conformance: parquet-only
+
+> Synthetic data that tests one part of the standard.
+
+- Licence: https://creativecommons.org/licenses/by/4.0/
+- Attribution: Quod conformance suite, parquet-only (CC BY 4.0).
+- Authors: Test Author
+
+## Metadata
+
+- [RO-Crate](ro-crate-metadata.json): provenance, sources and licences
+- [Croissant](croissant.json): machine-readable description of the tables
+
+## Tables
+
+### with_snappy
+
+[data/with_snappy.parquet](data/with_snappy.parquet) (Parquet, 300 rows, 5829 bytes)
+
+- gene (string): Gene symbol.
+- count (integer): Reads.
+- score (number, log2 fold change): Effect size.
+
+### with_zstd
+
+[data/with_zstd.parquet](data/with_zstd.parquet) (Parquet, 300 rows, 2567 bytes)
+
+- gene (string): Gene symbol.
+- count (integer): Reads.
+- score (number, log2 fold change): Effect size.
+
+### with_gzip
+
+[data/with_gzip.parquet](data/with_gzip.parquet) (Parquet, 300 rows, 2488 bytes)
+
+- gene (string): Gene symbol.
+- count (integer): Reads.
+- score (number, log2 fold change): Effect size.
+
+### with_none
+
+[data/with_none.parquet](data/with_none.parquet) (Parquet, 300 rows, 9715 bytes)
+
+- gene (string): Gene symbol.
+- count (integer): Reads.
+- score (number, log2 fold change): Effect size.

@@ -1,0 +1,260 @@
+{
+  "@context": {
+    "@language": "en",
+    "@vocab": "https://schema.org/",
+    "citeAs": "cr:citeAs",
+    "column": "cr:column",
+    "conformsTo": "dct:conformsTo",
+    "cr": "http://mlcommons.org/croissant/",
+    "data": {
+      "@id": "cr:data",
+      "@type": "@json"
+    },
+    "dataType": {
+      "@id": "cr:dataType",
+      "@type": "@vocab"
+    },
+    "dct": "http://purl.org/dc/terms/",
+    "equivalentProperty": "cr:equivalentProperty",
+    "examples": {
+      "@id": "cr:examples",
+      "@type": "@json"
+    },
+    "extract": "cr:extract",
+    "field": "cr:field",
+    "fileObject": "cr:fileObject",
+    "fileProperty": "cr:fileProperty",
+    "fileSet": "cr:fileSet",
+    "format": "cr:format",
+    "includes": "cr:includes",
+    "isLiveDataset": "cr:isLiveDataset",
+    "jsonPath": "cr:jsonPath",
+    "key": "cr:key",
+    "md5": "cr:md5",
+    "parentField": "cr:parentField",
+    "path": "cr:path",
+    "rai": "http://mlcommons.org/croissant/RAI/",
+    "recordSet": "cr:recordSet",
+    "references": "cr:references",
+    "regex": "cr:regex",
+    "repeated": "cr:repeated",
+    "replace": "cr:replace",
+    "samplingRate": "cr:samplingRate",
+    "sc": "https://schema.org/",
+    "separator": "cr:separator",
+    "source": "cr:source",
+    "subField": "cr:subField",
+    "transform": "cr:transform"
+  },
+  "@type": "sc:Dataset",
+  "conformsTo": "http://mlcommons.org/croissant/1.0",
+  "name": "Conformance: external-tables",
+  "description": "Files hosted elsewhere: two tables with schemas here, and one plain link.",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "citeAs": "Quod conformance suite, external-tables (CC BY 4.0).",
+  "creator": [
+    {
+      "@type": "sc:Person",
+      "name": "Test Author"
+    }
+  ],
+  "datePublished": "2026-01-01",
+  "distribution": [
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/genes.csv",
+      "name": "data/genes.csv",
+      "contentUrl": "data/genes.csv",
+      "encodingFormat": "text/csv",
+      "sha256": "0199de18c2dceb28d31f4d7393962a43fedf1dbee7cd5e2241f57dc970eed850"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/genes.json",
+      "name": "data/genes.json",
+      "contentUrl": "data/genes.json",
+      "encodingFormat": "application/json",
+      "sha256": "5271da6ffdfc7e39320c26e3bee2f74ecb199eea4f9c2a4e55e7176efae0de3d"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/genes.schema.json",
+      "name": "data/genes.schema.json",
+      "contentUrl": "data/genes.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "54cb864a8abf282a3e6043cc45bde82b2651d8ae239ff660543277111b80ac1c"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/all_reads.schema.json",
+      "name": "data/all_reads.schema.json",
+      "contentUrl": "data/all_reads.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "20a87e2f3ea35ead704aca7925a5ef550c3346028f3ead593f1399678071a57a"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/all_sites.schema.json",
+      "name": "data/all_sites.schema.json",
+      "contentUrl": "data/all_sites.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "9286e7f5da1bd1edbf1595950caa1497a5feff598c640d04ad29500b4400729b"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "external/all_reads",
+      "name": "All all_reads",
+      "contentUrl": "https://data.example.org/all_reads.parquet",
+      "contentSize": "123456789 B",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "a30663b7dd673dec5ec6cadfeb6d7af883d1f7b4b1b9c7d87b86c165c89ff438"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "external/all_sites",
+      "name": "All sites",
+      "contentUrl": "https://data.example.org/all_sites.csv",
+      "contentSize": "123456789 B",
+      "encodingFormat": "text/csv",
+      "sha256": "14bfcfb050305df8c1cb55a6491bf63414660c7726d58a4e6794a7ae359ce831"
+    }
+  ],
+  "recordSet": [
+    {
+      "@type": "cr:RecordSet",
+      "@id": "genes",
+      "name": "genes",
+      "key": [
+        {
+          "@id": "genes/gene"
+        }
+      ],
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "genes/gene",
+          "name": "genes/gene",
+          "description": "Gene symbol.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "data/genes.csv"
+            },
+            "extract": {
+              "column": "gene"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "genes/count",
+          "name": "genes/count",
+          "description": "Reads.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "data/genes.csv"
+            },
+            "extract": {
+              "column": "count"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "genes/score",
+          "name": "genes/score",
+          "description": "Effect size.",
+          "dataType": "sc:Float",
+          "source": {
+            "fileObject": {
+              "@id": "data/genes.csv"
+            },
+            "extract": {
+              "column": "score"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "all_reads",
+      "name": "all_reads",
+      "key": [
+        {
+          "@id": "all_reads/read_id"
+        }
+      ],
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "all_reads/read_id",
+          "name": "all_reads/read_id",
+          "description": "Read name.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "external/all_reads"
+            },
+            "extract": {
+              "column": "read_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "all_reads/mapped_at",
+          "name": "all_reads/mapped_at",
+          "description": "When it was mapped.",
+          "dataType": "sc:DateTime",
+          "source": {
+            "fileObject": {
+              "@id": "external/all_reads"
+            },
+            "extract": {
+              "column": "mapped_at"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "all_reads/quality",
+          "name": "all_reads/quality",
+          "description": "Mapping quality.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "external/all_reads"
+            },
+            "extract": {
+              "column": "quality"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "all_sites",
+      "name": "all_sites",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "all_sites/site",
+          "name": "all_sites/site",
+          "description": "Position.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "external/all_sites"
+            },
+            "extract": {
+              "column": "site"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

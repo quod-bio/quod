@@ -37,6 +37,19 @@ footnotes and LaTeX math, and `![Caption](graphs/fig1.js)` places a live graph i
 [the spec](spec/SPEC.md#32-manuscriptmd) and
 [a complete small example](cli/test/fixtures/markdown-paper/).
 
+## Large tables
+
+A table in `data/` can be Parquet instead of CSV, with the same kind of schema beside it. A graph that reads one
+fetches only the columns it lists in `inputs.tableColumns`. A table too large to ship can stay where it is published:
+give its `quod:fullData` entry a `tableName`, `schema` and `encodingFormat`, and the page, `llms.txt` and MCP server
+describe its columns without downloading it. See [the spec](spec/SPEC.md#21-parquet-tables).
+
+```sh
+quod-bio check                                  # offline
+quod-bio check --verify-remote                  # also: is each external table there, with this size and schema?
+quod-bio check --verify-remote --verify-sha256  # also download each one and compare its checksum
+```
+
 ## Toolchain
 
 | Path | Contents | Licence |

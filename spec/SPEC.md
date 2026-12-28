@@ -18,17 +18,19 @@ manuscript.md              # the authors' text in Markdown (section 3.2), or
 preprint.json              # the authors' text imported from a preprint (section 3.1)
 README.md                  # human summary
 PROMPT.md                  # starter prompt for an AI assistant
-data/<name>.csv            # canonical tables: UTF-8, LF, one observation per row
-data/<name>.schema.json    # Frictionless Table Schema for that CSV
-data/<name>.json           # optional pre-cast JSON twin of the CSV
+data/<name>.csv            # a table: UTF-8, LF, one observation per row, or
+data/<name>.parquet        # the same as Apache Parquet (section 2.1)
+data/<name>.schema.json    # Frictionless Table Schema for that table, or for an external one (section 2.2)
+data/<name>.json           # optional pre-cast JSON twin of a CSV
 data/<file>.<ext>          # optional non-tabular file (.nw, .nwk, .tre, .cif, .json)
 graphs/<id>.js             # one self-contained ES module per graph (section 4)
 ```
 
-- **CSV is canonical.** `quod-bio build` generates JSON twins and checks any committed ones; authors need
+- **A table is one file**, `data/<name>.csv` or `data/<name>.parquet`, never both. That file is canonical.
+- **JSON twins** are for CSV only. `quod-bio build` generates them and checks any committed ones; authors need
   not commit them. A twin is a JSON array of row objects cast by the table schema, with missing values `null`.
 - **No size limit:** the Quod standard imposes no dataset size limit, so any scientific dataset can use the format,
-  locally or self-hosted. Originals MAY be kept outside the package and linked in `quod:fullData`.
+  locally or self-hosted. Originals, and whole tables, MAY be kept outside the package and linked in `quod:fullData`.
 
 *Informative: a host such as `quod.bio` may enforce its own upload limits at publish time.*
 
@@ -65,21 +67,26 @@ its data and figures, a paper's text alone, a figure with its data, or a dataset
 | `quod:headlineFinding` | One verified sentence, at most 260 characters |
 | `quod:attribution` | Footer citation |
 | `quod:curationNotes` | Array of strings: the audit trail |
-| `quod:fullData` | Optional: `[{name, contentSize (bytes), sha256, url, license}]` |
+| `quod:fullData` | Optional: `[{name, contentSize (bytes), sha256, url, license}]`, and `encodingFormat`, `tableName`, `schema` and `rowCount` for an external table (section 2.2) |
 | `hasPart` | References to `manuscript.md` or `preprint.json` if present, every `data/` file and every graph (graphs in display order), with at least one of these; `PROMPT.md` if present SHOULD be listed |
 
 **Manuscript** (`manuscript.md`): `@type` `File` with `MediaObject` or `ScholarlyArticle`,
 `encodingFormat: "text/markdown"`. As a `ScholarlyArticle` given as a single type it needs a `license`, like any
 other.
 
-**Table** (`data/<name>.csv`, `@type: "File"`): `encodingFormat: "text/csv"`,
-`conformsTo: {"@id": "data/<name>.schema.json"}`, `quod:tableName: "<name>"` (`snake_case`), `quod:sources`;
-optional `quod:jsonPath: "data/<name>.json"` and `sha256` (lowercase hex of the file bytes, filled in and verified
-by the CLI). The schema has `fields[]` of `{name, type, description, unit?}` with `type` one of `string`, `integer`,
-`number`, `boolean` and, for booleans, optional `trueValues` and `falseValues`, plus optional `primaryKey` and
-`missingValues`. Field names MUST be unique and `primaryKey` MUST name declared fields.
+**Table** (`data/<name>.csv` or `data/<name>.parquet`, `@type: "File"`): `encodingFormat` `"text/csv"` or
+`"application/vnd.apache.parquet"` to match, `conformsTo: {"@id": "data/<name>.schema.json"}`,
+`quod:tableName: "<name>"` (`snake_case`), `quod:sources`; optional `sha256` (lowercase hex of the file bytes,
+filled in and verified by the CLI) and, for CSV only, `quod:jsonPath: "data/<name>.json"`.
 
-**Non-tabular file** (a `data/` file that is not a table, table schema or JSON twin): `quod:fileKey` (unique), `encodingFormat`, `quod:sources`,
+**Table schema** (`data/<name>.schema.json`, `@type: "File"`): it MUST NOT have a `quod:fileKey`, and
+`encodingFormat` SHOULD be `application/json`. It has `fields[]` of `{name, type, description, unit?}` with `type` one of `string`, `integer`,
+`number`, `boolean`, `date`, `datetime` and, for booleans, optional `trueValues` and `falseValues`, plus optional
+`primaryKey` and `missingValues`. Field names MUST be unique and `primaryKey` MUST name declared fields. There are
+no nested types. A `date` is `YYYY-MM-DD`; a `datetime` is `YYYY-MM-DDThh:mm:ss`, with up to nine decimals of a
+second and an optional `Z` or `±hh:mm`. Both are ISO 8601 text in rows, never `Date` objects.
+
+**Non-tabular file** (a `data/` file that is not a table (`.csv` or `.parquet`), table schema or JSON twin): `quod:fileKey` (unique), `encodingFormat`, `quod:sources`,
 optional `sha256`; no `conformsTo`.
 
 **`quod:sources`** is a non-empty array. Each item has a `url` and at least one locator: `sheet` + `range`
@@ -88,11 +95,58 @@ optional `sha256`; no `conformsTo`.
 
 **Graph** (`graphs/<id>.js`, `@type: ["File", "SoftwareSourceCode"]`): `name`, `quod:subtitle` and `quod:caption`
 (at most 290 characters each), `quod:sourceFigure`, `quod:kind` (`"svg"` or `"webgl"`) and
-`quod:inputs: {"tables": [...], "files": [...]}` naming table names and file keys.
+`quod:inputs: {"tables": [...], "files": [...]}` naming local tables and file keys. The optional
+`quod:inputs.tableColumns`, `{"<table>": ["<column>", ...]}`, limits the rows a graph is given to those columns. Each
+key MUST be in `tables`, each list non-empty and without repeats, and each column a field of that table. A table it
+does not name comes with every column. Graphs of wide tables SHOULD use it: a Parquet reader then fetches and
+decodes only those columns.
 
 **Conformance** is the JSON Schema plus these checks: `@id`s are unique; every `hasPart` and `conformsTo`
-reference resolves to an entity and a file; `manuscript.md` or `preprint.json`, if present, and every file in `data/` and `graphs/` are in `hasPart`; table names match file names; graph inputs name declared tables and
-file keys; each module's `meta` matches its entity; CSVs validate against their schemas; twins and hashes match.
+reference resolves to an entity and a file; `manuscript.md` or `preprint.json`, if present, and every file in `data/` and `graphs/` are in `hasPart`; table names match file names and no two tables, local or external, share one; graph inputs name local tables,
+their columns and file keys; each module's `meta` matches its entity; tables validate against their schemas; twins and
+hashes match. Checking MUST NOT need the network: whether an external table is still at its `url`, unchanged, is a
+separate check that a validator MAY offer (`quod-bio check --verify-remote`). [`conformance/`](conformance/) holds
+Quods to test a validator against.
+
+A validator SHOULD warn, without failing, when a graph reads a Parquet table of more than 25 MiB (26,214,400
+bytes): browsers have to decode it.
+
+### 2.1 Parquet tables
+
+A Parquet table gives the same rows as a CSV with the same values, in the file's order. Its columns MUST be the
+schema's `fields`, by name and order, and MUST NOT be nested (list, struct or map). Each column's type MUST fit its field:
+
+| Field `type` | Parquet type |
+| --- | --- |
+| `string` | `BYTE_ARRAY` as `STRING` or `ENUM`, in valid UTF-8 (not raw binary) |
+| `integer` | `INT32` or `INT64`, plain or with an integer type; every value within ±(2^53 − 1) |
+| `number` | `FLOAT`, `DOUBLE`, `FLOAT16`, any `integer` above, or `DECIMAL` of at most 15 digits |
+| `boolean` | `BOOLEAN` |
+| `date` | `INT32` as `DATE` |
+| `datetime` | `INT64` as `TIMESTAMP` in milliseconds, microseconds or nanoseconds (not `INT96`). Rows have a `Z` if it is adjusted to UTC, and no offset if not |
+
+- **Missing values are nulls.** `missingValues`, `trueValues` and `falseValues` describe CSV text and do not apply.
+  NaN and infinities are not valid values. `primaryKey` columns MUST NOT be null or repeat.
+- **Compression** is Snappy, Zstandard, gzip or none. The file MUST NOT be encrypted or keep columns in other files.
+- **No twin:** `quod:jsonPath` is not allowed and `build` writes none.
+
+### 2.2 External tables
+
+A table too large to ship can stay where it is published. Its `quod:fullData` entry then also has:
+
+| Property | Value |
+| --- | --- |
+| `tableName` | `snake_case`, different from every other table's name |
+| `schema` | `data/<tableName>.schema.json`: the path of its table schema, which is in the package, in `@graph` and in `hasPart` |
+| `encodingFormat` | `application/vnd.apache.parquet` or `text/csv` |
+| `rowCount` | Optional: its number of rows |
+
+`tableName`, `schema` and `encodingFormat` go together, `rowCount` needs them, and `url` MUST then be `https`.
+`contentSize` and `sha256` are those of the file at `url`. An entry without `tableName` is a plain link, in any
+format.
+
+A reader can describe an external table from the package alone. Graphs cannot use one: `quod:inputs` MUST NOT name
+it. To plot it, put the part that is needed in a local table.
 
 ## 3. The paper's text
 
@@ -171,7 +225,7 @@ references inside the file.
 ### 4.2 `render(...)`
 
 ```js
-export const meta = { id, title, subtitle, caption, source, kind, inputs: { tables: [], files: [] } };
+export const meta = { id, title, subtitle, caption, source, kind, inputs: { tables: [], files: [] } }; // and inputs.tableColumns, if used
 export default async function render({
   root,          // empty sized element, overflow hidden; never grow it
   data,          // { tables: { name: Row[] }, files: { key: string } }; pre-cast, missing -> null
@@ -188,7 +242,7 @@ export default async function render({
 
 `meta` `id`, `title`, `subtitle`, `caption`, `source`, `kind`, `inputs` equal the file stem and the entity's `name`,
 `quod:subtitle`, `quod:caption`, `quod:sourceFigure`, `quod:kind`, `quod:inputs`. `data` holds only the declared
-inputs; `data.files[key]` is the file as a UTF-8 string. `reset` restores the first view; `destroy` removes
+inputs, and only the `tableColumns` of a table that has them; rows are the same whether the table is CSV or Parquet; `data.files[key]` is the file as a UTF-8 string. `reset` restores the first view; `destroy` removes
 listeners and GPU resources. `theme.tokens` has `bg`, `surface`, `subtle`, `ink`, `muted`, `rule`, `ruleStrong`,
 `accent`, `accent2`, `accent3`, `cobalt`, `warm`, `font`, `fontMono`.
 
@@ -227,14 +281,14 @@ ship unstyled native controls. All mark their elements `data-export-ignore`; set
 | `<head>` JSON-LD | The RO-Crate, and a [Croissant 1.0](http://mlcommons.org/croissant/1.0) dataset |
 | `<link rel="describedby">` | Points to `ro-crate-metadata.json` |
 | `<link rel="alternate" type="text/markdown">` | Points to `llms.txt` |
-| Static HTML | The paper, with math already typeset (or an overview from the root dataset), headline finding, tables with CSV and schema links, and machine-readable files, readable without JavaScript |
-| `llms.txt` | Title, headline finding, licence, attribution, links to the crate and any `manuscript.md` or `preprint.json`, a manuscript's abstract and outline, tables with columns and units |
+| Static HTML | The paper, with math already typeset (or an overview from the root dataset), headline finding, tables with file and schema links, external tables with their columns, and machine-readable files, readable without JavaScript |
+| `llms.txt` | Title, headline finding, licence, attribution, links to the crate and any `manuscript.md` or `preprint.json`, a manuscript's abstract and outline, local and external tables with columns and units |
 | `sha256` | Lowercase hex of each `data/` file, written into the built crate |
 
 | Croissant | From |
 | --- | --- |
 | `sc:Dataset` `name`, `description`, `license`, `creator`, `datePublished` | Root dataset (`creator` from `author`) |
-| `cr:FileObject` (`contentUrl`, `encodingFormat`, `sha256`) | Each `data/` entity |
-| `cr:RecordSet` per table, `key` | `quod:tableName`, `primaryKey` |
+| `cr:FileObject` (`contentUrl`, `encodingFormat`, `sha256`) | Each `data/` entity, and each external table as `external/<tableName>` with its `contentSize` |
+| `cr:RecordSet` per table, `key` | `quod:tableName` or `tableName`, `primaryKey` |
 | `cr:Field` (`name`, `description`, column `source`) | Each schema field |
-| `dataType` `sc:Text`, `sc:Integer`, `sc:Float`, `sc:Boolean` | `string`, `integer`, `number`, `boolean` |
+| `dataType` `sc:Text`, `sc:Integer`, `sc:Float`, `sc:Boolean`, `sc:Date`, `sc:DateTime` | `string`, `integer`, `number`, `boolean`, `date`, `datetime` |

@@ -2,13 +2,15 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync,
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { doiFromIdentifier } from "../../cli/src/core/compilers.js";
+import { externalTables, fullData, isExternalTable, tableFormat } from "../../cli/src/core/crate.js";
 import { parseManuscript } from "../../cli/src/core/manuscript.js";
 import { readJsonArray, readTable, readText, sha256File, type TableSchema, type Value } from "../../cli/src/core/csv.js";
+import { parquetRowCount, readParquet } from "../../cli/src/core/parquet.js";
 import { summarizeRows } from "../../cli/src/core/summary.js";
 import { httpUrl } from "./html.js";
 import { buildPrompt } from "./prompt.js";
 import { type PageModel, renderPage } from "./render.js";
-import type { Crate, DataFile, Entity, Graph, Overview, Preprint, Table } from "./types.js";
+import type { Crate, DataFile, Entity, ExternalTable, Graph, Overview, Preprint, Table } from "./types.js";
 
 /** Rows shown in the preview of each table on a page with no graphs. */
 const PREVIEW_ROWS = 50;
@@ -125,10 +127,13 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
     } else if (entity["quod:tableName"]) {
       const name: string = entity["quod:tableName"];
       const schema: TableSchema = JSON.parse(readFileSync(crateFile(crateDir, entity.conformsTo["@id"]), "utf8"));
+      const format = tableFormat(path);
       const twin: string = entity["quod:jsonPath"] ?? `data/${name}.json`;
       let json: Table["json"];
       let rows: number;
-      if (isBuilt(twin) || existsSync(join(crateDir, twin))) {
+      if (format === "parquet") {
+        rows = parquetRowCount(crateFile(crateDir, path), path);
+      } else if (isBuilt(twin) || existsSync(join(crateDir, twin))) {
         json = copy(twin);
         // Counted as a stream: a table may be larger than one string can hold.
         rows = 0;
@@ -139,7 +144,7 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
         rows = cast.length;
       }
       const schemaPath = urlPath(entity.conformsTo["@id"]);
-      tables.push({ name, description: entity.description ?? null, csv: { path: urlPath(path), size }, json, schemaPath, rows, schema });
+      tables.push({ name, description: entity.description ?? null, format, file: { path: urlPath(path), size }, json, schemaPath, rows, schema });
     } else if (path.startsWith("graphs/")) {
       graphs.push({
         id: path.slice("graphs/".length).replace(/\.js$/, ""),
@@ -151,6 +156,7 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
         path: urlPath(path),
         tables: entity["quod:inputs"].tables,
         files: entity["quod:inputs"].files,
+        tableColumns: entity["quod:inputs"].tableColumns,
       });
     }
   }
@@ -163,11 +169,15 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
   // Without graphs the tables are the content, so each gets its statistics and first rows.
   if (graphs.length === 0) {
     for (const table of tables) {
-      const path = `data/${table.name}.csv`;
+      const path = `data/${table.name}.${table.format}`;
       const { fields } = table.schema;
+      const file = crateFile(crateDir, path);
+      const all = table.format === "parquet"
+        ? readParquet(file, table.schema, path, undefined, { keys: false })
+        : readTable(file, { ...table.schema, primaryKey: undefined }, path);
       const preview: Value[][] = [];
       const rows = function* () {
-        for (const row of readTable(crateFile(crateDir, path), { ...table.schema, primaryKey: undefined }, path)) {
+        for (const row of all) {
           if (preview.length < PREVIEW_ROWS) preview.push(fields.map(({ name }) => row[name]!));
           yield row;
         }
@@ -175,6 +185,12 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
       table.summary = { columns: summarizeRows(table.schema, rows()).columns, preview };
     }
   }
+
+  const external = externalTables(crate).map((entry): ExternalTable => ({
+    ...entry,
+    schemaPath: urlPath(entry.schema),
+    columns: JSON.parse(readFileSync(crateFile(crateDir, entry.schema), "utf8")),
+  }));
 
   const dataset: Overview = {
     name: root.name ?? "",
@@ -201,7 +217,10 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
 
   // Math fonts are only copied for a manuscript that may use them.
   const math = manuscript !== undefined && manuscript.source.includes("$");
-  const wanted = (path: string) => math || !/[\\/]katex([\\/]|$)/.test(path.slice(assets.length - 1));
+  // The Parquet decoder likewise: only for a graph that reads a Parquet table.
+  const parquet = graphs.some((graph) => tables.some(({ name, format }) => format === "parquet" && graph.tables.includes(name)));
+  const wanted = (path: string) =>
+    (math || !/[\\/]katex([\\/]|$)/.test(path.slice(assets.length - 1))) && (parquet || !/[\\/]quod-parquet\.js$/.test(path));
   cpSync(assets, join(outDir, "assets"), { recursive: true, filter: wanted });
   // Each file by name, so a later build can remove exactly what this one added.
   for (const entry of readdirSync(assets, { recursive: true, withFileTypes: true })) {
@@ -228,7 +247,8 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
     graphs,
     tables,
     files,
-    fullData: root["quod:fullData"] ?? [],
+    fullData: fullData(crate).filter((entry) => !isExternalTable(entry)),
+    external,
     ...buildPrompt({ preprint, manuscript, dataset, tables, graphs, promptMd }),
   }, crateJson.size));
   return { files: [...written].sort() };

@@ -11,6 +11,7 @@ Licensed under [Apache-2.0](../LICENSE).
 | `src/toc.ts` | The contents tree beside the page |
 | `src/host/` | What runs on the page: navigation, theme, graph iframes, PNG composition |
 | `src/frame/` | What runs inside each graph iframe: libraries, runtime, `kit` and `kit.ui` |
+| `src/host/parquet.js` | Reads Parquet tables. Its own chunk, `assets/quod-parquet.js`, built into a page only if a graph reads one |
 | `build.js` | Bundles `src/host`, `src/frame` and the fonts into `dist/page` (part of `npm run build`) |
 
 The text is in `index.html` itself, so the paper can be read without JavaScript. All links are relative,
@@ -39,6 +40,9 @@ opaque origin, and with the Content Security Policy in [the spec](../spec/SPEC.m
 - Neither the sandbox nor `connect-src` stops a frame from navigating itself, which could carry data out in
   a URL. The page's own policy, `frame-src 'none'`, blocks that. If the iframe loads a second document, it is
   removed.
+- Parquet is decoded by the page, not in the iframe, in plain JavaScript: the policy allows neither WebAssembly
+  nor workers. It is read with HTTP Range requests, or whole from a server without them. The iframe gets rows, as
+  it does for CSV.
 - WebRTC is not covered by the policy, so its constructors are removed before graph code runs.
 
 `cli/test/page.test.ts` runs hostile graphs against this in a real Chrome. It uses the installed Chrome or

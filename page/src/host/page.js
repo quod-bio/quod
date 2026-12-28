@@ -222,6 +222,11 @@ async function copyText(text) {
   return copied;
 }
 
+// Python snippets open this page by its address, which only the browser knows.
+if (/^https?:$/.test(location.protocol)) {
+  for (const slot of $$("[data-page-url]")) slot.textContent = new URL(".", location.href).href;
+}
+
 for (const button of $$("[data-copy]")) {
   let timer = 0;
   button.addEventListener("click", async () => {
@@ -343,7 +348,24 @@ function fetchText(path) {
   }
   return texts.get(path);
 }
-const fetchAll = async (paths) => Object.fromEntries(await Promise.all(Object.entries(paths).map(async ([key, path]) => [key, await fetchText(path)])));
+/**
+ * A table as the JSON text of its rows. A Parquet table is decoded here, on the page, by a chunk that
+ * only then loads. `columns` limits the rows to the columns the graph declares.
+ */
+const tableTexts = new Map();
+function fetchTable(table) {
+  const key = JSON.stringify(table);
+  if (!tableTexts.has(key)) {
+    const { path, format, columns } = table;
+    tableTexts.set(key, format === "parquet"
+      ? import(new URL("quod-parquet.js", import.meta.url).href).then(({ readTableJson }) => readTableJson(table))
+      : columns
+        ? fetchText(path).then((text) => JSON.stringify(JSON.parse(text).map((row) => Object.fromEntries(columns.map((name) => [name, row[name]])))))
+        : fetchText(path));
+  }
+  return tableTexts.get(key);
+}
+const fetchAll = async (entries, read) => Object.fromEntries(await Promise.all(Object.entries(entries).map(async ([key, entry]) => [key, await read(entry)])));
 
 function download(blob, name) {
   const link = document.createElement("a");
@@ -364,7 +386,7 @@ async function startGraph(section, graph) {
   };
   canvas.dataset.state = "loading";
   try {
-    const [source, tables, files] = await Promise.all([fetchText(graph.path), fetchAll(graph.tables), fetchAll(graph.files)]);
+    const [source, tables, files] = await Promise.all([fetchText(graph.path), fetchAll(graph.tables, fetchTable), fetchAll(graph.files, fetchText)]);
     const frame = await mountGraph(canvas, {
       title: graph.title,
       source,

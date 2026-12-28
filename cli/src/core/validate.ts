@@ -5,18 +5,25 @@ import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
 import formats from "ajv-formats";
 import crateSchema from "../../../spec/schema/quod-crate.schema.json" with { type: "json" };
 import preprintSchema from "../../../spec/schema/quod-preprint.schema.json" with { type: "json" };
-import { byId, entities, loadCrate, refIds, tableStem, type LoadedCrate } from "./crate.js";
-import { DataError, readJsonArray, readTable, readText, schemaProblems, type Issue, type TableSchema } from "./csv.js";
+import {
+  byId, entities, externalTables, loadCrate, refIds, tableFormat, tableStem, type CrateFile, type LoadedCrate,
+} from "./crate.js";
+import { DataError, readJsonArray, readTable, readText, schemaProblems, type Issue, type Row, type TableSchema } from "./csv.js";
 import { MANUSCRIPT, parseManuscript } from "./manuscript.js";
 import { readGraphMeta } from "./meta.js";
+import { readParquet } from "./parquet.js";
 
 export interface Report {
   ok: boolean;
   errors: Issue[];
+  /** Worth fixing, but the Quod is valid with them. */
+  warnings: Issue[];
   summary: { tables: number; rows: number; files: number; graphs: number };
 }
 
 const MAX_ISSUES_PER_FILE = 25;
+/** The largest Parquet table a page should have to read for a graph: 25 MiB. */
+export const MAX_GRAPH_PARQUET_BYTES = 26_214_400;
 
 let validators: ReturnType<typeof compileSchemas> | undefined;
 function compileSchemas() {
@@ -27,8 +34,8 @@ function compileSchemas() {
 
 function schemaIssues(file: string, data: any, errors: ErrorObject[]): Issue[] {
   const messages = errors
-    // `if` and the per-item failures of `contains` only repeat other errors.
-    .filter((e) => e.keyword !== "if" && !e.schemaPath.includes("/contains/"))
+    // `if`, a forbidden property and the per-item failures of `contains` only repeat other errors.
+    .filter((e) => e.keyword !== "if" && e.keyword !== "false schema" && !e.schemaPath.includes("/contains/"))
     .map((e) => {
       const entity = /^\/@graph\/(\d+)(.*)$/.exec(e.instancePath);
       const id = entity ? data?.["@graph"]?.[Number(entity[1])]?.["@id"] : undefined;
@@ -63,9 +70,10 @@ function withLicence(crate: any): unknown {
 export function validateCrate(loaded: LoadedCrate, { draft = false } = {}): Report {
   const { dir, crate, preprint, data, graphs } = loaded;
   const errors: Issue[] = [...loaded.issues];
+  const warnings: Issue[] = [];
   const summary = { tables: 0, rows: 0, files: 0, graphs: graphs.length };
   const fail = (file: string, message: string) => void errors.push({ file, message });
-  const done = (): Report => ({ ok: errors.length === 0, errors, summary });
+  const done = (): Report => ({ ok: errors.length === 0, errors, warnings, summary });
   validators ??= compileSchemas();
 
   if (preprint !== undefined && !validators.preprint(preprint)) {
@@ -114,41 +122,71 @@ export function validateCrate(loaded: LoadedCrate, { draft = false } = {}): Repo
   }
 
   // Tables, their schemas and JSON twins.
-  const tables = new Set<string>();
+  const tables = new Map<string, string>();
   const companions = new Set<string>();
-  const csvPaths = new Set([...all.map((e) => String(e["@id"])), ...onDisk.keys()].filter((id) => tableStem(id)));
-  for (const path of [...csvPaths].sort()) {
-    const name = tableStem(path)!;
-    const schemaPath = `data/${name}.schema.json`;
-    const twinPath = `data/${name}.json`;
-    const entity = ids.get(path);
-    tables.add(name);
-    companions.add(schemaPath).add(twinPath);
-    if (entity) {
-      if (entity["quod:tableName"] !== name) fail(META, `"${path}" quod:tableName must be "${name}"`);
-      if (entity.conformsTo?.["@id"] !== schemaPath) fail(META, `"${path}" conformsTo must be "${schemaPath}"`);
-      if (entity["quod:jsonPath"] !== undefined && entity["quod:jsonPath"] !== twinPath) {
-        fail(META, `"${path}" quod:jsonPath must be "${twinPath}"`);
-      }
-    }
-    const csv = onDisk.get(path);
-    if (!csv) continue;
-    summary.tables++;
-    const schemaFile = onDisk.get(schemaPath);
-    if (!schemaFile) {
-      fail(schemaPath, `table schema for ${path} is missing`);
-      continue;
-    }
+  /** Column names of every table with a sound schema. */
+  const columns = new Map<string, Set<string>>();
+  const readSchema = (schemaPath: string, table: string): TableSchema | undefined => {
+    const file = onDisk.get(schemaPath);
+    if (!file) return void fail(schemaPath, `table schema for ${table} is missing`);
     let schema: TableSchema;
     try {
-      schema = JSON.parse(readFileSync(schemaFile.abs, "utf8"));
+      schema = JSON.parse(readFileSync(file.abs, "utf8"));
     } catch (error) {
-      fail(schemaPath, `invalid JSON: ${(error as Error).message}`);
-      continue;
+      return void fail(schemaPath, `invalid JSON: ${(error as Error).message}`);
     }
     const problems = schemaProblems(schema);
     for (const problem of problems) fail(schemaPath, problem);
-    if (problems.length === 0) summary.rows += checkTable(csv.abs, path, schema, onDisk.get(twinPath), errors);
+    return problems.length === 0 ? schema : undefined;
+  };
+  const tablePaths = new Set([...all.map((e) => String(e["@id"])), ...onDisk.keys()].filter((id) => tableStem(id)));
+  for (const path of [...tablePaths].sort()) {
+    const name = tableStem(path)!;
+    const parquet = tableFormat(path) === "parquet";
+    const schemaPath = `data/${name}.schema.json`;
+    const twinPath = `data/${name}.json`;
+    const entity = ids.get(path);
+    if (tables.has(name)) {
+      fail(path, `table "${name}" is also ${tables.get(name)}; a table is one CSV or one Parquet file, not both`);
+      continue;
+    }
+    tables.set(name, path);
+    companions.add(schemaPath);
+    if (!parquet) companions.add(twinPath);
+    if (entity) {
+      if (entity["quod:tableName"] !== name) fail(META, `"${path}" quod:tableName must be "${name}"`);
+      if (entity.conformsTo?.["@id"] !== schemaPath) fail(META, `"${path}" conformsTo must be "${schemaPath}"`);
+      if (parquet && entity["quod:jsonPath"] !== undefined) {
+        fail(META, `"${path}" must not have quod:jsonPath: a Parquet table has no JSON twin`);
+      } else if (entity["quod:jsonPath"] !== undefined && entity["quod:jsonPath"] !== twinPath) {
+        fail(META, `"${path}" quod:jsonPath must be "${twinPath}"`);
+      }
+    }
+    const file = onDisk.get(path);
+    if (!file) continue;
+    summary.tables++;
+    const schema = readSchema(schemaPath, path);
+    if (!schema) continue;
+    columns.set(name, new Set(schema.fields.map((field) => field.name)));
+    summary.rows += parquet
+      ? checkTable((report) => readParquet(file.abs, schema, path, report), path, undefined, errors)
+      : checkTable((report) => readTable(file.abs, schema, path, report), path, onDisk.get(twinPath), errors);
+  }
+
+  // External tables: described here by a schema, hosted elsewhere. Nothing is fetched.
+  const external = new Set<string>();
+  for (const { tableName, schema: schemaPath } of externalTables(crate)) {
+    const label = `quod:fullData table "${tableName}"`;
+    if (tables.has(tableName)) fail(META, `${label} has the same name as ${tables.get(tableName)}`);
+    if (external.has(tableName)) fail(META, `duplicate ${label}`);
+    external.add(tableName);
+    if (schemaPath !== `data/${tableName}.schema.json`) {
+      fail(META, `${label} schema must be "data/${tableName}.schema.json"`);
+      continue;
+    }
+    companions.add(schemaPath);
+    // A name shared with a local table is one problem, already reported.
+    if (!tables.has(tableName)) readSchema(schemaPath, `external table "${tableName}"`);
   }
 
   // Non-tabular files and graphs.
@@ -166,12 +204,34 @@ export function validateCrate(loaded: LoadedCrate, { draft = false } = {}): Repo
       fail(path, "is not a table, table schema or JSON twin, so its entity needs a quod:fileKey");
     }
   }
+  const warned = new Set<string>();
+  const large = (file: CrateFile | undefined, graph: string) => {
+    if (!file || tableFormat(file.path) !== "parquet" || file.size <= MAX_GRAPH_PARQUET_BYTES || warned.has(file.path)) return;
+    warned.add(file.path);
+    warnings.push({
+      file: file.path,
+      message: `is ${file.size} bytes, and ${graph} reads it in the browser; above ${MAX_GRAPH_PARQUET_BYTES} bytes (25 MiB) a page may ` +
+        "be slow or run out of memory. Give the graph a smaller table and link the full one in quod:fullData",
+    });
+  };
   for (const graph of graphs) {
     const entity = ids.get(graph.path);
     if (!entity) continue;
     const inputs = entity["quod:inputs"];
-    for (const table of [inputs?.tables].flat()) {
-      if (typeof table === "string" && !tables.has(table)) fail(graph.path, `quod:inputs names unknown table "${table}"`);
+    for (const table of new Set([inputs?.tables].flat())) {
+      if (typeof table !== "string") continue;
+      if (external.has(table) && !tables.has(table)) {
+        fail(graph.path, `quod:inputs names "${table}", an external table; graphs read only tables in data/`);
+      } else if (!tables.has(table)) fail(graph.path, `quod:inputs names unknown table "${table}"`);
+      else large(onDisk.get(tables.get(table)!), graph.path);
+    }
+    for (const [table, wanted] of Object.entries(inputs?.tableColumns ?? {})) {
+      if (![inputs.tables].flat().includes(table)) fail(graph.path, `quod:inputs tableColumns names "${table}", which is not one of its tables`);
+      for (const column of [wanted].flat()) {
+        if (columns.has(table) && !columns.get(table)!.has(column as string)) {
+          fail(graph.path, `quod:inputs tableColumns names unknown column "${column}" of table "${table}"`);
+        }
+      }
     }
     for (const key of [inputs?.files].flat()) {
       if (typeof key === "string" && !fileKeys.has(key)) fail(graph.path, `quod:inputs names unknown file key "${key}"`);
@@ -222,11 +282,10 @@ function checkManuscript(
   }
 }
 
-/** Validates the CSV and compares any committed twin row by row. Returns the row count. */
+/** Reads every row of a table and compares any committed twin row by row. Returns the row count. */
 function checkTable(
-  csv: string,
+  read: (report: (issue: Issue) => void) => Iterable<Row>,
   path: string,
-  schema: TableSchema,
   twin: { path: string; abs: string } | undefined,
   errors: Issue[],
 ): number {
@@ -247,7 +306,7 @@ function checkTable(
   };
   let comparing = elements !== undefined;
   try {
-    for (const row of readTable(csv, schema, path, report)) {
+    for (const row of read(report)) {
       rows++;
       if (!comparing) continue;
       const element = nextTwin();

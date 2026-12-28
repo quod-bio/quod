@@ -1,0 +1,358 @@
+{
+  "@context": {
+    "@language": "en",
+    "@vocab": "https://schema.org/",
+    "citeAs": "cr:citeAs",
+    "column": "cr:column",
+    "conformsTo": "dct:conformsTo",
+    "cr": "http://mlcommons.org/croissant/",
+    "data": {
+      "@id": "cr:data",
+      "@type": "@json"
+    },
+    "dataType": {
+      "@id": "cr:dataType",
+      "@type": "@vocab"
+    },
+    "dct": "http://purl.org/dc/terms/",
+    "equivalentProperty": "cr:equivalentProperty",
+    "examples": {
+      "@id": "cr:examples",
+      "@type": "@json"
+    },
+    "extract": "cr:extract",
+    "field": "cr:field",
+    "fileObject": "cr:fileObject",
+    "fileProperty": "cr:fileProperty",
+    "fileSet": "cr:fileSet",
+    "format": "cr:format",
+    "includes": "cr:includes",
+    "isLiveDataset": "cr:isLiveDataset",
+    "jsonPath": "cr:jsonPath",
+    "key": "cr:key",
+    "md5": "cr:md5",
+    "parentField": "cr:parentField",
+    "path": "cr:path",
+    "rai": "http://mlcommons.org/croissant/RAI/",
+    "recordSet": "cr:recordSet",
+    "references": "cr:references",
+    "regex": "cr:regex",
+    "repeated": "cr:repeated",
+    "replace": "cr:replace",
+    "samplingRate": "cr:samplingRate",
+    "sc": "https://schema.org/",
+    "separator": "cr:separator",
+    "source": "cr:source",
+    "subField": "cr:subField",
+    "transform": "cr:transform"
+  },
+  "@type": "sc:Dataset",
+  "conformsTo": "http://mlcommons.org/croissant/1.0",
+  "name": "Conformance: parquet-only",
+  "description": "The same table in each allowed compression, in several row groups and page versions.",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "citeAs": "Quod conformance suite, parquet-only (CC BY 4.0).",
+  "creator": [
+    {
+      "@type": "sc:Person",
+      "name": "Test Author"
+    }
+  ],
+  "datePublished": "2026-01-01",
+  "distribution": [
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/with_snappy.parquet",
+      "name": "data/with_snappy.parquet",
+      "contentUrl": "data/with_snappy.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "f4504bec828ec4769d9aae4bfcd0c82efd5ac3a5b4a5bc79ef14e554d9088d82"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/with_snappy.schema.json",
+      "name": "data/with_snappy.schema.json",
+      "contentUrl": "data/with_snappy.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "54cb864a8abf282a3e6043cc45bde82b2651d8ae239ff660543277111b80ac1c"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/with_zstd.parquet",
+      "name": "data/with_zstd.parquet",
+      "contentUrl": "data/with_zstd.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "9ea638cc5320368e4fd3c70a20f8f4300a81aba87eee9b9716bdccfea203bf96"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/with_zstd.schema.json",
+      "name": "data/with_zstd.schema.json",
+      "contentUrl": "data/with_zstd.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "54cb864a8abf282a3e6043cc45bde82b2651d8ae239ff660543277111b80ac1c"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/with_gzip.parquet",
+      "name": "data/with_gzip.parquet",
+      "contentUrl": "data/with_gzip.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "038cd146fe06c45ecb6e6139e748a5ad8839e67929cce4d6ff5706cd9d85c928"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/with_gzip.schema.json",
+      "name": "data/with_gzip.schema.json",
+      "contentUrl": "data/with_gzip.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "54cb864a8abf282a3e6043cc45bde82b2651d8ae239ff660543277111b80ac1c"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/with_none.parquet",
+      "name": "data/with_none.parquet",
+      "contentUrl": "data/with_none.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "994beea6580413cb72904afc0d8e842e171087d7ef1f78543c0e84e3e83369fa"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/with_none.schema.json",
+      "name": "data/with_none.schema.json",
+      "contentUrl": "data/with_none.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "54cb864a8abf282a3e6043cc45bde82b2651d8ae239ff660543277111b80ac1c"
+    }
+  ],
+  "recordSet": [
+    {
+      "@type": "cr:RecordSet",
+      "@id": "with_snappy",
+      "name": "with_snappy",
+      "key": [
+        {
+          "@id": "with_snappy/gene"
+        }
+      ],
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "with_snappy/gene",
+          "name": "with_snappy/gene",
+          "description": "Gene symbol.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_snappy.parquet"
+            },
+            "extract": {
+              "column": "gene"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "with_snappy/count",
+          "name": "with_snappy/count",
+          "description": "Reads.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_snappy.parquet"
+            },
+            "extract": {
+              "column": "count"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "with_snappy/score",
+          "name": "with_snappy/score",
+          "description": "Effect size.",
+          "dataType": "sc:Float",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_snappy.parquet"
+            },
+            "extract": {
+              "column": "score"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "with_zstd",
+      "name": "with_zstd",
+      "key": [
+        {
+          "@id": "with_zstd/gene"
+        }
+      ],
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "with_zstd/gene",
+          "name": "with_zstd/gene",
+          "description": "Gene symbol.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_zstd.parquet"
+            },
+            "extract": {
+              "column": "gene"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "with_zstd/count",
+          "name": "with_zstd/count",
+          "description": "Reads.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_zstd.parquet"
+            },
+            "extract": {
+              "column": "count"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "with_zstd/score",
+          "name": "with_zstd/score",
+          "description": "Effect size.",
+          "dataType": "sc:Float",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_zstd.parquet"
+            },
+            "extract": {
+              "column": "score"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "with_gzip",
+      "name": "with_gzip",
+      "key": [
+        {
+          "@id": "with_gzip/gene"
+        }
+      ],
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "with_gzip/gene",
+          "name": "with_gzip/gene",
+          "description": "Gene symbol.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_gzip.parquet"
+            },
+            "extract": {
+              "column": "gene"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "with_gzip/count",
+          "name": "with_gzip/count",
+          "description": "Reads.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_gzip.parquet"
+            },
+            "extract": {
+              "column": "count"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "with_gzip/score",
+          "name": "with_gzip/score",
+          "description": "Effect size.",
+          "dataType": "sc:Float",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_gzip.parquet"
+            },
+            "extract": {
+              "column": "score"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "with_none",
+      "name": "with_none",
+      "key": [
+        {
+          "@id": "with_none/gene"
+        }
+      ],
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "with_none/gene",
+          "name": "with_none/gene",
+          "description": "Gene symbol.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_none.parquet"
+            },
+            "extract": {
+              "column": "gene"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "with_none/count",
+          "name": "with_none/count",
+          "description": "Reads.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_none.parquet"
+            },
+            "extract": {
+              "column": "count"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "with_none/score",
+          "name": "with_none/score",
+          "description": "Effect size.",
+          "dataType": "sc:Float",
+          "source": {
+            "fileObject": {
+              "@id": "data/with_none.parquet"
+            },
+            "extract": {
+              "column": "score"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,393 @@
+{
+  "cases": [
+    {
+      "path": "valid/csv-only",
+      "about": "CSV tables alone, as before Parquet was allowed.",
+      "ok": true,
+      "summary": {
+        "tables": 1,
+        "rows": 3,
+        "files": 0,
+        "graphs": 0
+      }
+    },
+    {
+      "path": "valid/parquet-only",
+      "about": "The same table in each allowed compression, in several row groups and page versions.",
+      "ok": true,
+      "summary": {
+        "tables": 4,
+        "rows": 1200,
+        "files": 0,
+        "graphs": 0
+      }
+    },
+    {
+      "path": "valid/mixed",
+      "about": "A CSV and a Parquet table side by side, and a graph that reads some columns of each.",
+      "ok": true,
+      "summary": {
+        "tables": 2,
+        "rows": 6,
+        "files": 0,
+        "graphs": 1
+      }
+    },
+    {
+      "path": "valid/types",
+      "about": "Every physical and logical type that a Parquet column may use for each field type.",
+      "ok": true,
+      "summary": {
+        "tables": 1,
+        "rows": 3,
+        "files": 0,
+        "graphs": 0
+      }
+    },
+    {
+      "path": "valid/dates",
+      "about": "date and datetime columns, in CSV and in Parquet at each precision.",
+      "ok": true,
+      "summary": {
+        "tables": 2,
+        "rows": 6,
+        "files": 0,
+        "graphs": 0
+      }
+    },
+    {
+      "path": "valid/external-tables",
+      "about": "Files hosted elsewhere: two tables with schemas here, and one plain link.",
+      "ok": true,
+      "summary": {
+        "tables": 1,
+        "rows": 3,
+        "files": 0,
+        "graphs": 0
+      }
+    },
+    {
+      "path": "valid/large-graph-table",
+      "about": "A graph reads a Parquet table of more than 25 MiB, which is allowed but worth a warning.",
+      "ok": true,
+      "pad": {
+        "path": "data/genes.parquet",
+        "size": 26214401
+      },
+      "summary": {
+        "tables": 1,
+        "rows": 3,
+        "files": 0,
+        "graphs": 1
+      },
+      "warnings": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "large-graph-table"
+        }
+      ]
+    },
+    {
+      "path": "invalid/csv-and-parquet",
+      "about": "One table as both a CSV and a Parquet file.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "one-file-per-table"
+        }
+      ]
+    },
+    {
+      "path": "invalid/missing-schema",
+      "about": "A Parquet table without its schema file.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.schema.json",
+          "rule": "missing-schema"
+        }
+      ]
+    },
+    {
+      "path": "invalid/column-name",
+      "about": "A column that the schema calls something else.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "columns"
+        }
+      ]
+    },
+    {
+      "path": "invalid/column-order",
+      "about": "The right columns in the wrong order.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "columns"
+        }
+      ]
+    },
+    {
+      "path": "invalid/column-type",
+      "about": "A number column that the schema calls an integer, and text that it calls a date.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "column-type"
+        },
+        {
+          "file": "data/genes.parquet",
+          "rule": "column-type"
+        }
+      ]
+    },
+    {
+      "path": "invalid/binary-column",
+      "about": "Raw binary is not text.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "column-type"
+        }
+      ]
+    },
+    {
+      "path": "invalid/nested-list",
+      "about": "A nested column (list).",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "nested-column"
+        }
+      ]
+    },
+    {
+      "path": "invalid/nested-struct",
+      "about": "A nested column (struct).",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "nested-column"
+        }
+      ]
+    },
+    {
+      "path": "invalid/nested-map",
+      "about": "A nested column (map).",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "nested-column"
+        }
+      ]
+    },
+    {
+      "path": "invalid/nested-fixed-size-list",
+      "about": "A nested column (fixed-size-list).",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "nested-column"
+        }
+      ]
+    },
+    {
+      "path": "invalid/duplicate-key",
+      "about": "Two rows with one primary key.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "primary-key"
+        }
+      ]
+    },
+    {
+      "path": "invalid/missing-key",
+      "about": "A row without a primary key.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "primary-key"
+        }
+      ]
+    },
+    {
+      "path": "invalid/not-finite",
+      "about": "NaN and infinity are not values; missing is null.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "finite"
+        },
+        {
+          "file": "data/genes.parquet",
+          "rule": "finite"
+        }
+      ]
+    },
+    {
+      "path": "invalid/unsafe-integer",
+      "about": "An integer that a double cannot hold exactly.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "exact-integer"
+        }
+      ]
+    },
+    {
+      "path": "invalid/codec",
+      "about": "A compression that a browser is not asked to support.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "codec"
+        }
+      ]
+    },
+    {
+      "path": "invalid/not-parquet",
+      "about": "Something else with a .parquet name.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/genes.parquet",
+          "rule": "not-parquet"
+        }
+      ]
+    },
+    {
+      "path": "invalid/json-path",
+      "about": "quod:jsonPath on a Parquet table.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "json-path"
+        }
+      ]
+    },
+    {
+      "path": "invalid/bad-date",
+      "about": "CSV cells that are not on the calendar or not ISO 8601.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/visits.csv",
+          "rule": "cell-type"
+        },
+        {
+          "file": "data/visits.csv",
+          "rule": "cell-type"
+        },
+        {
+          "file": "data/visits.csv",
+          "rule": "cell-type"
+        }
+      ]
+    },
+    {
+      "path": "invalid/external-name-taken",
+      "about": "An external table with the name of a local one.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "table-name-unique"
+        }
+      ]
+    },
+    {
+      "path": "invalid/external-name-twice",
+      "about": "Two external tables with one name.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "table-name-unique"
+        }
+      ]
+    },
+    {
+      "path": "invalid/external-sha256",
+      "about": "A checksum that is not SHA-256 in lower-case hex.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "sha256"
+        }
+      ]
+    },
+    {
+      "path": "invalid/external-http",
+      "about": "An external table served without TLS.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "https"
+        }
+      ]
+    },
+    {
+      "path": "invalid/external-format",
+      "about": "An external table that is neither Parquet nor CSV.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "encoding-format"
+        }
+      ]
+    },
+    {
+      "path": "invalid/external-no-schema",
+      "about": "An external table whose schema file is not there.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "data/missing.schema.json",
+          "rule": "missing-schema"
+        }
+      ]
+    },
+    {
+      "path": "invalid/external-in-graph",
+      "about": "A graph that asks for an external table.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "graphs/values.js",
+          "rule": "local-inputs"
+        }
+      ]
+    },
+    {
+      "path": "invalid/table-columns",
+      "about": "A graph that asks for a column its table does not have.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "graphs/values.js",
+          "rule": "table-columns"
+        }
+      ]
+    }
+  ]
+}

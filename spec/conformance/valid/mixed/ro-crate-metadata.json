@@ -1,0 +1,149 @@
+{
+  "@context": [
+    "https://w3id.org/ro/crate/1.1/context",
+    {
+      "quod": "https://quod.bio/ns/v0.1#"
+    }
+  ],
+  "@graph": [
+    {
+      "@id": "ro-crate-metadata.json",
+      "@type": "CreativeWork",
+      "about": {
+        "@id": "./"
+      },
+      "conformsTo": [
+        {
+          "@id": "https://w3id.org/ro/crate/1.1"
+        },
+        {
+          "@id": "https://quod.bio/spec/v0.1"
+        }
+      ]
+    },
+    {
+      "@id": "./",
+      "@type": "Dataset",
+      "name": "Conformance: mixed",
+      "description": "A CSV and a Parquet table side by side, and a graph that reads some columns of each.",
+      "datePublished": "2026-01-01",
+      "license": {
+        "@id": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "author": [
+        {
+          "@id": "#author"
+        }
+      ],
+      "publisher": {
+        "@id": "https://quod.bio"
+      },
+      "quod:slug": "mixed",
+      "quod:headlineFinding": "Synthetic data that tests one part of the standard.",
+      "quod:attribution": "Quod conformance suite, mixed (CC BY 4.0).",
+      "quod:curationNotes": [
+        "Synthetic: no value was measured."
+      ],
+      "hasPart": [
+        {
+          "@id": "data/sites.csv"
+        },
+        {
+          "@id": "data/sites.schema.json"
+        },
+        {
+          "@id": "data/genes.parquet"
+        },
+        {
+          "@id": "data/genes.schema.json"
+        },
+        {
+          "@id": "graphs/values.js"
+        }
+      ]
+    },
+    {
+      "@id": "#author",
+      "@type": "Person",
+      "name": "Test Author"
+    },
+    {
+      "@id": "https://quod.bio",
+      "@type": "Organization",
+      "name": "Quod"
+    },
+    {
+      "@id": "data/sites.csv",
+      "@type": "File",
+      "name": "sites.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/sites.schema.json"
+      },
+      "quod:tableName": "sites",
+      "quod:sources": [
+        {
+          "url": "https://example.org/source",
+          "path": "sites.txt"
+        }
+      ]
+    },
+    {
+      "@id": "data/sites.schema.json",
+      "@type": "File",
+      "name": "sites.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/genes.parquet",
+      "@type": "File",
+      "name": "genes.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "conformsTo": {
+        "@id": "data/genes.schema.json"
+      },
+      "quod:tableName": "genes",
+      "quod:sources": [
+        {
+          "url": "https://example.org/source",
+          "path": "genes.txt"
+        }
+      ]
+    },
+    {
+      "@id": "data/genes.schema.json",
+      "@type": "File",
+      "name": "genes.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "graphs/values.js",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "Values",
+      "encodingFormat": "text/javascript",
+      "quod:subtitle": "One mark per row.",
+      "quod:caption": "Synthetic values.",
+      "quod:sourceFigure": "Fig. 1",
+      "quod:kind": "svg",
+      "quod:inputs": {
+        "tables": [
+          "sites",
+          "genes"
+        ],
+        "files": [],
+        "tableColumns": {
+          "sites": [
+            "position",
+            "gene"
+          ],
+          "genes": [
+            "score"
+          ]
+        }
+      }
+    }
+  ]
+}

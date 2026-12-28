@@ -533,6 +533,14 @@ html:not(.js) .q-graph__box { display: none; }
 .q-row__stats { margin-bottom: 8px; color: var(--q-muted); font-size: var(--q-xs); }
 .q-row__body .q-note { margin-bottom: 10px; }
 .q-scroll { overflow-x: auto; }
+.q-ext__facts { display: grid; gap: 6px; margin: 16px 0; font-size: var(--q-xs); }
+.q-ext__facts > div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 0 12px; }
+.q-ext__facts dt { color: var(--q-muted); }
+.q-ext__facts dd { overflow-wrap: anywhere; }
+.q-ext__facts .q-file svg:first-child { margin: 0 6px 0 0; }
+.q-code { margin-top: 12px; border-radius: var(--q-radius); background: var(--q-subtle); }
+.q-code__bar { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 0 14px; color: var(--q-muted); font-size: var(--q-xs); }
+.q-code pre { margin: 0; padding: 4px 14px 14px; overflow-x: auto; font: 400 var(--q-xs)/1.65 var(--q-font-mono); overflow-wrap: anywhere; white-space: pre-wrap; }
 .q-fields { width: 100%; border-collapse: collapse; line-height: 1.5; }
 .q-fields th { padding: 6px 16px 6px 0; border-bottom: 1px solid var(--q-rule-strong); color: var(--q-muted); font: 500 var(--q-xs)/1.2 var(--q-font-sans); text-align: left; }
 .q-fields td { padding: 8px 16px 8px 0; border-bottom: 1px solid var(--q-rule); vertical-align: top; }

@@ -145,7 +145,7 @@
               "properties": {
                 "@id": {
                   "type": "string",
-                  "pattern": "^data/.*\\.csv$"
+                  "pattern": "^data/.*\\.(csv|parquet)$"
                 }
               }
             },
@@ -164,7 +164,7 @@
                   "type": "string",
                   "pattern": "^data/",
                   "not": {
-                    "pattern": "\\.(csv|json)$"
+                    "pattern": "\\.(csv|parquet|json)$"
                   }
                 }
               }
@@ -559,9 +559,56 @@
               "license": {
                 "type": "string",
                 "minLength": 1
+              },
+              "encodingFormat": {
+                "type": "string",
+                "minLength": 1
+              },
+              "tableName": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+              },
+              "schema": {
+                "type": "string",
+                "pattern": "^data/[a-z0-9]+(?:_[a-z0-9]+)*\\.schema\\.json$"
+              },
+              "rowCount": {
+                "type": "integer",
+                "minimum": 0
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "dependentRequired": {
+              "tableName": [
+                "schema",
+                "encodingFormat"
+              ],
+              "schema": [
+                "tableName"
+              ],
+              "rowCount": [
+                "tableName"
+              ]
+            },
+            "if": {
+              "type": "object",
+              "required": [
+                "tableName"
+              ]
+            },
+            "then": {
+              "properties": {
+                "url": {
+                  "pattern": "^https://"
+                },
+                "encodingFormat": {
+                  "enum": [
+                    "application/vnd.apache.parquet",
+                    "text/csv"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -668,10 +715,10 @@
       },
       "properties": {
         "@id": {
-          "pattern": "^data/[a-z0-9]+(?:_[a-z0-9]+)*\\.csv$"
+          "pattern": "^data/[a-z0-9]+(?:_[a-z0-9]+)*\\.(csv|parquet)$"
         },
         "encodingFormat": {
-          "const": "text/csv"
+          "type": "string"
         },
         "conformsTo": {
           "type": "object",
@@ -700,6 +747,33 @@
         "sha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "if": {
+        "type": "object",
+        "required": [
+          "@id"
+        ],
+        "properties": {
+          "@id": {
+            "type": "string",
+            "pattern": "\\.parquet$"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "encodingFormat": {
+            "const": "application/vnd.apache.parquet"
+          },
+          "quod:jsonPath": false
+        }
+      },
+      "else": {
+        "properties": {
+          "encodingFormat": {
+            "const": "text/csv"
+          }
         }
       }
     },
@@ -733,7 +807,7 @@
         "@id": {
           "pattern": "^data/[A-Za-z0-9_.-]+$",
           "not": {
-            "pattern": "\\.(csv|schema\\.json)$"
+            "pattern": "\\.(csv|parquet|schema\\.json)$"
           }
         },
         "encodingFormat": {
@@ -842,6 +916,21 @@
               "items": {
                 "type": "string",
                 "minLength": 1
+              }
+            },
+            "tableColumns": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+              },
+              "additionalProperties": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
               }
             }
           },

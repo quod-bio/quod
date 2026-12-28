@@ -1,0 +1,14 @@
+{
+  "fields": [
+    {
+      "name": "gene",
+      "type": "string",
+      "description": "Gene symbol."
+    },
+    {
+      "name": "extra",
+      "type": "string",
+      "description": "The extra."
+    }
+  ]
+}

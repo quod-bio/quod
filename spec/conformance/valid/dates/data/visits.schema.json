@@ -1,0 +1,14 @@
+{
+  "fields": [
+    {
+      "name": "day",
+      "type": "date",
+      "description": "The day."
+    },
+    {
+      "name": "seen",
+      "type": "datetime",
+      "description": "The seen."
+    }
+  ]
+}

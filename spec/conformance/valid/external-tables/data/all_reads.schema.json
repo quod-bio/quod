@@ -1,0 +1,23 @@
+{
+  "fields": [
+    {
+      "name": "read_id",
+      "type": "string",
+      "description": "Read name."
+    },
+    {
+      "name": "mapped_at",
+      "type": "datetime",
+      "description": "When it was mapped."
+    },
+    {
+      "name": "quality",
+      "type": "integer",
+      "description": "Mapping quality.",
+      "unit": "Phred"
+    }
+  ],
+  "primaryKey": [
+    "read_id"
+  ]
+}

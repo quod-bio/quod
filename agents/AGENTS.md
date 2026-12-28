@@ -15,14 +15,15 @@ README.md                   # Human summary: contents, headline finding, provena
 PROMPT.md                   # AI-assistant starter prompt with 3 concrete, data-grounded tasks
 data/
   <table_name>.csv          # Tidy UTF-8 CSV (LF endings), one observation per row
-  <table_name>.json         # Optional schema-cast twin; CSV is canonical, `quod-bio build` generates/checks it
-  <table_name>.schema.json  # Frictionless Table Schema for <table_name>.csv
+  <table_name>.parquet      # Or the same table as Parquet, for large ones; never both
+  <table_name>.json         # Optional schema-cast twin of a CSV; `quod-bio build` generates/checks it
+  <table_name>.schema.json  # Frictionless Table Schema for that table
   <extra_file>.<ext>        # Optional .nw/.nwk/.tre/.cif/.json file; no .schema.json
 graphs/
   <graph_slug>.js           # Self-contained ES module per interactive figure (target: 3 graphs)
 ```
 
-There is no size limit in the standard. Keep the curated tables a browser loads compact so pages render quickly, and link raw or massive originals in `quod:fullData`. A target host may enforce its own upload limit at publish time.
+There is no size limit in the standard. Keep the curated tables a browser loads compact so pages render quickly, and link raw or massive originals in `quod:fullData`. Use Parquet when a table is too big to be comfortable as CSV; `check` warns when a graph reads one over 25 MiB. A target host may enforce its own upload limit at publish time.
 
 `preprint.json` (`quod-preprint/1`; unknown keys are rejected):
 ```json
@@ -55,7 +56,7 @@ Run both checks before curating anything. If either fails, **stop and report a b
 2. **Tidy CSVs:** Unpivot wide spreadsheets to one observation per row. Use `snake_case` headers (include units in column names where helpful, e.g. `length_mya`). **Keep authors' exact values, IDs, and units** — never convert units. Link raw or large unchanged originals (with `contentSize` in bytes and `sha256`) in `quod:fullData`.
 3. **Missing / below-detection values:** Write an empty cell (`""` → `null` when cast) plus a boolean flag column (e.g. `below_detection`, `not_scored`). **Never impute, never write `0`, never invent a detection limit or unit.** Map source `NA`, `n.d.`, `nan`, `-` to empty cells.
    - **Structural absence is not a missing value.** If a combination cannot exist, omit the row (or leave the cell empty with no flag) and say so in the field description. Flags mean a value that should exist was not measured, not scored or below detection.
-4. **Frictionless Table Schema (`data/<name>.schema.json`):** Every CSV table MUST have a sibling schema file:
+4. **Frictionless Table Schema (`data/<name>.schema.json`):** Every table, CSV or Parquet, MUST have a sibling schema file:
    ```json
    {
      "missingValues": ["", "NA"],
@@ -66,7 +67,7 @@ Run both checks before curating anything. If either fails, **stop and report a b
      ]
    }
    ```
-   Supported types: `string`, `integer`, `number`, `boolean`. Every field requires a non-empty `description`; omit `unit` if the paper gives none.
+   Supported types: `string`, `integer`, `number`, `boolean`, `date` (`YYYY-MM-DD`), `datetime` (ISO 8601). Parquet columns must match the fields by name, order and type, with nulls for missing values and no nested columns (SPEC section 2.1). Every field requires a non-empty `description`; omit `unit` if the paper gives none.
 5. **Cross-check & recompute:** Verify 100% of cells against any author-supplied tidy table, or spot-check ≥10 cells manually. Recompute **every** headline number from your curated tables (counts, medians, means, correlations, cut-offs, ranks). Log in `quod:curationNotes` which numbers reproduce and which do **not**.
 6. **Zero-hallucination rule:** **Never quote an unreproduced or unchecked number** in `headlineFinding`, graph titles/subtitles/captions, or `PROMPT.md`. Keep verbatim prose in `preprint.json` (no editorial notes inside `preprint.json`; put all caveats in `quod:curationNotes`).
 
@@ -82,12 +83,12 @@ Copy the shape of [`examples/culex-pipiens-pangenome`](../examples/culex-pipiens
 2. **Root Dataset** (`./`):
    - `name` (verbatim latest title), `description`, `datePublished`, `license` (CC BY 4.0 or CC0 URI), `author` (`Person` list in paper order), `publisher` (`https://quod.bio`, `Organization`, `Quod`).
    - `isBasedOn`: the `ScholarlyArticle` (DOI + licence) and pinned source `Dataset`s (URL/DOI + licence).
-   - `quod:slug`; `quod:headlineFinding` (**≤260 chars**, one third-person sentence for a general scientific reader, jargon spelled out, verified numbers only); `quod:attribution` (citation + `"Reformatted by Quod; no values were changed."`); `quod:curationNotes` (numbered audit trail: versions, licence basis, reshapes, renames/drops, missing counts, derived columns, cross-checks, reproduced vs unreproduced); optional `quod:fullData` (`[{ name, contentSize, sha256, url, license }]`).
+   - `quod:slug`; `quod:headlineFinding` (**≤260 chars**, one third-person sentence for a general scientific reader, jargon spelled out, verified numbers only); `quod:attribution` (citation + `"Reformatted by Quod; no values were changed."`); `quod:curationNotes` (numbered audit trail: versions, licence basis, reshapes, renames/drops, missing counts, derived columns, cross-checks, reproduced vs unreproduced); optional `quod:fullData` (`[{ name, contentSize, sha256, url, license }]`). For an original that is a Parquet or CSV table, add `tableName`, `schema` (`data/<tableName>.schema.json`), `encodingFormat` and, if known, `rowCount`, so its columns are described; run `quod-bio check --verify-remote`. Graphs cannot read it.
    - `hasPart`: `preprint.json`, `PROMPT.md`, every `data/*` file, every `graphs/*.js` (display order).
-3. **Tables** (`data/<name>.csv`): `encodingFormat: "text/csv"`, `conformsTo` the schema file, `quod:tableName`, optional `quod:jsonPath` and `sha256` (CLI-filled), `quod:sources`.
+3. **Tables** (`data/<name>.csv` or `.parquet`): `encodingFormat` `text/csv` or `application/vnd.apache.parquet`, `conformsTo` the schema file, `quod:tableName`, optional `sha256` (CLI-filled) and, for CSV only, `quod:jsonPath`, `quod:sources`.
 4. **Non-tabular files** (e.g. `data/species_tree.nw`): `quod:fileKey`, `encodingFormat`, `quod:sources`; no `conformsTo`. Graphs receive them as UTF-8 strings in `data.files[key]`.
 5. **`quod:sources`** items have a pinned `url` plus a locator: `sheet` + `range` (spreadsheet), `path` (TSV, GFF3, Newick, other file) or `member` (inside a zip/tar). Add `cells` and `figure` to say which rows and which paper figure.
-6. **Graphs** (`@type: ["File", "SoftwareSourceCode"]`): `name`, `quod:subtitle` (≤290), `quod:caption` (≤290, verified paper results only), `quod:sourceFigure`, `quod:kind` (`svg`|`webgl`), `quod:inputs` (`{ tables, files }`). These must equal the module's `meta`.
+6. **Graphs** (`@type: ["File", "SoftwareSourceCode"]`): `name`, `quod:subtitle` (≤290), `quod:caption` (≤290, verified paper results only), `quod:sourceFigure`, `quod:kind` (`svg`|`webgl`), `quod:inputs` (`{ tables, files }`, and optional `tableColumns: { <table>: [<column>, …] }` to receive only those columns; use it for wide or Parquet tables). These must equal the module's `meta`.
 
 Do not invent `quod:` properties; the schema rejects them.
 
@@ -220,7 +221,7 @@ Do this pass after the graphs work, before handoff:
 
 - [ ] Licence gate passed (`cc_by`/`cc0` preprint + explicit permissive data licence, sources pinned to commit SHA / Zenodo version); title checked against the latest version page.
 - [ ] Crate and `preprint.json` validate against `spec/schema/`.
-- [ ] Every CSV validates against its table schema (and matches any JSON twin), has zero imputed zeros, and traces to source file and cells; browser-loaded tables are compact and raw or massive originals are linked in `quod:fullData`.
+- [ ] Every table validates against its table schema (and a CSV matches any JSON twin), has zero imputed zeros, and traces to source file and cells; browser-loaded tables are compact and raw or massive originals are linked in `quod:fullData`.
 - [ ] Every number in `headlineFinding`, titles, subtitles, captions and `PROMPT.md` was recomputed from `data/`; unreproduced numbers are logged in `quod:curationNotes` and never quoted.
 - [ ] Every graph is self-contained (no `fetch()`, imports, `innerHTML` with data or hex), calls `onExportReady`, cleans up in `destroy()`.
 - [ ] Refinement pass done; inspected in **both themes** at **`1600×1200`, `1920×1080`, `375×812`** plus exported PNGs (non-blank, no clipped labels, legible null marks, no console errors).

@@ -36,6 +36,21 @@ function literal(node: any): unknown {
   throw new Error("`meta` must use literal values only");
 }
 
+/** `inputs.tableColumns`, if given, names some of the input tables and at least one column of each. */
+function checkTableColumns(inputs: any): void {
+  const { tableColumns, tables } = inputs ?? {};
+  if (tableColumns === undefined) return;
+  if (tableColumns === null || typeof tableColumns !== "object" || Array.isArray(tableColumns)) {
+    throw new Error("`meta.inputs.tableColumns` must be an object of column name lists");
+  }
+  for (const [table, columns] of Object.entries(tableColumns)) {
+    if (!Array.isArray(tables) || !tables.includes(table)) throw new Error(`\`meta.inputs.tableColumns\` names "${table}", which is not in inputs.tables`);
+    if (!Array.isArray(columns) || columns.length === 0 || columns.some((c) => typeof c !== "string" || !c) || new Set(columns).size < columns.length) {
+      throw new Error(`\`meta.inputs.tableColumns.${table}\` must be a non-empty list of different column names`);
+    }
+  }
+}
+
 export function readGraphMeta(source: string): unknown {
   const { body } = parse(source, { ecmaVersion: "latest", sourceType: "module" }) as any;
   const declarations = new Map<string, any>();
@@ -53,5 +68,7 @@ export function readGraphMeta(source: string): unknown {
     }
   }
   if (!local || !declarations.has(local)) throw new Error("no `export const meta = {...}` found");
-  return literal(declarations.get(local));
+  const meta = literal(declarations.get(local)) as any;
+  checkTableColumns(meta?.inputs);
+  return meta;
 }

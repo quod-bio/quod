@@ -1,0 +1,9 @@
+{
+  "fields": [
+    {
+      "name": "read_id",
+      "type": "string",
+      "description": "The read_id."
+    }
+  ]
+}
