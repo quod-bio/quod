@@ -1,22 +1,56 @@
-# Quod Open Source v0.1
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/quod-banner-dark.svg">
+    <img alt="Quod — Living preprints. Open science that humans and AI can both read." src="docs/quod-banner-light.svg">
+  </picture>
+</p>
 
-An open toolchain for developers and computational researchers: turn a paper and its data
-into a validated, machine-readable package with an interactive page. A CLI with a local MCP
-server, an open standard and a static viewer.
+# Quod
 
-**Status:** v0.1, of both the [standard](spec/SPEC.md) and the `quod-bio` npm package.
+Quod is an open-source standard and toolchain for living preprints and structured scientific datasets.
+It is built on existing FAIR standards, with zero lock-in.
 
-[Website](https://quod.bio) · [Documentation](https://docs.quod.bio) ·
-[Discord](https://discord.gg/mCPzFCGhs) · [Bluesky](https://bsky.app/profile/quod-bio.bsky.social)
+[Website](https://quod.bio) · [Docs](https://docs.quod.bio) ·
+[Discord](https://discord.gg/mCPzFCGhs) · [Bluesky](https://bsky.app/profile/quod-bio.bsky.social) ·
+[Spec](spec/SPEC.md)
 
-![A built Quod page shown twice: the paper's title, authors, headline finding and abstract on the left, and a live graph of basal activity across human GPCRs on the right](docs/quod-preview.png)
+- [x] [Open FAIR standard](spec/SPEC.md): `RO-Crate 1.1`, `Frictionless` and `Croissant`.
+- [x] [Typed data tables](spec/SPEC.md#21-parquet-tables): `CSV`, `Parquet` and schema-validated pointers to
+  [external tables](spec/SPEC.md#22-external-tables).
+- [x] [Sandboxed interactive figures](spec/SPEC.md#41-sandbox-and-host): `SVG` and `WebGL` under
+  `sandbox="allow-scripts"`, with PNG export and SVG export for vector figures.
+- [x] [Offline-first CLI](https://docs.quod.bio/cli/overview): `npx quod-bio` to `init`, `check`, `dev`,
+  `build` and `publish`.
+- [x] [Notebook-first Python SDK](python/README.md): `import quod_bio`, then pandas, Polars or Arrow.
+- [x] [Local MCP server](https://docs.quod.bio/cli/mcp) (`npx quod-bio mcp`) and `llms.txt` for AI assistants.
+- [x] [Versioned hosting](https://docs.quod.bio/publishing/quod-hosted) on `quod.bio`, or
+  [self-host on GitHub Pages](https://docs.quod.bio/publishing/github-pages).
+- [ ] Web Quod Creator and Auto-Graph Studio *(in progress)*.
+- [ ] Executable claim checks *(v0.2 roadmap)*.
 
-<sub>The page `quod-bio build` makes from [`examples/gpcr-basal-activity`](examples/gpcr-basal-activity/) (CC BY 4.0).</sub>
+## Documentation
+
+Full documentation is at **[docs.quod.bio](https://docs.quod.bio)**.
+
+- [Quickstart](https://docs.quod.bio/quickstart)
+- [The Quod standard](spec/SPEC.md) and its [overview](https://docs.quod.bio/standard/overview)
+- [Command line](https://docs.quod.bio/cli/overview) and [MCP server](https://docs.quod.bio/cli/mcp)
+- [Writing graphs](https://docs.quod.bio/graphs/authoring)
+- [Python library](python/README.md)
+- [Authoring guide for AI agents](agents/AGENTS.md)
+
+To contribute, start with [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Community & Support
+
+- [Discord](https://discord.gg/mCPzFCGhs): questions, help and discussion.
+- [GitHub Issues](https://github.com/quod-bio/quod/issues): bugs and proposals for the standard.
+- [Bluesky](https://bsky.app/profile/quod-bio.bsky.social): news and releases.
+- [`SECURITY.md`](SECURITY.md): how to report a security problem privately. Do not open a public issue.
+
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Quick start
-
-There are two ways in: the [command line tool](#command-line) to build a Quod's page, and the
-[Python library](#python) to read and author Quods from your analysis code.
 
 ### Command line
 
@@ -65,38 +99,8 @@ new.add_table("top_receptors", top, descriptions={"symbol": "Gene symbol."})
 Check and preview what you wrote with `npx quod-bio check my-quod` and `npx quod-bio dev my-quod`.
 The [Python guide](python/README.md) covers Polars, Parquet, external tables and private Quods.
 
-## Writing the paper in Markdown
-
-Put the paper's text in `manuscript.md` and list it in the root `hasPart`. It is GitHub Flavored Markdown with
-footnotes and LaTeX math, and `![Caption](graphs/fig1.js)` places a live graph in the text. See
-[the spec](spec/SPEC.md#32-manuscriptmd) and
-[a complete small example](cli/test/fixtures/markdown-paper/).
-
-## Large tables
-
-A table in `data/` can be Parquet instead of CSV, with the same kind of schema beside it. A graph that reads one
-fetches only the columns it lists in `inputs.tableColumns`. A table too large to ship can stay where it is published:
-give its `quod:fullData` entry a `tableName`, `schema` and `encodingFormat`, and the page, `llms.txt` and MCP server
-describe its columns without downloading it. See [the spec](spec/SPEC.md#21-parquet-tables).
-
-```sh
-quod-bio check                                  # offline
-quod-bio check --verify-remote                  # also: is each external table there, with this size and schema?
-quod-bio check --verify-remote --verify-sha256  # also download each one and compare its checksum
-```
-
-## Toolchain
-
-| Path | Contents | Licence |
-| --- | --- | --- |
-| `cli/` | The `quod-bio` command line tool and MCP server | Apache-2.0 |
-| `python/` | [The Python library](python/README.md), `import quod_bio`: read and author Quods | Apache-2.0 |
-| `spec/` | [The Quod standard](spec/SPEC.md): an RO-Crate profile with Frictionless table schemas | CC-BY-4.0 |
-| `page/` | The static page viewer | Apache-2.0 |
-| `examples/` | [Example Quods](examples/README.md) | CC-BY-4.0 |
-| `agents/` | Optional [authoring guide for AI agents](agents/AGENTS.md) | Apache-2.0 |
-
-## Commands
+<details>
+<summary><b>All commands</b></summary>
 
 | Command | Purpose |
 | --- | --- |
@@ -111,16 +115,36 @@ quod-bio check --verify-remote --verify-sha256  # also download each one and com
 
 `quod-bio <command> --help` lists each command's options.
 
-## Examples
+</details>
 
-Two real papers as Quods, each runnable from a clone with `npx quod-bio dev <folder>`:
+<details>
+<summary><b>Writing the paper in Markdown</b></summary>
 
-- [`examples/culex-pipiens-pangenome`](examples/culex-pipiens-pangenome/): the pangenome of the
-  _Culex pipiens_ mosquito complex.
-- [`examples/gpcr-basal-activity`](examples/gpcr-basal-activity/): basal activity across human
-  GPCRs and a GPR161 mutational scan.
+Put the paper's text in `manuscript.md` and list it in the root `hasPart`. It is GitHub Flavored Markdown with
+footnotes and LaTeX math, and `![Caption](graphs/fig1.js)` places a live graph in the text. See
+[the spec](spec/SPEC.md#32-manuscriptmd) and
+[a complete small example](cli/test/fixtures/markdown-paper/).
 
-## Publishing to GitHub Pages
+</details>
+
+<details>
+<summary><b>Large tables: Parquet and external files</b></summary>
+
+A table in `data/` can be Parquet instead of CSV, with the same kind of schema beside it. A graph that reads one
+fetches only the columns it lists in `inputs.tableColumns`. A table too large to ship can stay where it is published:
+give its `quod:fullData` entry a `tableName`, `schema` and `encodingFormat`, and the page, `llms.txt` and MCP server
+describe its columns without downloading it. See [the spec](spec/SPEC.md#21-parquet-tables).
+
+```sh
+quod-bio check                                  # offline
+quod-bio check --verify-remote                  # also: is each external table there, with this size and schema?
+quod-bio check --verify-remote --verify-sha256  # also download each one and compare its checksum
+```
+
+</details>
+
+<details>
+<summary><b>Publishing to GitHub Pages</b></summary>
 
 Run these from a Quod folder inside a git repository:
 
@@ -139,7 +163,10 @@ remote URL, or is `/` when the branch has a `CNAME` file; set it with `--base`. 
 In the repository's Settings > Pages, set the source to the `gh-pages` branch, or to GitHub
 Actions if you use `--workflow`. The workflow runs `quod-bio` from npm. `--force` overwrites an existing workflow file.
 
-## Publishing to quod.bio
+</details>
+
+<details>
+<summary><b>Publishing to quod.bio</b></summary>
 
 ```sh
 quod-bio login                        # sign in through your browser
@@ -163,6 +190,51 @@ page needs a CC BY 4.0 or CC0 1.0 licence. With `--visibility private` or `unlis
 may leave the licence out while it is a draft; pass the flag on each publish of such a draft.
 `quod-bio check` on its own always asks for the licence.
 
+</details>
+
+## How it works
+
+A Quod is a plain folder. You can read it, diff it and host it without any Quod service.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/quod-architecture-dark.svg">
+    <img alt="How Quod works: a Quod folder of manuscript, tables, schemas, graphs and ro-crate-metadata.json is described with RO-Crate 1.1, Frictionless Table Schema, Croissant and KaTeX, then used by the static viewer, the Python SDK, the MCP server and llms.txt, and hosting on quod.bio or GitHub Pages." src="docs/quod-architecture-light.svg">
+  </picture>
+</p>
+
+> If an open standard exists with an open licence, we adopt it rather than inventing a proprietary format.
+
+Where none does, the [standard](spec/SPEC.md) adds a small profile of its own, openly licensed under CC BY 4.0.
+
+- **[RO-Crate 1.1](https://w3id.org/ro/crate/1.1):** `ro-crate-metadata.json` records authors, licence,
+  files and provenance.
+- **[Frictionless Table Schema](https://datapackage.org/standard/table-schema/):** each table in `data/` has
+  column types, units and descriptions.
+- **CSV and [Apache Parquet](https://parquet.apache.org/):** the tables themselves, one canonical file each.
+- **[GitHub Flavored Markdown](https://github.github.com/gfm/):** `manuscript.md` holds the paper's text. An
+  imported preprint uses `preprint.json` instead.
+- **[Croissant](https://mlcommons.org/working-groups/data/croissant/):** `quod-bio build` generates dataset
+  metadata that machine-learning tools can read.
+- **[KaTeX](https://katex.org/):** LaTeX math, typeset when the page is built.
+- **Browser sandbox:** each graph in `graphs/` runs in an iframe with `sandbox="allow-scripts"` and no
+  network access.
+- **[Model Context Protocol](https://modelcontextprotocol.io/) and `llms.txt`:** read-only ways for AI
+  assistants to read a Quod.
+
+## Packages and status
+
+Quod is at v0.1.
+
+| Component | What it is | Directory | Licence | Status |
+| --- | --- | --- | --- | --- |
+| CLI `quod-bio` | Create, check, preview, build and publish | [`cli/`](cli/) | Apache-2.0 | v0.1, unreleased |
+| Python SDK `quod_bio` | Read and author Quods | [`python/`](python/README.md) | Apache-2.0 | v0.1, unreleased |
+| Quod Standard | RO-Crate profile and JSON Schemas | [`spec/`](spec/SPEC.md) | [CC-BY-4.0](spec/LICENSE) | v0.1 |
+| Static viewer | The page for a Quod | [`page/`](page/) | Apache-2.0 | v0.1 |
+| MCP server | `quod-bio mcp`, local and read-only | [`cli/`](cli/) | Apache-2.0 | v0.1 |
+| Examples | Real papers as Quods, runnable from a clone | [`examples/`](examples/README.md) | [CC-BY-4.0](examples/LICENSE) | Two examples |
+
 ## Development
 
 Requires Node 20 or later (20.6 or later to run the tests).
@@ -174,15 +246,6 @@ npm run build
 npm test
 node dist/cli/index.js --help
 ```
-
-## Community
-
-- [Discord](https://discord.gg/mCPzFCGhs): questions, help and discussion.
-- [Bluesky](https://bsky.app/profile/quod-bio.bsky.social): news and releases.
-- [docs.quod.bio](https://docs.quod.bio): guides and reference.
-
-Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems
-privately, as [`SECURITY.md`](SECURITY.md) describes.
 
 ## Contributing & Governance
 
