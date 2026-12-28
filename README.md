@@ -128,6 +128,21 @@ footnotes and LaTeX math, and `![Caption](graphs/fig1.js)` places a live graph i
 </details>
 
 <details>
+<summary><b>Arranging the page</b></summary>
+
+`quod:layout` on the root dataset of `ro-crate-metadata.json` is optional. It chooses the view the page opens on, the
+order of sections and figures, and one key figure to show live below the headline finding:
+
+```json
+"quod:layout": { "focus": "manuscript", "sections": ["abstract", "results"], "figures": ["fig2", "fig1"], "heroFigure": "fig2" }
+```
+
+Sections and figures that are not listed follow in their usual order, and `quod-bio check` reports names that do not
+exist. See [the spec](spec/SPEC.md#23-layout).
+
+</details>
+
+<details>
 <summary><b>Large tables: Parquet and external files</b></summary>
 
 A table in `data/` can be Parquet instead of CSV, with the same kind of schema beside it. A graph that reads one

@@ -45,8 +45,8 @@ its data and figures, a paper's text alone, a figure with its data, or a dataset
 "@context": ["https://w3id.org/ro/crate/1.1/context", { "quod": "https://quod.bio/ns/v0.1#" }]
 ```
 
-`@graph` holds flat entities with unique `@id`s. The structured values of `quod:fullData`, `quod:sources` and
-`quod:inputs` are the one exception: they stay inline.
+`@graph` holds flat entities with unique `@id`s. The structured values of `quod:fullData`, `quod:sources`,
+`quod:inputs` and `quod:layout` are the one exception: they stay inline.
 
 **Metadata descriptor:** `@id: "ro-crate-metadata.json"`, `@type: "CreativeWork"`, `about: {"@id": "./"}`,
 `conformsTo: [{"@id": "https://w3id.org/ro/crate/1.1"}, {"@id": "https://quod.bio/spec/v0.1"}]`.
@@ -68,6 +68,7 @@ its data and figures, a paper's text alone, a figure with its data, or a dataset
 | `quod:attribution` | Footer citation |
 | `quod:curationNotes` | Array of strings: the audit trail |
 | `quod:fullData` | Optional: `[{name, contentSize (bytes), sha256, url, license}]`, and `encodingFormat`, `tableName`, `schema` and `rowCount` for an external table (section 2.2) |
+| `quod:layout` | Optional: which view the page opens on, the order of sections and figures, and a key figure (section 2.3) |
 | `hasPart` | References to `manuscript.md` or `preprint.json` if present, every `data/` file and every graph (graphs in display order), with at least one of these; `PROMPT.md` if present SHOULD be listed |
 
 **Manuscript** (`manuscript.md`): `@type` `File` with `MediaObject` or `ScholarlyArticle`,
@@ -103,7 +104,7 @@ decodes only those columns.
 
 **Conformance** is the JSON Schema plus these checks: `@id`s are unique; every `hasPart` and `conformsTo`
 reference resolves to an entity and a file; `manuscript.md` or `preprint.json`, if present, and every file in `data/` and `graphs/` are in `hasPart`; table names match file names and no two tables, local or external, share one; graph inputs name local tables,
-their columns and file keys; each module's `meta` matches its entity; tables validate against their schemas; twins and
+their columns and file keys; `quod:layout` names sections and graphs that exist; each module's `meta` matches its entity; tables validate against their schemas; twins and
 hashes match. Checking MUST NOT need the network: whether an external table is still at its `url`, unchanged, is a
 separate check that a validator MAY offer (`quod-bio check --verify-remote`). [`conformance/`](conformance/) holds
 Quods to test a validator against.
@@ -148,6 +149,49 @@ format.
 A reader can describe an external table from the package alone. Graphs cannot use one: `quod:inputs` MUST NOT name
 it. To plot it, put the part that is needed in a local table.
 
+### 2.3 Layout
+
+A Quod MAY say how its page is arranged with `quod:layout` on the root dataset. Every property is optional, and
+without `quod:layout` nothing changes.
+
+```json
+"quod:layout": { "focus": "manuscript", "sections": ["abstract", "results"], "figures": ["fig2", "fig1"], "heroFigure": "fig2" }
+```
+
+| Property | Value |
+| --- | --- |
+| `focus` | The view the page opens on: `"manuscript"`, `"figures"` or `"data"`. Default: `"manuscript"` if there is paper text, else `"figures"` if there are graphs, else `"data"` |
+| `sections` | Top-level sections of the paper, in the order to show them |
+| `figures` | Graph IDs (`<id>` of `graphs/<id>.js`), in the order to list them in the figures view |
+| `heroFigure` | The ID of one graph to show live directly below the title and headline finding |
+
+Layout only arranges. It MUST NOT hide anything, and it does not change any file, anchor, `llms.txt` or Croissant.
+There are no other properties: colours, fonts and other styling belong to the viewer, and validators MUST reject them.
+
+- **`focus`** is a preference. A link to a place on the page (`#…`) wins over it, and a view with nothing to show is
+  replaced by the default. The figures view lists the graphs that `manuscript.md` does not place in its text.
+- **`sections`** names each section by its slug or by its exact heading. In `manuscript.md` the slug is that of
+  section 3.2 (`results` for the anchor `s-results`) and the top-level headings are those of the highest level used;
+  in `preprint.json` it is the `id` of an entry of `sections`. A slug is tried first, then the first equal heading.
+  - Sections that are not listed MUST follow the listed ones, in the order of the text. This includes an "Abstract"
+    section, so list it first to keep it first.
+  - Text before the first heading stays first. So does the `abstract` of a `preprint.json` without an "Abstract"
+    section, unless it is listed, as `abstract`. The `figures` of `preprint.json` follow its last main section; its
+    supplementary files and references, and the footnotes of `manuscript.md`, stay at the end.
+  - Subsections move with their section. Figures keep the numbers that the text cites, and the contents tree follows
+    the order shown.
+  - With paper text, a name that matches no section, or two names for one section, is an error. Without paper text,
+    `sections` MUST be empty or absent.
+- **`figures`** and **`heroFigure`** MUST name graphs of the Quod. Graphs that are not listed follow, in `hasPart`
+  order.
+- **`heroFigure`** runs in the same locked iframe as any graph (section 4.1). It appears in the paper view or,
+  without paper text, in the view the page opens on. If the page opens on the figures view, it is also the first
+  figure there, before `figures`. A viewer SHOULD NOT run it twice in one view: where the text places it, the
+  caption and a link to it are enough.
+
+`focus`, `sections`, `figures` and `heroFigure` are checked by the JSON Schema for type, repeats and empty names; a
+validator MUST also check that the names exist.
+
 ## 3. The paper's text
 
 A crate MAY carry its paper as `manuscript.md` or as `preprint.json`, never both. A dataset has neither.
@@ -184,7 +228,8 @@ It is compiled to static HTML at build time, so no Markdown or math code runs in
 - **Math** is inline `$…$` or display `$$…$$`, typeset with KaTeX. Inline math opens before a non-space and closes
   after one, never before a digit, so "$5 and $10" is text; `\$` is always a dollar sign. Invalid LaTeX fails
   `check`.
-- **Figures** are images in a paragraph of their own, numbered in order, with the alt text as caption.
+- **Figures** are images in a paragraph of their own, numbered in order, with the alt text as caption. A graph
+  without alt text is captioned by its `quod:caption`.
   `![Caption](graphs/<id>.js)` shows that graph live, in its locked iframe (section 4.1); the crate MUST declare
   it, and it MAY be placed only once. Graphs not placed in the text are listed after it. Any other image MUST be
   a `.png`, `.jpg`, `.jpeg`, `.gif` or `.webp` file directly in `figures/` or `assets/`; names starting

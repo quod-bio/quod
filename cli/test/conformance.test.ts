@@ -42,6 +42,14 @@ const WORDING: Record<string, RegExp> = {
   "encoding-format": /\/encodingFormat: must be equal to one of/,
   "local-inputs": /an external table; graphs read only tables in data\//,
   "table-columns": /tableColumns names unknown column/,
+  "layout-focus": /quod:layout\/focus: must be equal to one of the allowed values/,
+  "layout-graph": /quod:layout (figures|heroFigure) names "absent", but graphs\/absent\.js is not a graph/,
+  "layout-section": /quod:layout sections names "introducton", which is not a top-level section; the sections are introduction, results/,
+  "layout-same-section": /quod:layout sections names one section twice/,
+  "layout-unique": /quod:layout\/(figures|sections): must NOT have duplicate items/,
+  "layout-name": /quod:layout\/sections\/1: must NOT have fewer than 1 characters/,
+  "layout-no-paper": /quod:layout sections must be empty or left out/,
+  "layout-property": /quod:layout: must NOT have additional properties "accentColor"/,
   "large-graph-table": /above 26214400 bytes \(25 MiB\)/,
 };
 

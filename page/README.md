@@ -24,6 +24,14 @@ A host may describe other versions of a Quod by setting `window.__QUOD_HOST_META
 `{ "author": { "handle": "…", "url": "…" }, "versions": [{ "label": "v2", "url": "…", "current": true }] }`.
 The page then shows a version menu and the handle under the title. A self-hosted copy shows neither.
 
+## Layout
+
+`quod:layout` ([spec](../spec/SPEC.md), section 2.3) reaches `renderPage` as `PageModel.layout`, which a host that
+builds its own model can fill with `layoutOf(crate)` from `cli/src/core/layout.ts`. Everything is arranged in the
+HTML; `quod-page.js` only reads `landing`, the view to open, from `#quod-config`. The key figure is a copy of
+its graph with the id `hero`, started on its own, so `#g-<id>` always leads to the graph's own place. Only where a
+Quod without a paper opens on its figures is it the graph itself.
+
 ## Graph sandbox
 
 The page shows only the views a crate has content for: Preprint or Paper (with `preprint.json` or

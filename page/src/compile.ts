@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { doiFromIdentifier } from "../../cli/src/core/compilers.js";
 import { externalTables, fullData, isExternalTable, tableFormat } from "../../cli/src/core/crate.js";
+import { layoutOf } from "../../cli/src/core/layout.js";
 import { parseManuscript } from "../../cli/src/core/manuscript.js";
 import { readJsonArray, readTable, readText, sha256File, type TableSchema, type Value } from "../../cli/src/core/csv.js";
 import { parquetRowCount, readParquet } from "../../cli/src/core/parquet.js";
@@ -249,6 +250,7 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
     files,
     fullData: fullData(crate).filter((entry) => !isExternalTable(entry)),
     external,
+    layout: layoutOf(crate),
     ...buildPrompt({ preprint, manuscript, dataset, tables, graphs, promptMd }),
   }, crateJson.size));
   return { files: [...written].sort() };

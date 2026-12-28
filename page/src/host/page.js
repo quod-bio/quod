@@ -90,7 +90,7 @@ function showView(id) {
 function route({ focus = true } = {}) {
   let target = null;
   try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { /* malformed hash */ }
-  const frame = target?.closest(".q-frame") ?? frames[0];
+  const frame = target?.closest(".q-frame") ?? document.getElementById(config.landing) ?? frames[0];
   const changed = frame.id !== view;
   if (changed) showView(frame.id);
   if (target && target !== frame) {

@@ -1,0 +1,22 @@
+# Conformance: layout-fallback
+
+> Synthetic data that tests one part of the standard.
+
+- Licence: https://creativecommons.org/licenses/by/4.0/
+- Attribution: Quod conformance suite, layout-fallback (CC BY 4.0).
+- Authors: Test Author
+
+## Metadata
+
+- [RO-Crate](ro-crate-metadata.json): provenance, sources and licences
+- [Croissant](croissant.json): machine-readable description of the tables
+
+## Tables
+
+### genes
+
+[data/genes.csv](data/genes.csv)
+
+- gene (string): Gene symbol.
+- count (integer): Reads.
+- score (number, log2 fold change): Effect size.

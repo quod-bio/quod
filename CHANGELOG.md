@@ -22,6 +22,12 @@ All notable changes to this project are recorded here. The format is based on
 - **Python library (`quod_bio`):** [open and author Quods](python/README.md), load tables into pandas,
   Polars or Arrow, download files with size and checksum verification, and add local and external
   tables.
+- **Layout:** optional [`quod:layout`](spec/SPEC.md#23-layout) on the root dataset chooses the opening view, the
+  order of sections and figures, and a key figure below the headline finding. `check` rejects unknown names.
 - **Examples:** two real papers as Quods, in [`examples/`](examples/README.md).
+
+### Fixed
+
+- A graph placed in `manuscript.md` shows one caption, the author's, instead of that and the graph's own.
 
 [0.1.0]: https://github.com/quod-bio/quod/commits/main
