@@ -55,6 +55,7 @@ quod-bio check --verify-remote --verify-sha256  # also download each one and com
 | Path | Contents | Licence |
 | --- | --- | --- |
 | `cli/` | The `quod-bio` command line tool and MCP server | Apache-2.0 |
+| `python/` | [The Python library](python/README.md), `import quod_bio`: read and author Quods | Apache-2.0 |
 | `spec/` | [The Quod standard](spec/SPEC.md): an RO-Crate profile with Frictionless table schemas | CC-BY-4.0 |
 | `page/` | The static page viewer | Apache-2.0 |
 | `examples/` | [Example Quods](examples/README.md) | CC-BY-4.0 |
