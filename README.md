@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/quod-banner-dark.svg">
-    <img alt="Quod — Living preprints. Open science that humans and AI can both read." src="docs/quod-banner-light.svg">
+    <img alt="Quod — Living preprints. Human- and Agent-readable Open Science." src="docs/quod-banner-light.svg">
   </picture>
 </p>
 
@@ -199,7 +199,7 @@ A Quod is a plain folder. You can read it, diff it and host it without any Quod 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/quod-architecture-dark.svg">
-    <img alt="How Quod works: a Quod folder of manuscript, tables, schemas, graphs and ro-crate-metadata.json is described with RO-Crate 1.1, Frictionless Table Schema, Croissant and KaTeX, then used by the static viewer, the Python SDK, the MCP server and llms.txt, and hosting on quod.bio or GitHub Pages." src="docs/quod-architecture-light.svg">
+    <img alt="How Quod works: a Quod folder of manuscript, tables, schemas, graphs and ro-crate-metadata.json, built on RO-Crate 1.1, Frictionless Table Schema, Croissant and KaTeX, and used by the static viewer, the Python SDK, the MCP server and llms.txt, and hosting on quod.bio or GitHub Pages." src="docs/quod-architecture-light.svg">
   </picture>
 </p>
 
