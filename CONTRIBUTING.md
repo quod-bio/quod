@@ -3,6 +3,9 @@
 Thank you for contributing to `quod-bio/quod`. This repository contains the open-source Quod CLI,
 MCP server, static paper viewer, example Quods, and the v0.1 Quod Standard.
 
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Do not report security problems in a public
+issue; [`SECURITY.md`](SECURITY.md) says how to report them.
+
 ## What lives here and licensing
 
 This repository is dual licensed. Contributions are accepted under the licence of the directory
