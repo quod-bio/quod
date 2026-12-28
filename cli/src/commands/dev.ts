@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { buildCrate } from "./build.js";
+import { fail, mark, paint, styled } from "../core/ui.js";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -67,14 +68,19 @@ export async function dev(directory: string, { port = "4173" }: { port?: string 
       if (await buildCrate(dir, { out })) {
         const previous = current;
         current = out;
-        console.log(`reloaded (build ${builds}); refresh the browser`);
+        console.log(
+          !styled() ? `reloaded (build ${builds}); refresh the browser`
+          : builds === 1 ? `${mark("ok")} built`
+          : `${mark("ok")} reloaded (build ${builds}) · refresh the browser`,
+        );
         if (previous) rmSync(previous, { recursive: true, force: true });
         return;
       }
     } catch (error) {
-      console.error(`error  ${(error as Error).message}`);
+      const { message } = error as Error;
+      fail(message, `error  ${message}`);
     }
-    console.error(current ? "build failed; still serving the last good build" : "build failed; fix the problems above");
+    fail(current ? "build failed; still serving the last good build" : "build failed; fix the problems above");
   }
 
   const server = createServer((request, response) => {
@@ -139,7 +145,12 @@ export async function dev(directory: string, { port = "4173" }: { port?: string 
       server.once("error", fail);
       server.listen(number, "127.0.0.1", done);
     });
-    console.log(`serving http://127.0.0.1:${(server.address() as { port: number }).port}  (Ctrl+C to stop)`);
+    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    console.log(
+      styled()
+        ? `\n  ${paint("bold", "Local preview")}  ${paint("lime", url)}\n  ${paint("dim", "Watching for changes · Ctrl+C to stop")}\n`
+        : `serving ${url}  (Ctrl+C to stop)`,
+    );
     await new Promise<void>((done) => {
       process.once("SIGINT", done);
       process.once("SIGTERM", done);

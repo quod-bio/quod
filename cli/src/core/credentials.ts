@@ -59,6 +59,23 @@ export function loadCredentials(): Credentials | undefined {
   return data;
 }
 
+/**
+ * Who the saved credentials belong to, for display only: reads the local file, never the network,
+ * and never throws. An unusable file, or an expired session that cannot be renewed, is signed out.
+ */
+export function localAuth(): { handle?: string } | undefined {
+  try {
+    refuseLink(configDir());
+    refuseLink(credentialsPath());
+    const data = JSON.parse(readFileSync(credentialsPath(), "utf8"));
+    if (!isToken(data?.access_token)) return undefined;
+    if (data.expires_at <= Date.now() / 1000 && !data.refresh_token) return undefined;
+    return isToken(data.handle) ? { handle: data.handle } : {};
+  } catch {
+    return undefined;
+  }
+}
+
 /** Writes to a private temporary file and renames it, so readers never see half a file. */
 export function saveCredentials(credentials: Credentials): void {
   const dir = configDir();

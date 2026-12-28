@@ -11,6 +11,8 @@ import { formatIssue, readTable, type TableSchema } from "../core/csv.js";
 import { MANUSCRIPT } from "../core/manuscript.js";
 import { emitFallbackPage, type PageInput } from "../core/page.js";
 import { validateCrate } from "../core/validate.js";
+import { size } from "../core/hosted.js";
+import { fields, mark, styled, warn } from "../core/ui.js";
 import { printReport } from "./check.js";
 
 const MANIFEST = ".quod-build.json";
@@ -88,8 +90,8 @@ export interface BuildOptions {
   draft?: boolean;
 }
 
-/** Returns false when the crate fails validation. */
-export async function buildCrate(dir: string, { out, base = "/", skipCheck, draft }: BuildOptions): Promise<boolean> {
+/** Returns the files written, or false when the crate fails validation. */
+export async function buildCrate(dir: string, { out, base = "/", skipCheck, draft }: BuildOptions): Promise<string[] | false> {
   const loaded = loadCrate(dir);
   if (!skipCheck) {
     const report = validateCrate(loaded, { draft });
@@ -107,7 +109,7 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck, draf
     for (const issue of loaded.issues) console.error(`error  ${formatIssue(issue)}`);
     throw new Error(`cannot build without a readable ro-crate-metadata.json${unread ? ` and ${unread}` : ""}`);
   }
-  for (const issue of loaded.issues) console.error(`skipped  ${formatIssue(issue)}`);
+  for (const issue of loaded.issues) warn(formatIssue(issue), "skipped");
 
   const outDir = resolve(out);
   assertSafeOut(loaded.dir, outDir);
@@ -183,8 +185,9 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck, draf
   else emitFallbackPage(input, outDir);
   written.push("index.html");
 
-  writeFileSync(target(MANIFEST), `${JSON.stringify([...new Set(written)].sort())}\n`);
-  return true;
+  const files = [...new Set(written)].sort();
+  writeFileSync(target(MANIFEST), `${JSON.stringify(files)}\n`);
+  return files;
 }
 
 export function normalizeBase(base: string): string {
@@ -195,7 +198,13 @@ export function normalizeBase(base: string): string {
 export async function build(dir: string, options: { out?: string; base?: string; "skip-check"?: boolean }): Promise<number> {
   const out = options.out ?? join(dir, "dist");
   const base = normalizeBase(options.base ?? "/");
-  if (!(await buildCrate(dir, { out, base, skipCheck: options["skip-check"] }))) return 1;
-  console.log(`built ${resolve(out)}`);
+  const files = await buildCrate(dir, { out, base, skipCheck: options["skip-check"] });
+  if (!files) return 1;
+  if (!styled()) {
+    console.log(`built ${resolve(out)}`);
+    return 0;
+  }
+  const bytes = files.reduce((sum, name) => sum + (lstatSync(join(out, name), { throwIfNoEntry: false })?.size ?? 0), 0);
+  console.log(`${mark("ok")} built\n${fields([["output", resolve(out)], ["files", `${files.length} (${size(bytes)})`], ["base", base]])}`);
   return 0;
 }

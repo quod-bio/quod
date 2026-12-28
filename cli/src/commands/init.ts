@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
+import { fail, mark, paint, styled } from "../core/ui.js";
 import { initImport } from "./init-import.js";
 
 export interface InitOptions {
@@ -19,20 +20,21 @@ export const isSlug = (text: string) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(text);
 /** A file's text, or the path of one to copy. */
 export type Content = string | { copy: string };
 
-/** Writes the files of a new crate. Returns false, having written nothing, if one is already there. */
+/** Writes the files of a new crate. Returns those written, or false, having written nothing, if one is already there. */
 export function writeCrate(
   dir: string,
   files: Record<string, Content>,
   force: boolean | undefined,
   copy: (source: string, target: string) => void = copyFileSync,
-): boolean {
+): string[] | false {
   // An existing repository's own README and git files are kept, not treated as a clash.
   const optional = new Set(["README.md", ".gitattributes", ".gitignore"]);
   const clashes = Object.keys(files).filter((name) => !optional.has(name) && existsSync(join(dir, name)));
   if (clashes.length > 0 && !force) {
-    console.error(`Not overwriting ${clashes.join(", ")} in ${dir}. Use --force to replace them.`);
+    fail(`Not overwriting ${clashes.join(", ")} in ${dir}. Use --force to replace them.`);
     return false;
   }
+  const written: string[] = [];
   for (const [name, content] of Object.entries(files)) {
     const path = join(dir, name);
     if (optional.has(name) && existsSync(path) && !(force && name === "README.md")) continue;
@@ -40,8 +42,25 @@ export function writeCrate(
     rmSync(path, { force: true });
     if (typeof content === "string") writeFileSync(path, content);
     else copy(content.copy, path);
+    written.push(name);
   }
-  return true;
+  return written;
+}
+
+/** The terminal summary of a new crate: what was written and what to run next. */
+export function printCreated(what: string, dir: string, written: string[], notes: string[] = []): void {
+  const folder = relative(process.cwd(), dir);
+  const cd = folder ? [`cd ${/^[\w./\\:-]+$/.test(folder) ? folder : `"${folder}"`}`] : [];
+  console.log(
+    [
+      `${mark("ok")} Created ${what} in ${paint("bold", dir)}`,
+      ...written.map((name) => `  ${paint("dim", "+")} ${name}`),
+      "",
+      "Next steps",
+      ...notes.map((note) => `  ${note}`),
+      ...[...cd, "quod-bio check", "quod-bio dev"].map((step) => `  ${paint("lime", step)}`),
+    ].join("\n"),
+  );
 }
 
 const GRAPH = {
@@ -212,7 +231,9 @@ export function init(directory: string, options: InitOptions): number | Promise<
   if (title !== undefined && !title.trim()) throw new Error("--title must not be empty");
 
   const files = template({ slug: finalSlug, title: title ?? "Untitled Quod", doi: finalDoi, date: new Date().toISOString().slice(0, 10) });
-  if (!writeCrate(dir, files, force)) return 1;
-  console.log(`Created a starter Quod in ${dir}\nNext: quod-bio check, then quod-bio dev`);
+  const written = writeCrate(dir, files, force);
+  if (!written) return 1;
+  if (styled()) printCreated("a starter Quod", dir, written);
+  else console.log(`Created a starter Quod in ${dir}\nNext: quod-bio check, then quod-bio dev`);
   return 0;
 }
