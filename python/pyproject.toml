@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "quod-bio"
+version = "0.1.0"
+description = "Read and author Quods: a paper or dataset as validated, machine-readable files."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["quod", "research", "reproducibility", "open-science", "ro-crate", "frictionless", "parquet"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering",
+  "Typing :: Typed",
+]
+dependencies = ["jsonschema>=4.18"]
+
+[project.optional-dependencies]
+parquet = ["pyarrow>=15"]
+pandas = ["pandas>=2"]
+polars = ["polars>=1"]
+all = ["pyarrow>=15", "pandas>=2", "polars>=1"]
+
+[project.urls]
+Homepage = "https://quod.bio"
+Repository = "https://github.com/quod-bio/quod"
+Issues = "https://github.com/quod-bio/quod/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/quod_bio"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

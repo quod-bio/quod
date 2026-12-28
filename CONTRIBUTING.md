@@ -12,6 +12,7 @@ they modify:
 | --- | --- | --- |
 | `cli/` | The `quod-bio` CLI and local stdio MCP server | [Apache-2.0](LICENSE) |
 | `page/` | The static paper viewer | [Apache-2.0](LICENSE) |
+| `python/` | The `quod-bio` Python library | [Apache-2.0](LICENSE) |
 | `agents/` | Optional authoring guide for coding agents | [Apache-2.0](LICENSE) |
 | `spec/` | The Quod Standard and JSON Schemas | [CC-BY-4.0](spec/LICENSE) |
 | `examples/` | Example Quods and datasets | [CC-BY-4.0](examples/LICENSE) |
@@ -32,6 +33,14 @@ npm test
 
 All three checks (`typecheck`, `build`, and `test`) run in CI on Node 20 and 24 and must pass
 before a pull request is merged.
+
+The Python library needs Python 3.10 or later. Its tests use the built Node CLI to check the Quods it writes:
+
+```sh
+npm run build
+python -m pip install -e "./python[all]" pytest
+python -m pytest python/tests
+```
 
 ## Workflow
 
