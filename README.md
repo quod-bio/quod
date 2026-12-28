@@ -6,9 +6,19 @@ server, an open standard and a static viewer.
 
 **Status:** v0.1, of both the [standard](spec/SPEC.md) and the `quod-bio` npm package.
 
-Full documentation is at [docs.quod.bio](https://docs.quod.bio).
+[Website](https://quod.bio) · [Documentation](https://docs.quod.bio) ·
+[Discord](https://discord.gg/mCPzFCGhs) · [Bluesky](https://bsky.app/profile/quod-bio.bsky.social)
+
+![A built Quod page shown twice: the paper's title, authors, headline finding and abstract on the left, and a live graph of basal activity across human GPCRs on the right](docs/quod-preview.png)
+
+<sub>The page `quod-bio build` makes from [`examples/gpcr-basal-activity`](examples/gpcr-basal-activity/) (CC BY 4.0).</sub>
 
 ## Quick start
+
+There are two ways in: the [command line tool](#command-line) to build a Quod's page, and the
+[Python library](#python) to read and author Quods from your analysis code.
+
+### Command line
 
 With Node 20 or later:
 
@@ -29,6 +39,31 @@ npx quod-bio init my-paper --from-doi 10.1101/...    # a bioRxiv or medRxiv prep
 
 The two options combine. `--from-doi` uses the bioRxiv API and needs a CC BY 4.0 or CC0 1.0 preprint. Column
 descriptions, `quod:sources` and the headline finding are left as placeholders for you to replace.
+
+### Python
+
+With Python 3.10 or later:
+
+```sh
+pip install quod-bio              # read and author Quods
+pip install "quod-bio[pandas]"    # adds table.to_pandas()
+```
+
+```python
+import quod_bio
+
+# Open a Quod: a folder, a URL, or "handle/slug" on quod.bio.
+q = quod_bio.open("examples/gpcr-basal-activity")       # from a clone of this repository
+df = q.tables["gpcrome_basal"].to_pandas()
+top = df.nlargest(30, "basal_camp_score")[["symbol", "basal_camp_score"]]
+
+# Start a new Quod and add a table to it.
+new = quod_bio.init("my-quod", title="The most active receptors", authors=["Ada Lovelace"])
+new.add_table("top_receptors", top, descriptions={"symbol": "Gene symbol."})
+```
+
+Check and preview what you wrote with `npx quod-bio check my-quod` and `npx quod-bio dev my-quod`.
+The [Python guide](python/README.md) covers Polars, Parquet, external tables and private Quods.
 
 ## Writing the paper in Markdown
 
@@ -114,7 +149,7 @@ quod-bio publish --to quod --visibility unlisted  # or private, or public
 quod-bio logout
 ```
 
-The page is published under your handle and the crate's `quod:slug`, at
+The page is published under your handle and the Quod's `quod:slug`, at
 `https://quod.bio/<handle>/<slug>`. Each publish is a new, immutable version, also pinned at
 `https://quod.bio/<handle>/<slug>/v/<n>`.
 
@@ -124,7 +159,7 @@ your account's storage quota also applies.
 
 `--visibility` is `public`, `unlisted` or `private`. Omit it to keep a repository's current
 visibility; a new one is public. A first unlisted publish prints a shareable link once. A public
-page needs a CC BY 4.0 or CC0 1.0 licence. With `--visibility private` or `unlisted`, the crate
+page needs a CC BY 4.0 or CC0 1.0 licence. With `--visibility private` or `unlisted`, the Quod
 may leave the licence out while it is a draft; pass the flag on each publish of such a draft.
 `quod-bio check` on its own always asks for the licence.
 
@@ -140,13 +175,22 @@ npm test
 node dist/cli/index.js --help
 ```
 
+## Community
+
+- [Discord](https://discord.gg/mCPzFCGhs): questions, help and discussion.
+- [Bluesky](https://bsky.app/profile/quod-bio.bsky.social): news and releases.
+- [docs.quod.bio](https://docs.quod.bio): guides and reference.
+
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems
+privately, as [`SECURITY.md`](SECURITY.md) describes.
+
 ## Contributing & Governance
 
 Contributions to the CLI, viewer, standard, and examples are welcome. See
 [`CONTRIBUTING.md`](CONTRIBUTING.md) for local setup, licensing, and PR workflow, and
 [`GOVERNANCE.md`](GOVERNANCE.md) for stewardship, the Spec RFC process, versioning, and the
 planned v0.2 graduation of `spec/` to `quod-bio/spec`. More on the open-source project at
-[quod.bio/open-source](https://quod.bio/open-source).
+[quod.bio/open-source](https://quod.bio/open-source). Changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Licence
 
