@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Quod Documentation
+    url: https://docs.quod.bio
+    about: Guides, CLI reference, and standard documentation.
+  - name: Quod Open Source
+    url: https://quod.bio/open-source
+    about: Overview of the open-source toolchain, licences, and roadmap.

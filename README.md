@@ -126,6 +126,14 @@ npm test
 node dist/cli/index.js --help
 ```
 
+## Contributing & Governance
+
+Contributions to the CLI, viewer, standard, and examples are welcome. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md) for local setup, licensing, and PR workflow, and
+[`GOVERNANCE.md`](GOVERNANCE.md) for stewardship, the Spec RFC process, versioning, and the
+planned v0.2 graduation of `spec/` to `quod-bio/spec`. More on the open-source project at
+[quod.bio/open-source](https://quod.bio/open-source).
+
 ## Licence
 
 Dual licensed. Code is [Apache-2.0](LICENSE). The standard in [`spec/`](spec/LICENSE) and the
