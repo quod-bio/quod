@@ -231,8 +231,8 @@ Quod is at v0.1.
 | CLI `quod-bio` | Create, check, preview, build and publish | [`cli/`](cli/) | Apache-2.0 | v0.1, unreleased |
 | Python SDK `quod_bio` | Read and author Quods | [`python/`](python/README.md) | Apache-2.0 | v0.1, unreleased |
 | Quod Standard | RO-Crate profile and JSON Schemas | [`spec/`](spec/SPEC.md) | [CC-BY-4.0](spec/LICENSE) | v0.1 |
-| Static viewer | The page for a Quod | [`page/`](page/) | Apache-2.0 | v0.1 |
-| MCP server | `quod-bio mcp`, local and read-only | [`cli/`](cli/) | Apache-2.0 | v0.1 |
+| Static viewer | The page for a Quod | [`page/`](page/) | Apache-2.0 | v0.1, unreleased |
+| MCP server | `quod-bio mcp`, local and read-only | [`cli/`](cli/) | Apache-2.0 | v0.1, unreleased |
 | Examples | Real papers as Quods, runnable from a clone | [`examples/`](examples/README.md) | [CC-BY-4.0](examples/LICENSE) | Two examples |
 
 ## Development
