@@ -1,10 +1,11 @@
 import { loadCrate } from "../core/crate.js";
 import { formatIssue } from "../core/csv.js";
 import { checkRemote } from "../core/remote.js";
+import { fail, mark, paint, styled, warn } from "../core/ui.js";
 import { validateCrate, type Report } from "../core/validate.js";
 
 export function printWarnings({ warnings }: Report): void {
-  for (const warning of warnings) console.error(`warning  ${formatIssue(warning)}`);
+  for (const warning of warnings) warn(formatIssue(warning));
 }
 
 export function printReport(report: Report): void {
@@ -12,11 +13,22 @@ export function printReport(report: Report): void {
   printWarnings(report);
   if (ok) {
     const { tables, rows, files, graphs } = summary;
-    console.log(`check passed: ${tables} tables, ${rows} rows, ${files} other files, ${graphs} graphs`);
+    const counts = `${tables} tables, ${rows} rows, ${files} other files, ${graphs} graphs`;
+    console.log(styled() ? `${mark("ok")} check passed  ${paint("dim", counts)}` : `check passed: ${counts}`);
     return;
   }
-  for (const error of errors) console.error(`error  ${formatIssue(error)}`);
-  console.error(`check failed: ${errors.length} problem${errors.length === 1 ? "" : "s"}`);
+  const failed = `check failed: ${errors.length} problem${errors.length === 1 ? "" : "s"}`;
+  if (!styled(process.stderr)) {
+    for (const error of errors) console.error(`error  ${formatIssue(error)}`);
+    console.error(failed);
+    return;
+  }
+  // Where each problem is, in one column, then what it is.
+  const places = errors.map(({ file, row, column }) =>
+    [file, row === undefined ? "" : `row ${row}`, column === undefined ? "" : `column "${column}"`].filter(Boolean).join(", "));
+  const width = Math.min(48, Math.max(...places.map((place) => place.length)));
+  errors.forEach((error, i) => fail(`${paint("bold", places[i]!.padEnd(width), process.stderr)}  ${error.message}`));
+  console.error(`\n${paint("rose", failed, process.stderr)}\n${paint("dim", "Fix these, then run quod-bio check again.", process.stderr)}`);
 }
 
 export interface CheckOptions {

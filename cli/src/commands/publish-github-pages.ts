@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { git, pagesBase, pagesUrl, readRemote, repoRoot } from "../core/git.js";
 import { buildCrate, normalizeBase } from "./build.js";
+import { fields, mark, paint, styled, warn } from "../core/ui.js";
 import type { PublishOptions } from "./publish-options.js";
 
 /** Written by every build, so its presence shows a branch holds a site we may replace. */
@@ -30,7 +31,7 @@ export async function publishGitHubPages(dir: string, options: PublishOptions): 
   } catch (error) {
     // A dry run works offline; a real publish cannot.
     if (!options["dry-run"]) throw error;
-    console.error(`warning  could not read ${remote}/${branch}: ${(error as Error).message}`);
+    warn(`could not read ${remote}/${branch}: ${(error as Error).message}`);
   }
   const { domain } = published;
   const base = options.base ? normalizeBase(options.base) : domain ? "/" : pagesBase(github!);
@@ -47,14 +48,17 @@ export async function publishGitHubPages(dir: string, options: PublishOptions): 
       .sort();
 
     if (options["dry-run"]) {
+      const rows: [string, string][] = [
+        ["repository", github ? `${github.owner}/${github.repo}` : "not on github.com"],
+        ["remote", remote],
+        ["branch", branch],
+        ["base", base],
+        ["live URL", paint("lime", url)],
+      ];
       console.log(
         [
-          "dry run: nothing was pushed",
-          `repository  ${github ? `${github.owner}/${github.repo}` : "not on github.com"}`,
-          `remote      ${remote}`,
-          `branch      ${branch}`,
-          `base        ${base}`,
-          `live URL    ${url}`,
+          styled() ? `${mark("warn")} dry run: nothing was pushed` : "dry run: nothing was pushed",
+          styled() ? fields(rows) : rows.map(([label, value]) => `${label.padEnd(12)}${value}`).join("\n"),
           `files (${files.length}):`,
           ...files.map((file) => `  ${file}`),
         ].join("\n"),
@@ -62,12 +66,10 @@ export async function publishGitHubPages(dir: string, options: PublishOptions): 
       return 0;
     }
 
-    if (!commitAndPush({ root, site, files, temp, remote, ref, published, force: options.force })) {
-      console.log(`${remote}/${branch} is already up to date`);
-    } else {
-      console.log(`published to ${remote}/${branch}`);
-    }
-    console.log(`live URL: ${url}`);
+    const pushed = commitAndPush({ root, site, files, temp, remote, ref, published, force: options.force });
+    const outcome = pushed ? `published to ${remote}/${branch}` : `${remote}/${branch} is already up to date`;
+    if (styled()) console.log(`${mark("ok")} ${outcome}\n${fields([["Live URL", paint("lime", url)]])}`);
+    else console.log(`${outcome}\nlive URL: ${url}`);
     if (github) console.log(`If the page is missing, set Settings > Pages > Source to the ${branch} branch, folder / (root).`);
     return 0;
   } finally {
@@ -217,6 +219,6 @@ jobs:
   // Removing first means a link at the target is replaced, not written through.
   rmSync(target, { force: true });
   writeFileSync(target, yaml, { flag: "wx" });
-  console.log(`wrote ${target}\nCommit it, then set Settings > Pages > Source to GitHub Actions.`);
+  console.log(`${styled() ? `${mark("ok")} ` : ""}wrote ${target}\nCommit it, then set Settings > Pages > Source to GitHub Actions.`);
   return 0;
 }

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { secureUrl } from "./credentials.js";
 import { size } from "./hosted.js";
+import { styled, warn } from "./ui.js";
 
 const CONCURRENCY = 4;
 const ATTEMPTS = 3;
@@ -76,7 +77,7 @@ async function uploadOne(upload: Upload, abort: AbortSignal, sent: (bytes: numbe
     }
     sent(-counted);
     if (abort.aborted || !transient || attempt === ATTEMPTS) throw new Error(`could not upload ${upload.path}: ${failure}`);
-    console.error(`warning  upload of ${upload.path} failed (${failure}); retrying`);
+    warn(`upload of ${upload.path} failed (${failure}); retrying`);
     await new Promise((done) => setTimeout(done, 500 * 2 ** (attempt - 1)));
   }
 }
@@ -84,7 +85,8 @@ async function uploadOne(upload: Upload, abort: AbortSignal, sent: (bytes: numbe
 /** Uploads a few files at a time. The first failure stops the rest. */
 export async function uploadFiles(uploads: Upload[]): Promise<void> {
   const total = uploads.reduce((sum, u) => sum + u.size, 0);
-  const tty = process.stdout.isTTY;
+  // The progress line rewrites itself with escape codes, so plain output gets one line per file.
+  const tty = styled();
   let sent = 0;
   let finished = 0;
   let shown = 0;

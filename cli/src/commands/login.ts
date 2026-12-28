@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import {
   credentialsPath, deleteCredentials, isToken, saveCredentials, secureUrl, type Credentials,
 } from "../core/credentials.js";
+import { mark, paint, styled } from "../core/ui.js";
 
 const AUTH_URL = "https://quod.bio/auth";
 const MAX_BODY = 64 * 1024;
@@ -170,12 +171,12 @@ export async function login(options: LoginOptions): Promise<number> {
     const url = new URL(authUrl);
     url.searchParams.set("cli_redirect", `http://${host}/callback`);
     url.searchParams.set("state", state);
-    console.log(`Open this URL to sign in:\n  ${url.href}`);
+    console.log(`Open this URL to sign in:\n  ${paint("lime", url.href)}`);
     if (!options["no-browser"]) openBrowser(url.href);
     timer = setTimeout(() => settle.fail(new Error(`login timed out after ${seconds} seconds`)), seconds * 1000);
     const { handle } = await signedIn;
-    console.log(`Signed in as @${handle}`);
-    console.log(`Credentials saved to ${credentialsPath()}`);
+    console.log(`${styled() ? `${mark("ok")} ` : ""}Signed in as @${handle}`);
+    console.log(paint("dim", `Credentials saved to ${credentialsPath()}`));
     return 0;
   } finally {
     clearTimeout(timer);
@@ -185,6 +186,7 @@ export async function login(options: LoginOptions): Promise<number> {
 }
 
 export function logout(): number {
-  console.log(deleteCredentials() ? "Signed out." : "Not signed in.");
+  const message = deleteCredentials() ? "Signed out." : "Not signed in.";
+  console.log(styled() ? `${mark("ok")} ${message}` : message);
   return 0;
 }
