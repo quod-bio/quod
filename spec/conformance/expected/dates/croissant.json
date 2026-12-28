@@ -1,0 +1,225 @@
+{
+  "@context": {
+    "@language": "en",
+    "@vocab": "https://schema.org/",
+    "citeAs": "cr:citeAs",
+    "column": "cr:column",
+    "conformsTo": "dct:conformsTo",
+    "cr": "http://mlcommons.org/croissant/",
+    "data": {
+      "@id": "cr:data",
+      "@type": "@json"
+    },
+    "dataType": {
+      "@id": "cr:dataType",
+      "@type": "@vocab"
+    },
+    "dct": "http://purl.org/dc/terms/",
+    "equivalentProperty": "cr:equivalentProperty",
+    "examples": {
+      "@id": "cr:examples",
+      "@type": "@json"
+    },
+    "extract": "cr:extract",
+    "field": "cr:field",
+    "fileObject": "cr:fileObject",
+    "fileProperty": "cr:fileProperty",
+    "fileSet": "cr:fileSet",
+    "format": "cr:format",
+    "includes": "cr:includes",
+    "isLiveDataset": "cr:isLiveDataset",
+    "jsonPath": "cr:jsonPath",
+    "key": "cr:key",
+    "md5": "cr:md5",
+    "parentField": "cr:parentField",
+    "path": "cr:path",
+    "rai": "http://mlcommons.org/croissant/RAI/",
+    "recordSet": "cr:recordSet",
+    "references": "cr:references",
+    "regex": "cr:regex",
+    "repeated": "cr:repeated",
+    "replace": "cr:replace",
+    "samplingRate": "cr:samplingRate",
+    "sc": "https://schema.org/",
+    "separator": "cr:separator",
+    "source": "cr:source",
+    "subField": "cr:subField",
+    "transform": "cr:transform"
+  },
+  "@type": "sc:Dataset",
+  "conformsTo": "http://mlcommons.org/croissant/1.0",
+  "name": "Conformance: dates",
+  "description": "date and datetime columns, in CSV and in Parquet at each precision.",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "citeAs": "Quod conformance suite, dates (CC BY 4.0).",
+  "creator": [
+    {
+      "@type": "sc:Person",
+      "name": "Test Author"
+    }
+  ],
+  "datePublished": "2026-01-01",
+  "distribution": [
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/visits.csv",
+      "name": "data/visits.csv",
+      "contentUrl": "data/visits.csv",
+      "encodingFormat": "text/csv",
+      "sha256": "9e4be73ba23ca9be12ca4c2182dbad4a772a84c92e9e600a743bcce92f2eabf0"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/visits.json",
+      "name": "data/visits.json",
+      "contentUrl": "data/visits.json",
+      "encodingFormat": "application/json",
+      "sha256": "9892d061c874b77e9563a88ad6d994711580299e242ba1848cc60525f6b0a661"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/visits.schema.json",
+      "name": "data/visits.schema.json",
+      "contentUrl": "data/visits.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "e8a69d0d387c6b4299ab96e1b35961863f023be970f6db05139d0969a54bc192"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/samples.parquet",
+      "name": "data/samples.parquet",
+      "contentUrl": "data/samples.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "b63bfa21fc68a750c807e04300bd694d041073658c1ddf9cb26bfa386efd7044"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/samples.schema.json",
+      "name": "data/samples.schema.json",
+      "contentUrl": "data/samples.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "3a0381596592cc66f011a177ca39dc6717fbc47ed797005eac3ed55b3bde68ae"
+    }
+  ],
+  "recordSet": [
+    {
+      "@type": "cr:RecordSet",
+      "@id": "visits",
+      "name": "visits",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "visits/day",
+          "name": "visits/day",
+          "description": "The day.",
+          "dataType": "sc:Date",
+          "source": {
+            "fileObject": {
+              "@id": "data/visits.csv"
+            },
+            "extract": {
+              "column": "day"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "visits/seen",
+          "name": "visits/seen",
+          "description": "The seen.",
+          "dataType": "sc:DateTime",
+          "source": {
+            "fileObject": {
+              "@id": "data/visits.csv"
+            },
+            "extract": {
+              "column": "seen"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "samples",
+      "name": "samples",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "samples/day",
+          "name": "samples/day",
+          "description": "The day.",
+          "dataType": "sc:Date",
+          "source": {
+            "fileObject": {
+              "@id": "data/samples.parquet"
+            },
+            "extract": {
+              "column": "day"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "samples/seconds",
+          "name": "samples/seconds",
+          "description": "The seconds.",
+          "dataType": "sc:DateTime",
+          "source": {
+            "fileObject": {
+              "@id": "data/samples.parquet"
+            },
+            "extract": {
+              "column": "seconds"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "samples/micros",
+          "name": "samples/micros",
+          "description": "The micros.",
+          "dataType": "sc:DateTime",
+          "source": {
+            "fileObject": {
+              "@id": "data/samples.parquet"
+            },
+            "extract": {
+              "column": "micros"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "samples/local",
+          "name": "samples/local",
+          "description": "Without a time zone.",
+          "dataType": "sc:DateTime",
+          "source": {
+            "fileObject": {
+              "@id": "data/samples.parquet"
+            },
+            "extract": {
+              "column": "local"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "samples/nanos",
+          "name": "samples/nanos",
+          "description": "The nanos.",
+          "dataType": "sc:DateTime",
+          "source": {
+            "fileObject": {
+              "@id": "data/samples.parquet"
+            },
+            "extract": {
+              "column": "nanos"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

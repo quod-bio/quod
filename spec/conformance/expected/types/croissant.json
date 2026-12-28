@@ -1,0 +1,239 @@
+{
+  "@context": {
+    "@language": "en",
+    "@vocab": "https://schema.org/",
+    "citeAs": "cr:citeAs",
+    "column": "cr:column",
+    "conformsTo": "dct:conformsTo",
+    "cr": "http://mlcommons.org/croissant/",
+    "data": {
+      "@id": "cr:data",
+      "@type": "@json"
+    },
+    "dataType": {
+      "@id": "cr:dataType",
+      "@type": "@vocab"
+    },
+    "dct": "http://purl.org/dc/terms/",
+    "equivalentProperty": "cr:equivalentProperty",
+    "examples": {
+      "@id": "cr:examples",
+      "@type": "@json"
+    },
+    "extract": "cr:extract",
+    "field": "cr:field",
+    "fileObject": "cr:fileObject",
+    "fileProperty": "cr:fileProperty",
+    "fileSet": "cr:fileSet",
+    "format": "cr:format",
+    "includes": "cr:includes",
+    "isLiveDataset": "cr:isLiveDataset",
+    "jsonPath": "cr:jsonPath",
+    "key": "cr:key",
+    "md5": "cr:md5",
+    "parentField": "cr:parentField",
+    "path": "cr:path",
+    "rai": "http://mlcommons.org/croissant/RAI/",
+    "recordSet": "cr:recordSet",
+    "references": "cr:references",
+    "regex": "cr:regex",
+    "repeated": "cr:repeated",
+    "replace": "cr:replace",
+    "samplingRate": "cr:samplingRate",
+    "sc": "https://schema.org/",
+    "separator": "cr:separator",
+    "source": "cr:source",
+    "subField": "cr:subField",
+    "transform": "cr:transform"
+  },
+  "@type": "sc:Dataset",
+  "conformsTo": "http://mlcommons.org/croissant/1.0",
+  "name": "Conformance: types",
+  "description": "Every physical and logical type that a Parquet column may use for each field type.",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "citeAs": "Quod conformance suite, types (CC BY 4.0).",
+  "creator": [
+    {
+      "@type": "sc:Person",
+      "name": "Test Author"
+    }
+  ],
+  "datePublished": "2026-01-01",
+  "distribution": [
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/types.parquet",
+      "name": "data/types.parquet",
+      "contentUrl": "data/types.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "8d82ab089bd636522b7cf322128a5dc06be9bb8f61e655ba23622db6ebe8aad4"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/types.schema.json",
+      "name": "data/types.schema.json",
+      "contentUrl": "data/types.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "31dce164e32a20eb2910bf72e97e1b93ffa16620faad73144f3c6e7be53ff27d"
+    }
+  ],
+  "recordSet": [
+    {
+      "@type": "cr:RecordSet",
+      "@id": "types",
+      "name": "types",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "types/text",
+          "name": "types/text",
+          "description": "The text.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "data/types.parquet"
+            },
+            "extract": {
+              "column": "text"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "types/category",
+          "name": "types/category",
+          "description": "The category.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "data/types.parquet"
+            },
+            "extract": {
+              "column": "category"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "types/small",
+          "name": "types/small",
+          "description": "The small.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "data/types.parquet"
+            },
+            "extract": {
+              "column": "small"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "types/unsigned",
+          "name": "types/unsigned",
+          "description": "The unsigned.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "data/types.parquet"
+            },
+            "extract": {
+              "column": "unsigned"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "types/big",
+          "name": "types/big",
+          "description": "The largest exact integers.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "data/types.parquet"
+            },
+            "extract": {
+              "column": "big"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "types/single",
+          "name": "types/single",
+          "description": "The single.",
+          "dataType": "sc:Float",
+          "source": {
+            "fileObject": {
+              "@id": "data/types.parquet"
+            },
+            "extract": {
+              "column": "single"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "types/double",
+          "name": "types/double",
+          "description": "The double.",
+          "dataType": "sc:Float",
+          "source": {
+            "fileObject": {
+              "@id": "data/types.parquet"
+            },
+            "extract": {
+              "column": "double"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "types/decimal",
+          "name": "types/decimal",
+          "description": "The decimal.",
+          "dataType": "sc:Float",
+          "source": {
+            "fileObject": {
+              "@id": "data/types.parquet"
+            },
+            "extract": {
+              "column": "decimal"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "types/whole",
+          "name": "types/whole",
+          "description": "Integers read as numbers.",
+          "dataType": "sc:Float",
+          "source": {
+            "fileObject": {
+              "@id": "data/types.parquet"
+            },
+            "extract": {
+              "column": "whole"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "types/flag",
+          "name": "types/flag",
+          "description": "The flag.",
+          "dataType": "sc:Boolean",
+          "source": {
+            "fileObject": {
+              "@id": "data/types.parquet"
+            },
+            "extract": {
+              "column": "flag"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

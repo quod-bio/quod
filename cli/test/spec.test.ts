@@ -93,6 +93,7 @@ test("quod-table.schema.json and `check` reject the same broken table schemas", 
   const valid = [
     { fields: [field] },
     { fields: [{ ...field, type: "boolean", unit: "", trueValues: ["y"], falseValues: ["n"] }], primaryKey: "a", missingValues: [] },
+    { fields: [{ ...field, type: "date" }, { ...field, name: "b", type: "datetime" }] },
     { fields: [field], primaryKey: ["a"], title: "Other Frictionless properties are ignored" },
   ];
   for (const schema of valid) {
@@ -105,7 +106,8 @@ test("quod-table.schema.json and `check` reject the same broken table schemas", 
     { fields: {} },
     { fields: [{ type: "string", description: "A." }] },
     { fields: [{ ...field, name: "" }] },
-    { fields: [{ ...field, type: "date" }] },
+    { fields: [{ ...field, type: "duration" }] },
+    { fields: [{ ...field, type: "list" }] },
     { fields: [{ name: "a", type: "string" }] },
     { fields: [{ ...field, description: "" }] },
     { fields: [{ ...field, unit: 1 }] },
@@ -120,6 +122,58 @@ test("quod-table.schema.json and `check` reject the same broken table schemas", 
     assert.equal(tableSchema(schema), false, JSON.stringify(schema));
     assert.notDeepEqual(schemaProblems(schema), [], JSON.stringify(schema));
   }
+});
+
+test("the crate schema takes Parquet tables, external tables and tableColumns, and rejects broken ones", () => {
+  const crate = readJson(join(root, "spec/conformance/valid/mixed/ro-crate-metadata.json"));
+  const external = readJson(join(root, "spec/conformance/valid/external-tables/ro-crate-metadata.json"));
+  assert.ok(crateSchema(crate), ajv.errorsText(crateSchema.errors));
+  assert.ok(crateSchema(external), ajv.errorsText(crateSchema.errors));
+  const check = (from: any, id: string, ok: boolean, change: (entity: any) => void) => {
+    const copy = structuredClone(from);
+    change(copy["@graph"].find((e: any) => e["@id"] === id));
+    assert.equal(crateSchema(copy), ok, `${id}: ${change}`);
+  };
+
+  const parquet = "data/genes.parquet";
+  check(crate, parquet, false, (e) => (e.encodingFormat = "text/csv"));
+  check(crate, parquet, false, (e) => (e["quod:jsonPath"] = "data/genes.json"));
+  check(crate, parquet, false, (e) => delete e.conformsTo);
+  check(crate, parquet, false, (e) => (e["@id"] = "data/Genes.parquet"));
+  check(crate, "data/sites.csv", false, (e) => (e.encodingFormat = "application/vnd.apache.parquet"));
+  // A Parquet file is always a table, never a file with a key.
+  check(crate, parquet, false, (e) => {
+    delete e["quod:tableName"];
+    delete e.conformsTo;
+    e["quod:fileKey"] = "genes";
+  });
+
+  const inputs = (change: (inputs: any) => void) => (e: any) => change(e["quod:inputs"]);
+  check(crate, "graphs/values.js", true, inputs((i) => delete i.tableColumns));
+  check(crate, "graphs/values.js", false, inputs((i) => (i.tableColumns = { genes: [] })));
+  check(crate, "graphs/values.js", false, inputs((i) => (i.tableColumns = { genes: ["score", "score"] })));
+  check(crate, "graphs/values.js", false, inputs((i) => (i.tableColumns = { genes: "score" })));
+  check(crate, "graphs/values.js", false, inputs((i) => (i.tableColumns = ["score"])));
+
+  const entry = (ok: boolean, change: (entry: any) => void) => check(external, "./", ok, (e) => change(e["quod:fullData"][0]));
+  entry(true, (e) => delete e.rowCount);
+  entry(true, (e) => (e.encodingFormat = "text/csv"));
+  entry(false, (e) => (e.encodingFormat = "application/x-hdf5"));
+  entry(false, (e) => delete e.encodingFormat);
+  entry(false, (e) => delete e.schema);
+  entry(false, (e) => delete e.tableName);
+  entry(false, (e) => (e.tableName = "All-Reads"));
+  entry(false, (e) => (e.schema = "all_reads.schema.json"));
+  entry(false, (e) => (e.rowCount = -1));
+  entry(false, (e) => (e.rowCount = 1.5));
+  entry(false, (e) => (e.url = "http://data.example.org/all_reads.parquet"));
+  entry(false, (e) => (e.sha256 = "abc"));
+  // Without a table name it is a plain link, whose format is free and whose address may be any URL.
+  entry(true, (e) => {
+    for (const key of ["tableName", "schema", "rowCount"]) delete e[key];
+    e.encodingFormat = "application/gzip";
+    e.url = "http://data.example.org/reads.fastq.gz";
+  });
 });
 
 test("the schemas reject broken input", () => {

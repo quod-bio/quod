@@ -1,0 +1,7 @@
+{
+"genes": [
+{"gene": "a", "count": 1, "score": 0.5},
+{"gene": "b", "count": 2, "score": null},
+{"gene": "c", "count": null, "score": -1.25}
+]
+}

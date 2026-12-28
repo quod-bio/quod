@@ -1,0 +1,29 @@
+{
+  "fields": [
+    {
+      "name": "day",
+      "type": "date",
+      "description": "The day."
+    },
+    {
+      "name": "seconds",
+      "type": "datetime",
+      "description": "The seconds."
+    },
+    {
+      "name": "micros",
+      "type": "datetime",
+      "description": "The micros."
+    },
+    {
+      "name": "local",
+      "type": "datetime",
+      "description": "Without a time zone."
+    },
+    {
+      "name": "nanos",
+      "type": "datetime",
+      "description": "The nanos."
+    }
+  ]
+}

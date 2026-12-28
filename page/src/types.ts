@@ -1,3 +1,4 @@
+import type { ExternalTable as ExternalEntry, FullData, TableFormat } from "../../cli/src/core/crate.js";
 import type { TableSchema, Value } from "../../cli/src/core/csv.js";
 import type { summarizeRows } from "../../cli/src/core/summary.js";
 
@@ -25,8 +26,11 @@ export type Preprint = {
 export type Table = {
   name: string;
   description: string | null;
-  csv: { path: string; size: number };
-  json: { path: string; size: number };
+  format: TableFormat;
+  /** The canonical CSV or Parquet file. */
+  file: { path: string; size: number };
+  /** The JSON twin of a CSV. A Parquet table has none. */
+  json?: { path: string; size: number };
   schemaPath: string;
   rows: number;
   schema: TableSchema;
@@ -55,6 +59,11 @@ export type Graph = {
   path: string;
   tables: string[];
   files: string[];
+  /** The only columns wanted of some tables. */
+  tableColumns?: Record<string, string[]>;
 };
 
-export type FullDataFile = { name: string; contentSize: number; sha256: string; url: string; license: string };
+export type FullDataFile = FullData;
+
+/** A table of `quod:fullData`: its schema is in the Quod, its rows are hosted elsewhere. */
+export type ExternalTable = ExternalEntry & { schemaPath: string; columns: TableSchema };

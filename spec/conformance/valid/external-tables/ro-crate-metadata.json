@@ -1,0 +1,137 @@
+{
+  "@context": [
+    "https://w3id.org/ro/crate/1.1/context",
+    {
+      "quod": "https://quod.bio/ns/v0.1#"
+    }
+  ],
+  "@graph": [
+    {
+      "@id": "ro-crate-metadata.json",
+      "@type": "CreativeWork",
+      "about": {
+        "@id": "./"
+      },
+      "conformsTo": [
+        {
+          "@id": "https://w3id.org/ro/crate/1.1"
+        },
+        {
+          "@id": "https://quod.bio/spec/v0.1"
+        }
+      ]
+    },
+    {
+      "@id": "./",
+      "@type": "Dataset",
+      "name": "Conformance: external-tables",
+      "description": "Files hosted elsewhere: two tables with schemas here, and one plain link.",
+      "datePublished": "2026-01-01",
+      "license": {
+        "@id": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "author": [
+        {
+          "@id": "#author"
+        }
+      ],
+      "publisher": {
+        "@id": "https://quod.bio"
+      },
+      "quod:slug": "external-tables",
+      "quod:headlineFinding": "Synthetic data that tests one part of the standard.",
+      "quod:attribution": "Quod conformance suite, external-tables (CC BY 4.0).",
+      "quod:curationNotes": [
+        "Synthetic: no value was measured."
+      ],
+      "quod:fullData": [
+        {
+          "name": "All all_reads",
+          "contentSize": 123456789,
+          "sha256": "a30663b7dd673dec5ec6cadfeb6d7af883d1f7b4b1b9c7d87b86c165c89ff438",
+          "url": "https://data.example.org/all_reads.parquet",
+          "license": "CC BY 4.0",
+          "encodingFormat": "application/vnd.apache.parquet",
+          "tableName": "all_reads",
+          "schema": "data/all_reads.schema.json",
+          "rowCount": 48000000
+        },
+        {
+          "name": "All sites",
+          "contentSize": 123456789,
+          "sha256": "14bfcfb050305df8c1cb55a6491bf63414660c7726d58a4e6794a7ae359ce831",
+          "url": "https://data.example.org/all_sites.csv",
+          "license": "CC BY 4.0",
+          "encodingFormat": "text/csv",
+          "tableName": "all_sites",
+          "schema": "data/all_sites.schema.json"
+        },
+        {
+          "name": "Raw reads (FASTQ)",
+          "contentSize": 5000000000,
+          "sha256": "d7439bee24773bcbfa2d0a97947ee36227b10d1022b1a55847e928965bb6bfde",
+          "url": "https://data.example.org/raw.tar",
+          "license": "CC BY 4.0"
+        }
+      ],
+      "hasPart": [
+        {
+          "@id": "data/genes.csv"
+        },
+        {
+          "@id": "data/genes.schema.json"
+        },
+        {
+          "@id": "data/all_reads.schema.json"
+        },
+        {
+          "@id": "data/all_sites.schema.json"
+        }
+      ]
+    },
+    {
+      "@id": "#author",
+      "@type": "Person",
+      "name": "Test Author"
+    },
+    {
+      "@id": "https://quod.bio",
+      "@type": "Organization",
+      "name": "Quod"
+    },
+    {
+      "@id": "data/genes.csv",
+      "@type": "File",
+      "name": "genes.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/genes.schema.json"
+      },
+      "quod:tableName": "genes",
+      "quod:sources": [
+        {
+          "url": "https://example.org/source",
+          "path": "genes.txt"
+        }
+      ]
+    },
+    {
+      "@id": "data/genes.schema.json",
+      "@type": "File",
+      "name": "genes.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/all_reads.schema.json",
+      "@type": "File",
+      "name": "all_reads.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/all_sites.schema.json",
+      "@type": "File",
+      "name": "all_sites.schema.json",
+      "encodingFormat": "application/schema+json"
+    }
+  ]
+}

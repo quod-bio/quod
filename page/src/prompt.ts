@@ -21,7 +21,7 @@ export function buildPrompt({ preprint, manuscript, dataset, tables, graphs, pro
     authors: (preprint?.authors ?? dataset.authors).join(", "),
     ...(preprint ? { doi: preprint.doi } : {}),
     abstract: preprint?.abstract ?? manuscript?.abstract ?? dataset.description,
-    tables: tables.map(({ name, csv, rows, schema }) => `- ${name} (${rows} rows): ${PAGE_URL}${csv.path}\n  Columns: ${
+    tables: tables.map(({ name, file, rows, schema }) => `- ${name} (${rows} rows): ${PAGE_URL}${file.path}\n  Columns: ${
       schema.fields.map((field) => (field.unit ? `${field.name} (${field.unit})` : field.name)).join(", ")}`).join("\n"),
   };
   const paper = [

@@ -1,0 +1,54 @@
+{
+  "fields": [
+    {
+      "name": "text",
+      "type": "string",
+      "description": "The text."
+    },
+    {
+      "name": "category",
+      "type": "string",
+      "description": "The category."
+    },
+    {
+      "name": "small",
+      "type": "integer",
+      "description": "The small."
+    },
+    {
+      "name": "unsigned",
+      "type": "integer",
+      "description": "The unsigned."
+    },
+    {
+      "name": "big",
+      "type": "integer",
+      "description": "The largest exact integers."
+    },
+    {
+      "name": "single",
+      "type": "number",
+      "description": "The single."
+    },
+    {
+      "name": "double",
+      "type": "number",
+      "description": "The double."
+    },
+    {
+      "name": "decimal",
+      "type": "number",
+      "description": "The decimal."
+    },
+    {
+      "name": "whole",
+      "type": "number",
+      "description": "Integers read as numbers."
+    },
+    {
+      "name": "flag",
+      "type": "boolean",
+      "description": "The flag."
+    }
+  ]
+}

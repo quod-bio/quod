@@ -5,13 +5,14 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as page from "virtual:quod-page";
-import { compileCroissant, compileLlmsTxt, tableNames, type Schemas } from "../core/compilers.js";
-import { byId, loadCrate, refIds } from "../core/crate.js";
+import { compileCroissant, compileLlmsTxt, type ParquetStats, type Schemas } from "../core/compilers.js";
+import { byId, externalTables, loadCrate, localTables, refIds } from "../core/crate.js";
 import { formatIssue, readTable, type TableSchema } from "../core/csv.js";
 import { MANUSCRIPT } from "../core/manuscript.js";
 import { emitFallbackPage, type PageInput } from "../core/page.js";
+import { parquetRowCount } from "../core/parquet.js";
 import { validateCrate } from "../core/validate.js";
-import { printReport } from "./check.js";
+import { printReport, printWarnings } from "./check.js";
 
 const MANIFEST = ".quod-build.json";
 
@@ -97,6 +98,7 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck, draf
       printReport(report);
       return false;
     }
+    printWarnings(report);
   }
   const { crate: source, preprint } = loaded;
   const { manuscript } = loaded;
@@ -140,32 +142,40 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck, draf
   const ids = byId(crate);
   const root = ids.get("./");
   const schemas: Schemas = {};
-  const present = new Set(loaded.data.map((f) => f.path));
-  for (const table of tableNames(crate)) {
-    // Only names found by listing data/ are ever turned into output paths.
-    if (!present.has(`data/${table}.csv`) || !present.has(`data/${table}.schema.json`)) {
-      throw new Error(`table "${table}" needs data/${table}.csv and data/${table}.schema.json`);
+  const parquet: ParquetStats = {};
+  const present = new Map(loaded.data.map((f) => [f.path, f]));
+  // Only names found by listing data/ are ever turned into output paths.
+  const readSchema = (table: string, needs: string[]): TableSchema => {
+    if (needs.some((path) => !present.has(path))) throw new Error(`table "${table}" needs ${needs.join(" and ")}`);
+    if (Object.hasOwn(schemas, table)) throw new Error(`there is more than one table "${table}"`);
+    return (schemas[table] = JSON.parse(readFileSync(join(outDir, needs.at(-1)!), "utf8")));
+  };
+  for (const { tableName, schema } of externalTables(crate)) readSchema(tableName, [schema]);
+  for (const { name: table, path, format } of localTables(crate)) {
+    const schema = readSchema(table, [path, `data/${table}.schema.json`]);
+    if (format === "parquet") {
+      // Parquet is typed already, so it is served as it is, with no JSON twin.
+      const { size, abs } = present.get(path)!;
+      parquet[table] = { size, rows: parquetRowCount(abs, path) };
+      continue;
     }
-    const csv = `data/${table}.csv`;
     const twin = `data/${table}.json`;
-    const schema: TableSchema = JSON.parse(readFileSync(join(outDir, `data/${table}.schema.json`), "utf8"));
-    schemas[table] = schema;
-    hashes[twin] = writeTwin(join(outDir, csv), schema, csv, target(twin));
-    ids.get(csv)["quod:jsonPath"] = twin;
+    hashes[twin] = writeTwin(join(outDir, path), schema, path, target(twin));
+    ids.get(path)["quod:jsonPath"] = twin;
     if (!ids.has(twin)) {
       const entity = { "@id": twin, "@type": "File", name: `${table}.json`, encodingFormat: "application/json" };
       crate["@graph"].push(entity);
       ids.set(twin, entity);
     }
     const parts = refIds(root.hasPart);
-    if (!parts.includes(twin)) root.hasPart.splice(parts.indexOf(csv) + 1, 0, { "@id": twin });
+    if (!parts.includes(twin)) root.hasPart.splice(parts.indexOf(path) + 1, 0, { "@id": twin });
   }
   for (const [path, entity] of ids) if (path.startsWith("data/") && hashes[path]) entity.sha256 = hashes[path];
 
   const croissant = compileCroissant(crate, schemas, hashes);
   put("ro-crate-metadata.json", `${JSON.stringify(crate, null, 2)}\n`);
   put("croissant.json", `${JSON.stringify(croissant, null, 2)}\n`);
-  put("llms.txt", compileLlmsTxt(crate, schemas, manuscript));
+  put("llms.txt", compileLlmsTxt(crate, schemas, manuscript, parquet));
 
   const input: PageInput = {
     crateDir: loaded.dir,

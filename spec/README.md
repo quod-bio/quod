@@ -7,6 +7,7 @@ schemas for column types and units.
 - [`schema/`](schema/): JSON Schemas (draft 2020-12) for
   [`ro-crate-metadata.json`](schema/quod-crate.schema.json), [`preprint.json`](schema/quod-preprint.schema.json) and
   [table schemas](schema/quod-table.schema.json)
+- [`conformance/`](conformance/): small Quods, valid and invalid, to test a validator or reader against
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to propose changes
 
 ## Layout and v0.2 graduation

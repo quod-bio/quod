@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { closeSync, openSync, readSync } from "node:fs";
 
-export type FieldType = "string" | "integer" | "number" | "boolean";
+export type FieldType = "string" | "integer" | "number" | "boolean" | "date" | "datetime";
 export interface Field {
   name: string;
   type: FieldType;
@@ -105,7 +105,7 @@ export function* parseCsv(chunks: Iterable<string>, file = "csv"): Generator<str
   }
 }
 
-const TYPES = new Set(["string", "integer", "number", "boolean"]);
+const TYPES = new Set(["string", "integer", "number", "boolean", "date", "datetime"]);
 
 const isStrings = (value: unknown) => Array.isArray(value) && value.every((v) => typeof v === "string");
 
@@ -118,7 +118,7 @@ export function schemaProblems(schema: any): string[] {
     if (typeof field?.name !== "string" || !field.name) return problems.push(`fields[${i}] needs a name`);
     if (names.has(field.name)) problems.push(`duplicate field "${field.name}"`);
     names.add(field.name);
-    if (!TYPES.has(field.type)) problems.push(`field "${field.name}": type must be string, integer, number or boolean`);
+    if (!TYPES.has(field.type)) problems.push(`field "${field.name}": type must be string, integer, number, boolean, date or datetime`);
     if (typeof field.description !== "string" || !field.description) problems.push(`field "${field.name}" needs a description`);
     if (field.unit !== undefined && typeof field.unit !== "string") problems.push(`field "${field.name}": unit must be a string`);
     for (const key of ["trueValues", "falseValues"]) {
@@ -141,9 +141,21 @@ export function schemaProblems(schema: any): string[] {
 const TRUE = ["true", "True", "TRUE", "1"];
 const FALSE = ["false", "False", "FALSE", "0"];
 
-/** Casts one cell; `undefined` means the text does not fit the type. */
+/** `YYYY-MM-DD`, then for a datetime `Thh:mm:ss`, up to nine decimals and an optional `Z` or `±hh:mm`. */
+const DATE = /^(\d{4})-(\d{2})-(\d{2})(T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)?)?$/;
+
+function isDate(text: string, time: boolean): boolean {
+  const [, year, month, day, clock] = DATE.exec(text) ?? [];
+  if (year === undefined || (clock !== undefined) !== time) return false;
+  // Date rolls 31 February over into March, so a day that is not on the calendar does not come back.
+  const date = new Date(`${year}-${month}-${day}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.getUTCDate() === Number(day);
+}
+
+/** Casts one cell; `undefined` means the text does not fit the type. Dates and times stay ISO 8601 text. */
 export function castValue(text: string, { type, trueValues = TRUE, falseValues = FALSE }: Field): Value | undefined {
   if (type === "string") return text;
+  if (type === "date" || type === "datetime") return isDate(text, type === "datetime") ? text : undefined;
   if (type === "boolean") return trueValues.includes(text) ? true : falseValues.includes(text) ? false : undefined;
   if (type === "integer") {
     const n = Number(text);
@@ -165,6 +177,20 @@ export class BigSet {
   }
 }
 
+/** Checks one row at a time that its primary key is there and is new. Undefined for a table without a key. */
+export function keyCheck(schema: TableSchema, file: string, report: (issue: Issue) => void): ((values: Row, row: number) => void) | undefined {
+  const keys = schema.primaryKey === undefined ? [] : [schema.primaryKey].flat();
+  if (keys.length === 0) return undefined;
+  const seen = new BigSet();
+  return (values, row) => {
+    const empty = keys.find((key) => values[key] === null);
+    if (empty !== undefined) report({ file, row, column: empty, message: "primaryKey column has a missing value" });
+    else if (!seen.add(JSON.stringify(keys.map((key) => values[key])))) {
+      report({ file, row, column: keys.join(", "), message: `duplicate primaryKey (${keys.map((key) => values[key]).join(", ")})` });
+    }
+  };
+}
+
 /**
  * Schema-cast rows of a CSV file. Row numbers count records, with the header as row 1.
  * Cell and key problems go to `report` (default: throw); structural problems always throw.
@@ -179,8 +205,7 @@ export function* readTable(
 ): Generator<Row> {
   const { fields } = schema;
   const missing = new Set(schema.missingValues ?? [""]);
-  const keys = schema.primaryKey === undefined ? [] : [schema.primaryKey].flat();
-  const seen = new BigSet();
+  const checkKey = keyCheck(schema, file, report);
   let row = 0;
   try {
     for (const record of parseCsv(readText(path), file)) {
@@ -209,13 +234,7 @@ export function* readTable(
           return [name, null];
         }),
       );
-      if (keys.length > 0) {
-        const empty = keys.find((key) => values[key] === null);
-        if (empty !== undefined) report({ file, row, column: empty, message: "primaryKey column has a missing value" });
-        else if (!seen.add(JSON.stringify(keys.map((key) => values[key])))) {
-          report({ file, row, column: keys.join(", "), message: `duplicate primaryKey (${keys.map((key) => values[key]).join(", ")})` });
-        }
-      }
+      checkKey?.(values, row);
       yield values;
     }
   } catch (error) {

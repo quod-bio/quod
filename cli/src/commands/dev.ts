@@ -2,6 +2,7 @@ import { createReadStream, lstatSync, mkdtempSync, readdirSync, rmSync, statSync
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
+import { byteRange } from "../core/range.js";
 import { buildCrate } from "./build.js";
 
 const TYPES: Record<string, string> = {
@@ -10,6 +11,7 @@ const TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".csv": "text/csv; charset=utf-8",
+  ".parquet": "application/vnd.apache.parquet",
   ".md": "text/markdown; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".svg": "image/svg+xml",
@@ -97,8 +99,18 @@ export async function dev(directory: string, { port = "4173" }: { port?: string 
     let stat = statSync(file, { throwIfNoEntry: false });
     if (stat?.isDirectory()) stat = statSync((file = join(file, "index.html")), { throwIfNoEntry: false });
     if (!stat?.isFile()) return reply(404, "not found");
-    response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
-    createReadStream(file).on("error", () => response.destroy()).pipe(response);
+    const headers = { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-store", "accept-ranges": "bytes" };
+    const range = byteRange(request.headers.range, stat.size);
+    if (range === null) {
+      response.writeHead(416, { ...headers, "content-range": `bytes */${stat.size}` });
+      return void response.end();
+    }
+    const [start, end] = range ?? [0, stat.size];
+    response.writeHead(range ? 206 : 200, {
+      ...headers, "content-length": end - start, ...(range ? { "content-range": `bytes ${start}-${end - 1}/${stat.size}` } : {}),
+    });
+    if (request.method === "HEAD" || start === end) return void response.end();
+    createReadStream(file, { start, end: end - 1 }).on("error", () => response.destroy()).pipe(response);
   });
 
   let timer: NodeJS.Timeout | undefined;

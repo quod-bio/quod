@@ -38,7 +38,20 @@ const commands: Record<string, Command> = {
     options: { slug: string, title: string, doi: string, force: boolean, "from-dir": string, "from-doi": string },
     run: init,
   },
-  check: { summary: "Validate a Quod against the spec", usage: "check [dir] [--json]", options: { json: boolean }, run: check },
+  check: {
+    summary: "Validate a Quod against the spec",
+    usage: "check [dir] [--json] [--verify-remote [--verify-sha256]]",
+    details: [
+      "Works offline. Warnings do not fail the check.",
+      "",
+      "  --json           Print { ok, errors, warnings, summary }",
+      "  --verify-remote  Also ask the hosts of quod:fullData files for their size, and read the footer of each",
+      "                   external Parquet table to compare its columns with the table schema",
+      "  --verify-sha256  With --verify-remote, download every quod:fullData file in full to verify its sha256",
+    ].join("\n"),
+    options: { json: boolean, "verify-remote": boolean, "verify-sha256": boolean },
+    run: check,
+  },
   build: {
     summary: "Build the static page",
     usage: "build [dir] [--out <dir>] [--base <path>] [--skip-check]",

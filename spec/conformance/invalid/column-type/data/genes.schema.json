@@ -1,0 +1,19 @@
+{
+  "fields": [
+    {
+      "name": "gene",
+      "type": "date",
+      "description": "The gene."
+    },
+    {
+      "name": "count",
+      "type": "integer",
+      "description": "Reads."
+    },
+    {
+      "name": "score",
+      "type": "integer",
+      "description": "The score."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "fields": [
+    {
+      "name": "count",
+      "type": "integer",
+      "description": "Reads."
+    },
+    {
+      "name": "gene",
+      "type": "string",
+      "description": "Gene symbol."
+    },
+    {
+      "name": "score",
+      "type": "number",
+      "description": "Effect size.",
+      "unit": "log2 fold change"
+    }
+  ]
+}

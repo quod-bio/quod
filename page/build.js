@@ -1,5 +1,6 @@
 // Builds dist/page: the viewer's assets, everything a page needs with nothing fetched from elsewhere.
 //   quod-page.js, quod-page.css     the page
+//   quod-parquet.js                 the Parquet decoder, loaded only for a graph that reads a Parquet table
 //   quod-frame.js, quod-frame.css   the runtime inside each locked graph iframe
 //   quod-libs.js                    Plot, D3 and Three.js, inlined into those iframes
 //   quod-fonts.css, fonts/          fonts for the page; quod-frame-fonts.css has them as data: URIs
@@ -84,8 +85,8 @@ export async function writeLicenses(file, paths) {
 
 export async function buildPage(outdir) {
   const shared = { metafile: true, bundle: true, minify: true, target: "es2022", legalComments: "none", logLevel: "warning" };
-  const [, scripts] = await Promise.all([
-    build({ ...shared, entryPoints: { "quod-page": here("src/host/page.js") }, format: "esm", outdir }),
+  const [host, scripts] = await Promise.all([
+    build({ ...shared, entryPoints: { "quod-page": here("src/host/page.js"), "quod-parquet": here("src/host/parquet.js") }, format: "esm", outdir }),
     build({ ...shared, entryPoints: { "quod-frame": here("src/frame/runtime.js"), "quod-libs": here("src/frame/libs.js") }, format: "iife", outdir }),
     build({ ...shared, entryPoints: { "quod-page": here("src/host/page.css"), "quod-frame": here("src/frame/frame.css") }, outdir }),
     fonts(outdir),
@@ -95,7 +96,7 @@ export async function buildPage(outdir) {
     ...FONTS.map(({ css }) => css),
     ...INLINED,
     "katex",
-    ...Object.keys(scripts.metafile.inputs).filter((path) => path.includes("node_modules/")),
+    ...[host, scripts].flatMap(({ metafile }) => Object.keys(metafile.inputs)).filter((path) => path.includes("node_modules/")),
   ]);
   // The host inlines these in <script> and <style>, so nothing in them may close the element early.
   for (const name of ["quod-libs.js", "quod-frame.js", "quod-frame.css", "quod-frame-fonts.css"]) {

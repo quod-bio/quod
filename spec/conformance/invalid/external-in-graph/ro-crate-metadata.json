@@ -1,0 +1,133 @@
+{
+  "@context": [
+    "https://w3id.org/ro/crate/1.1/context",
+    {
+      "quod": "https://quod.bio/ns/v0.1#"
+    }
+  ],
+  "@graph": [
+    {
+      "@id": "ro-crate-metadata.json",
+      "@type": "CreativeWork",
+      "about": {
+        "@id": "./"
+      },
+      "conformsTo": [
+        {
+          "@id": "https://w3id.org/ro/crate/1.1"
+        },
+        {
+          "@id": "https://quod.bio/spec/v0.1"
+        }
+      ]
+    },
+    {
+      "@id": "./",
+      "@type": "Dataset",
+      "name": "Conformance: external-in-graph",
+      "description": "A graph that asks for an external table.",
+      "datePublished": "2026-01-01",
+      "license": {
+        "@id": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "author": [
+        {
+          "@id": "#author"
+        }
+      ],
+      "publisher": {
+        "@id": "https://quod.bio"
+      },
+      "quod:slug": "external-in-graph",
+      "quod:headlineFinding": "Synthetic data that tests one part of the standard.",
+      "quod:attribution": "Quod conformance suite, external-in-graph (CC BY 4.0).",
+      "quod:curationNotes": [
+        "Synthetic: no value was measured."
+      ],
+      "quod:fullData": [
+        {
+          "name": "All reads",
+          "contentSize": 123456789,
+          "sha256": "3566cf23ecb6f832d67d1439e0cb3d05eb7f4ad702c6f478aa96f19812f18e8c",
+          "url": "https://data.example.org/reads.parquet",
+          "license": "CC BY 4.0",
+          "encodingFormat": "application/vnd.apache.parquet",
+          "tableName": "reads",
+          "schema": "data/reads.schema.json"
+        }
+      ],
+      "hasPart": [
+        {
+          "@id": "data/genes.csv"
+        },
+        {
+          "@id": "data/genes.schema.json"
+        },
+        {
+          "@id": "data/reads.schema.json"
+        },
+        {
+          "@id": "graphs/values.js"
+        }
+      ]
+    },
+    {
+      "@id": "#author",
+      "@type": "Person",
+      "name": "Test Author"
+    },
+    {
+      "@id": "https://quod.bio",
+      "@type": "Organization",
+      "name": "Quod"
+    },
+    {
+      "@id": "data/genes.csv",
+      "@type": "File",
+      "name": "genes.csv",
+      "encodingFormat": "text/csv",
+      "conformsTo": {
+        "@id": "data/genes.schema.json"
+      },
+      "quod:tableName": "genes",
+      "quod:sources": [
+        {
+          "url": "https://example.org/source",
+          "path": "genes.txt"
+        }
+      ]
+    },
+    {
+      "@id": "data/genes.schema.json",
+      "@type": "File",
+      "name": "genes.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "data/reads.schema.json",
+      "@type": "File",
+      "name": "reads.schema.json",
+      "encodingFormat": "application/schema+json"
+    },
+    {
+      "@id": "graphs/values.js",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "Values",
+      "encodingFormat": "text/javascript",
+      "quod:subtitle": "One mark per row.",
+      "quod:caption": "Synthetic values.",
+      "quod:sourceFigure": "Fig. 1",
+      "quod:kind": "svg",
+      "quod:inputs": {
+        "tables": [
+          "genes",
+          "reads"
+        ],
+        "files": []
+      }
+    }
+  ]
+}

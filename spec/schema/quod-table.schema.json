@@ -15,7 +15,7 @@
         "required": ["name", "type", "description"],
         "properties": {
           "name": { "type": "string", "minLength": 1 },
-          "type": { "enum": ["string", "integer", "number", "boolean"] },
+          "type": { "enum": ["string", "integer", "number", "boolean", "date", "datetime"] },
           "description": { "type": "string", "minLength": 1 },
           "unit": { "type": "string" },
           "trueValues": { "$ref": "#/$defs/strings" },
