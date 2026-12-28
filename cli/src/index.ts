@@ -8,6 +8,8 @@ import { init } from "./commands/init.js";
 import { login, logout } from "./commands/login.js";
 import { mcp } from "./commands/mcp.js";
 import { publish } from "./commands/publish.js";
+import { localAuth } from "./core/credentials.js";
+import { fail, forcePlain, header, styled } from "./core/ui.js";
 
 interface Command {
   summary: string;
@@ -75,9 +77,7 @@ const commands: Record<string, Command> = {
   },
 };
 
-const help = `quod-bio ${pkg.version}
-
-Usage: quod-bio <command> [options]
+const help = `Usage: quod-bio <command> [options]
 
 Commands:
 ${Object.entries(commands)
@@ -90,8 +90,12 @@ Options:
 
 async function main(args: string[]): Promise<number> {
   const [first, ...rest] = args;
+  // Their output is read by programs: no banner and no colour, on either stream.
+  if (first === "mcp" || rest.includes("--json")) forcePlain();
   if (first === undefined || first === "--help" || first === "-h") {
-    console.log(help);
+    header(pkg.version, undefined, localAuth);
+    // The banner already shows the version.
+    console.log(styled() ? `\n${help}` : `quod-bio ${pkg.version}\n\n${help}`);
     return 0;
   }
   if (first === "--version" || first === "-v") {
@@ -99,7 +103,7 @@ async function main(args: string[]): Promise<number> {
     return 0;
   }
   if (!Object.hasOwn(commands, first)) {
-    console.error(`Unknown command: ${first}\nRun quod-bio --help for usage.`);
+    fail(`Unknown command: ${first}\nRun quod-bio --help for usage.`);
     return 1;
   }
   const { summary, usage, details, options, run } = commands[first]!;
@@ -108,6 +112,7 @@ async function main(args: string[]): Promise<number> {
     options: { ...options, help: { type: "boolean", short: "h" } },
     allowPositionals: true,
   });
+  header(pkg.version, first, localAuth);
   if (values.help) {
     console.log(`Usage: quod-bio ${usage}\n\n${summary}.${details ? `\n\n${details}` : ""}`);
     return 0;
@@ -119,6 +124,7 @@ async function main(args: string[]): Promise<number> {
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
-  console.error(`quod-bio: ${(error as Error).message}`);
+  const message = `quod-bio: ${(error as Error).message}`;
+  fail(message);
   process.exitCode = 1;
 }

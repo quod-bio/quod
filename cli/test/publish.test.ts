@@ -226,3 +226,18 @@ test("--to is required and --to quod needs a login", () => {
   assert.match(run("publish", temp, "--to", "ftp").stderr, /unknown target/);
   assert.match(run("publish", "--help").stdout, /--to <github-pages\|quod>/);
 });
+
+test("in a terminal, a GitHub Pages publish shows the outcome and live URL", () => {
+  const { dir } = setup("in-terminal");
+  const styled = () =>
+    spawnSync(process.execPath, ["--import", "data:text/javascript,process.stdout.isTTY=true", cli, "publish", dir, "--to", "github-pages"], {
+      encoding: "utf8",
+      env: { ...env, TERM: "xterm", NO_COLOR: "" },
+    });
+  for (const outcome of ["published to origin/gh-pages", "origin/gh-pages is already up to date"]) {
+    const result = styled();
+    assert.equal(result.status, 0, result.stderr);
+    const text = result.stdout.replace(/\x1b\[[0-9;]*m/g, "");
+    assert.ok(text.includes(`✓ ${outcome}\n  Live URL  https://some-lab.github.io/my-paper/\n`), text);
+  }
+});

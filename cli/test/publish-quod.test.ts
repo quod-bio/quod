@@ -566,3 +566,21 @@ test("limits and paths match the server's, and are checked before anything is se
   assert.match(result.stderr, /at most 1000/);
   assert.equal(requests.length, 0);
 });
+
+test("in a terminal, publishing draws progress and the live URL; NO_COLOR stays plain", { timeout: 120_000 }, async () => {
+  const config = await signIn("alice");
+  const terminal = { NODE_OPTIONS: "--import data:text/javascript,process.stdout.isTTY=true", TERM: "xterm", NO_COLOR: "" };
+  const args = (dir: string) => ["publish", dir, "--to", "quod"];
+
+  const styled = await run(config, args(await quod("in-terminal")), terminal);
+  assert.equal(styled.status, 0, styled.stderr);
+  assert.ok(styled.stdout.includes("\r\x1b[Kuploading 100%"));
+  const text = styled.stdout.replace(/\x1b\[[0-9;]*m/g, "");
+  assert.match(text, /^\+ Quod v\S+ · publish$/m);
+  assert.match(text, /^✓ Published v1 · public · \d+ uploaded, \d+ deduped\n {2}Live URL {5}https:\/\/quod\.bio\/alice\/in-terminal\n {2}Version URL {2}\S+\/v\/1$/m);
+
+  const plain = await run(config, args(await quod("no-color")), { ...terminal, NO_COLOR: "1" });
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.ok(!plain.stdout.includes("\x1b"));
+  assert.match(plain.stdout, /^Canonical URL: https:\/\/quod\.bio\/alice\/no-color$/m);
+});

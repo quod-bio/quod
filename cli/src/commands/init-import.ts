@@ -6,8 +6,9 @@ import { basename, join, resolve } from "node:path";
 import { fetchPreprint, parseDoi, type Fetched } from "../core/biorxiv.js";
 import { inferSchema, normalizeCsv } from "../core/infer.js";
 import { checkCrate } from "../core/validate.js";
+import { styled } from "../core/ui.js";
 import { printReport } from "./check.js";
-import { isSlug, json, slugify, writeCrate, type Content, type InitOptions } from "./init.js";
+import { isSlug, json, printCreated, slugify, writeCrate, type Content, type InitOptions } from "./init.js";
 
 const SOURCE_PLACEHOLDER = "https://example.org/replace-with-source-url";
 const FINDING_PLACEHOLDER = "Replace this with one verified sentence stating the main finding.";
@@ -161,6 +162,7 @@ export async function initImport(directory: string, options: InitOptions): Promi
   }
 
   const staging = mkdtempSync(join(tmpdir(), "quod-init-"));
+  let written: string[];
   try {
     const tables = options["from-dir"] === undefined ? [] : readTables(resolve(options["from-dir"]), staging);
     const preprint = options["from-doi"] === undefined ? undefined : await fetchPreprint(parseDoi(options["from-doi"]));
@@ -171,18 +173,22 @@ export async function initImport(directory: string, options: InitOptions): Promi
       preprint,
       tables,
     });
-    if (!writeCrate(dir, files, force, (source, target) => copyFileSync(source, target))) return 1;
+    const result = writeCrate(dir, files, force, (source, target) => copyFileSync(source, target));
+    if (!result) return 1;
+    written = result;
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
 
-  console.log(`Created a Quod in ${dir}`);
+  if (!styled()) console.log(`Created a Quod in ${dir}`);
   // Files that were already there can stop the new crate from validating, so say so now.
   const report = checkCrate(dir);
   if (!report.ok) {
     printReport(report);
     return 1;
   }
-  console.log("Replace the placeholders in ro-crate-metadata.json and the table schemas.\nNext: quod-bio check, then quod-bio dev");
+  const note = "Replace the placeholders in ro-crate-metadata.json and the table schemas.";
+  if (styled()) printCreated("a Quod", dir, written, [note]);
+  else console.log(`${note}\nNext: quod-bio check, then quod-bio dev`);
   return 0;
 }

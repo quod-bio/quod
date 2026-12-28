@@ -5,10 +5,11 @@ import { loadCredentials, isToken, saveCredentials, secureUrl, type Credentials 
 import { byId, loadCrate } from "../core/crate.js";
 import { assertWithinLimits, isHostedPath, MAX_REQUEST_BYTES, size } from "../core/hosted.js";
 import { hashFile, uploadFiles, type Upload } from "../core/upload.js";
+import { fail, fields, mark, paint, styled, warn } from "../core/ui.js";
 import { buildCrate } from "./build.js";
 import type { PublishOptions } from "./publish-options.js";
 
-const NOT_SIGNED_IN = "Not signed in. Run quod-bio login first.";
+const NOT_SIGNED_IN = "Not signed in. Run quod-bio login first.\n(quod-bio publish --to github-pages needs no account.)";
 /** What a build adds for its own page. Never uploaded, and not worth a warning. */
 const PAGE_ONLY = /^(?:index\.html|\.quod-build\.json|\.nojekyll|assets\/.*|figures\/.*)$/;
 /** Folders read from the crate itself: the build only copies what its page shows. */
@@ -86,7 +87,7 @@ function walk(root: string, folder: string): LocalFile[] {
     if (entry.name.startsWith(".")) return [];
     if (entry.isDirectory()) return walk(root, path);
     if (!entry.isFile()) {
-      console.error(`warning  ${path} is a link and is not uploaded`);
+      warn(`${path} is a link and is not uploaded`);
       return [];
     }
     return [{ path, abs: join(dir, entry.name), size: lstatSync(join(dir, entry.name)).size }];
@@ -106,7 +107,8 @@ function functionsBase(destination: string): (name: string) => string {
 function refused(status: number, body: any): number {
   const reason = REASONS[status] ?? (status >= 500 ? "the server is unavailable; try again later" : "unexpected response");
   const detail = body?.error ? `\n${clean(body.error)}` : "";
-  console.error(`quod-bio: publish failed (HTTP ${status}): ${reason}${detail}`);
+  const message = `publish failed (HTTP ${status}): ${reason}${detail}`;
+  fail(message, `quod-bio: ${message}`);
   return 1;
 }
 
@@ -115,7 +117,7 @@ export async function publishQuod(dir: string, options: PublishOptions): Promise
   const refreshing = credentials && refreshSettings(credentials);
   const expiresAt = credentials?.expires_at;
   if (!credentials || (expiresAt !== undefined && expiresAt <= now() && !refreshing)) {
-    console.error(NOT_SIGNED_IN);
+    fail(NOT_SIGNED_IN);
     return 1;
   }
 
@@ -159,11 +161,11 @@ export async function publishQuod(dir: string, options: PublishOptions): Promise
         return { path, abs: join(site, name), size: lstatSync(join(site, name)).size };
       });
     for (const { path } of built) {
-      if (!isHostedPath(path) && !PAGE_ONLY.test(path)) console.error(`warning  ${path} is not uploaded to quod.bio`);
+      if (!isHostedPath(path) && !PAGE_ONLY.test(path)) warn(`${path} is not uploaded to quod.bio`);
     }
     for (const { path } of own) {
       if (!isHostedPath(path) && !/\/(?:quod-|THIRD-PARTY)[^/]*$/.test(path)) {
-        console.error(`warning  ${path} is not uploaded to quod.bio`);
+        warn(`${path} is not uploaded to quod.bio`);
       }
     }
     const files = [...built.filter((f) => !FROM_SOURCE.includes(f.path.split("/")[0]!)), ...own]
@@ -179,17 +181,21 @@ export async function publishQuod(dir: string, options: PublishOptions): Promise
     const total = files.reduce((sum, f) => sum + f.size, 0);
 
     if (options["dry-run"]) {
+      const url = `https://quod.bio/${credentials.handle}/${slug}`;
+      const rows: [string, string][] = [
+        ["target", endpoint("publish-init")],
+        ["handle", credentials.handle],
+        ["slug", slug],
+        ["visibility", options.visibility ?? `unchanged (a new Quod is public)`],
+        ["url", paint("lime", url)],
+        ["files", String(files.length)],
+        ["size", `${total} bytes (${size(total)})`],
+      ];
       console.log(
         [
-          "dry run: nothing was sent",
-          `target      ${endpoint("publish-init")}`,
-          `handle      ${credentials.handle}`,
-          `slug        ${slug}`,
-          `visibility  ${options.visibility ?? "unchanged (a new repository is public)"}`,
-          `url         https://quod.bio/${credentials.handle}/${slug}`,
-          `files       ${files.length}`,
-          `size        ${total} bytes (${size(total)})`,
-          ...files.map((f) => `  ${f.path}  ${size(f.size)}`),
+          styled() ? `${mark("warn")} dry run: nothing was sent` : "dry run: nothing was sent",
+          styled() ? fields(rows) : rows.map(([label, value]) => `${label.padEnd(12)}${value}`).join("\n"),
+          ...files.map((f) => `  ${f.path}  ${paint("dim", size(f.size))}`),
         ].join("\n"),
       );
       return 0;
@@ -263,12 +269,18 @@ export async function publishQuod(dir: string, options: PublishOptions): Promise
     const commit = await call("publish-commit", JSON.stringify({ upload_id }));
     const result = commit.body;
     if (commit.status !== 200 || result?.ok !== true) return refused(commit.status, result);
-    console.log(`Canonical URL: ${clean(result.url)}`);
-    console.log(`Version URL:   ${clean(result.version_url)}`);
-    console.log(
+    const summary =
       `v${clean(result.version)} · ${clean(result.visibility)} · ` +
-        `${clean(result.uploaded_count)} uploaded, ${clean(result.deduped_count)} deduped`,
-    );
+      `${clean(result.uploaded_count)} uploaded, ${clean(result.deduped_count)} deduped`;
+    if (styled()) {
+      const urls: [string, string][] = [
+        ["Live URL", paint("lime", clean(result.url))],
+        ["Version URL", clean(result.version_url)],
+      ];
+      console.log(`${mark("ok")} Published ${summary}\n${fields(urls)}`);
+    } else {
+      console.log(`Canonical URL: ${clean(result.url)}\nVersion URL:   ${clean(result.version_url)}\n${summary}`);
+    }
     if (result.unlisted_url) {
       console.log(
         "\nShareable unlisted link (shown once — save it or rotate later in quod.bio/dashboard): " +
