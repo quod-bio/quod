@@ -26,6 +26,15 @@ All notable changes to this project are recorded here. The format is based on
   order of sections and figures, and a key figure below the headline finding. `check` rejects unknown names.
 - **Examples:** two real papers as Quods, in [`examples/`](examples/README.md).
 
+### Changed
+
+- **Viewer design:** Quod Design System 1.0. Archivo replaces Schibsted Grotesk, corners are square with `+` marks on
+  figures, and every colour, size and time comes from one token file. Quod draws its own controls, tooltips and
+  scrollbars, and each figure can be switched between light and dark on its own.
+- **Series colours** are now lime, pink, teal and lilac, in that order. `theme.tokens.accent2` is pink (was violet),
+  `accent3` is teal (was rose) and `cobalt` is lilac (was blue), so a caption that names a graph's colours may need
+  a new word. The loss and gain poles are `accent2` and `accent3`.
+
 ### Fixed
 
 - A graph placed in `manuscript.md` shows one caption, the author's, instead of that and the graph's own.

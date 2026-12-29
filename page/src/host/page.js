@@ -1,8 +1,12 @@
 // The browser half of the page. index.html already holds all the content (page/src/render.ts); this adds
 // the three-frame navigation, theme, contents list, copy buttons, assistant links and the graphs.
 import { CHAT_LINKS, PAGE_URL } from "../prompt.ts";
+import { loadingDots, stoppedDots } from "./dots.js";
 import { composePng } from "./export-image.js";
+import { glide, glideTime } from "./glide.js";
 import { mountGraph } from "./graph-frame.js";
+import { boxScrollbars, pageScrollbar } from "./scrollbar.js";
+import { startTooltips } from "./tooltip.js";
 
 const root = document.documentElement;
 const config = JSON.parse(document.getElementById("quod-config").textContent);
@@ -16,9 +20,12 @@ $("#quod-static")?.remove();
 
 const themeListeners = [];
 
-/** `theme` as graphs receive it (SPEC 4.2), read from the page's own CSS so there is one palette. */
-function currentTheme() {
-  const css = getComputedStyle(root);
+/**
+ * `theme` as graphs receive it (SPEC 4.2), read from the page's own CSS so there is one palette. A figure may be
+ * in the other mode than its page.
+ */
+function currentTheme(element = root) {
+  const css = getComputedStyle(element);
   const read = (name) => css.getPropertyValue(`--q-${name}`).trim();
   const tokens = {
     bg: read("bg"),
@@ -37,8 +44,9 @@ function currentTheme() {
     fontMono: read("font-mono"),
   };
   return {
-    mode: root.dataset.theme,
+    mode: element.dataset.theme ?? root.dataset.theme,
     tokens,
+    // The series colours of the design system, in its order: lime, pink, teal, lilac.
     categorical: [tokens.accent, tokens.accent2, tokens.accent3, tokens.cobalt],
   };
 }
@@ -46,7 +54,7 @@ function currentTheme() {
 function setTheme(mode) {
   if (root.dataset.theme === mode) return;
   root.dataset.theme = mode;
-  for (const listener of themeListeners) listener(currentTheme());
+  for (const listener of themeListeners) listener();
 }
 
 const savedTheme = () => { try { return localStorage.getItem("quod-theme"); } catch { return null; } };
@@ -66,7 +74,19 @@ const viewListeners = [];
 const scrolls = new Map();
 let view = null;
 
+/** Puts the lime block under the open tab. It slides there only when a reader changes the view. */
+function markTab(slide) {
+  const list = $(".q-pager ul");
+  const tab = $(".q-pager__tab[aria-current]");
+  if (!list || !tab) return;
+  list.toggleAttribute("data-slide", slide);
+  list.style.setProperty("--x", `${tab.offsetLeft}px`);
+  list.style.setProperty("--w", `${tab.offsetWidth}px`);
+}
+if ($(".q-pager ul")) new ResizeObserver(() => markTab(false)).observe($(".q-pager ul"));
+
 function showView(id) {
+  const first = view === null;
   view = id;
   root.dataset.view = id;
   const at = frames.findIndex((frame) => frame.id === id);
@@ -84,7 +104,15 @@ function showView(id) {
     step.setAttribute("aria-label", label);
     step.title = label;
   }
+  markTab(!first);
   for (const listener of viewListeners) listener(id);
+}
+
+/** Opens whatever hides `target`. */
+function reveal(target) {
+  target.closest("details")?.setAttribute("open", "");
+  // A table listed as a row opens to show what the link named.
+  target.querySelector(":scope > details.q-row__main")?.setAttribute("open", "");
 }
 
 function route({ focus = true } = {}) {
@@ -94,17 +122,41 @@ function route({ focus = true } = {}) {
   const changed = frame.id !== view;
   if (changed) showView(frame.id);
   if (target && target !== frame) {
-    target.closest("details")?.setAttribute("open", "");
-    // A table listed as a row opens to show what the link named.
-    target.querySelector(":scope > details.q-row__main")?.setAttribute("open", "");
+    reveal(target);
     target.scrollIntoView();
   } else if (changed) scrollTo(0, scrolls.get(frame.id) ?? 0);
+  else if (!location.hash) scrollTo(0, 0); // back to before the first link
   if (changed && focus) ($("[tabindex='-1']", frame) ?? frame).focus({ preventScroll: true });
 }
 
 history.scrollRestoration = "manual";
 addEventListener("scroll", () => scrolls.set(view, scrollY), { passive: true });
 addEventListener("hashchange", () => route());
+
+// A link to somewhere in the open view glides there, and leaves the keyboard at what it named.
+const glideListeners = [];
+document.addEventListener("click", (event) => {
+  const link = event.target.closest?.('a[href^="#"]');
+  if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const top = link.classList.contains("q-toc__top");
+  let target = null;
+  try { target = top ? $("#paper-title") ?? $("h1, h2") : document.getElementById(decodeURIComponent(link.hash.slice(1))); } catch { return; }
+  if (!top && (!target || target.matches(".q-frame") || !target.closest(".q-frame, .q-hero, .q-over")?.checkVisibility())) return;
+  event.preventDefault();
+  if (!top) {
+    reveal(target);
+    if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+  }
+  const place = top ? 0 : scrollY + target.getBoundingClientRect().top - Number.parseFloat(getComputedStyle(root).scrollPaddingTop);
+  const goal = Math.round(Math.max(0, Math.min(root.scrollHeight - innerHeight, place)));
+  const ms = glideTime(Math.abs(goal - scrollY));
+  for (const listener of glideListeners) listener(top ? null : target, ms);
+  glide(() => scrollY, (y) => scrollTo(0, y), goal, ms, () => {
+    if (!target.matches("a, button, input, [tabindex]")) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    for (const listener of glideListeners) listener(null);
+  });
+});
 
 // ---------- Contents tree ----------
 
@@ -117,34 +169,80 @@ addEventListener("hashchange", () => route());
     toc.toggleAttribute("data-open", open);
     toggle.setAttribute("aria-expanded", String(open));
   };
+  const list = $(".q-toc__body");
+  const line = $(".q-toc__line");
+  const folds = $$(".q-toc__fold");
+  // A long list opens only the section being read, and any the reader opens.
+  const long = items.length > 15;
+  const folded = new Set(long ? folds : []);
   let current = null;
-  const spy = () => {
-    if (view !== "preprint") {
-      current?.link.removeAttribute("aria-current");
-      current = null;
-      $(".q-toc__now").textContent = "";
-      return;
-    }
-    const line = innerHeight * 0.3;
-    const atEnd = innerHeight + scrollY >= document.body.scrollHeight - 4 && scrollY > 0;
-    const passed = order.filter(({ target }) => target.getBoundingClientRect().top <= line);
-    const next = atEnd ? order.at(-1) : passed.at(-1) ?? order[0];
-    if (!next || next === current) return;
+  let gliding = false;
+  let aimed = null;
+  let placed = -1;
+
+  /** The dark line beside the current section, or beside what is folded over it. */
+  const drawLine = () => {
+    let mark = current?.link;
+    while (mark && !mark.offsetHeight) mark = mark.closest("ul")?.closest("li")?.querySelector(":scope > .q-toc__row > a");
+    line.style.setProperty("--s", mark ? mark.offsetHeight / 100 : 0);
+    if (mark) line.style.setProperty("--y", `${mark.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientTop + list.scrollTop}px`);
+  };
+  const setCurrent = (next, ms) => {
+    if (next === current) return;
     current?.link.removeAttribute("aria-current");
+    for (const parent of $$("[data-parent]", toc)) parent.removeAttribute("data-parent");
     current = next;
-    current.link.setAttribute("aria-current", "true");
-    for (const group of $$("details", toc)) group.toggleAttribute("data-current", group.contains(current.link));
-    $(".q-toc__now").textContent = current.link.textContent;
-    const list = $(".q-toc__body");
+    const names = [];
+    if (current) {
+      current.link.setAttribute("aria-current", "true");
+      names.push(current.link.textContent);
+      for (let item = current.link.closest("ul").closest("li"); item; item = item.parentElement.closest("li")) {
+        const link = $(":scope > .q-toc__row > .q-toc__link", item);
+        link?.setAttribute("data-parent", "");
+        if (link) names.unshift(link.textContent);
+      }
+    }
+    for (const group of $$("details", toc)) group.toggleAttribute("data-current", Boolean(current && group.contains(current.link)));
+    for (const fold of folded) fold.setAttribute("aria-expanded", String(Boolean(current && fold.closest("li").contains(current.link))));
+    $(".q-toc__now").textContent = names.length > 1 ? `${names[0]} / ${names.at(-1)}` : names[0] ?? "";
+    line.style.setProperty("--ms", ms ? `${ms}ms` : "");
+    drawLine();
+    if (!current) return;
     const box = list.getBoundingClientRect();
     const at = current.link.getBoundingClientRect();
     if (at.height && (at.top < box.top || at.bottom > box.bottom)) list.scrollTop += at.top - box.top - box.height / 2;
   };
+  const spy = () => {
+    root.toggleAttribute("data-deep", scrollY > 0 && ($("#paper-title")?.checkVisibility() ? $("#paper-title").getBoundingClientRect().bottom < 0 : scrollY > 400));
+    if (gliding || (placed >= 0 && Math.abs(scrollY - placed) < 8)) return;
+    placed = -1;
+    if (view !== "preprint") { setCurrent(null); return; }
+    const limit = innerHeight * 0.3;
+    const atEnd = innerHeight + scrollY >= document.body.scrollHeight - 4 && scrollY > 0;
+    const passed = order.filter(({ target }) => target.getBoundingClientRect().top <= limit);
+    setCurrent((atEnd ? order.at(-1) : passed.at(-1) ?? order[0]) ?? null);
+  };
+  // On a click the line goes straight to its target in the time the page takes, past the sections between.
+  glideListeners.push((target, ms) => {
+    gliding = ms !== undefined;
+    if (gliding) {
+      aimed = items.find((one) => one.target === target) ?? null;
+      if (aimed) setCurrent(aimed, ms);
+      return;
+    }
+    // A short last section cannot reach the top, so what was chosen stays marked until the reader scrolls.
+    placed = aimed ? scrollY : -1;
+    spy();
+  });
+  new ResizeObserver(drawLine).observe($(".q-toc__tree") ?? list);
   toggle.addEventListener("click", () => setOpen(!toc.hasAttribute("data-open")));
   toc.addEventListener("click", (event) => {
     const fold = event.target.closest(".q-toc__fold");
-    if (fold) fold.setAttribute("aria-expanded", String(fold.getAttribute("aria-expanded") !== "true"));
-    else if (event.target.closest("a")) setOpen(false);
+    if (fold) {
+      folded.delete(fold);
+      fold.setAttribute("aria-expanded", String(fold.getAttribute("aria-expanded") !== "true"));
+      drawLine();
+    } else if (event.target.closest("a")) setOpen(false);
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && toc.hasAttribute("data-open")) {
@@ -152,9 +250,20 @@ addEventListener("hashchange", () => route());
       toggle.focus();
     }
   });
+  for (const group of $$("details", toc)) group.addEventListener("toggle", drawLine);
   addEventListener("scroll", () => requestAnimationFrame(spy), { passive: true });
-  viewListeners.push(() => requestAnimationFrame(spy));
+  viewListeners.push(() => requestAnimationFrame(() => { placed = -1; spy(); }));
+
+  // The same sections, figures and tables are the marks of the page's scrollbar.
+  const linked = $$('a[href^="#"]', list).filter((link) => link.hash && !link.matches(".q-toc__top"))
+    .map((link) => ({ name: link.textContent, target: document.getElementById(decodeURIComponent(link.hash.slice(1))) })).filter(({ target }) => target);
+  const measure = pageScrollbar(() => {
+    const above = Number.parseFloat(getComputedStyle(root).scrollPaddingTop);
+    return linked.filter(({ target }) => target.checkVisibility()).map(({ name, target }) => ({ name, top: scrollY + target.getBoundingClientRect().top - above })).sort((a, b) => a.top - b.top);
+  });
+  viewListeners.push(() => measure());
 }
+for (const box of $$(".q-scroll, .q-preview__scroll")) boxScrollbars(box);
 
 // ---------- Versions, where a host describes them ----------
 
@@ -185,8 +294,10 @@ addEventListener("hashchange", () => route());
       const menu = document.createElement("details");
       menu.className = "q-menu q-versions";
       const summary = document.createElement("summary");
-      summary.className = "q-badge";
-      summary.textContent = `${current.label} \u25be`;
+      summary.className = "q-plate";
+      const arrow = $(".q-icon--expand").cloneNode(true);
+      for (const side of ["width", "height"]) arrow.setAttribute(side, 16);
+      summary.append(String(current.label), arrow);
       summary.setAttribute("aria-label", `Version ${current.label}. Show all versions`);
       const list = document.createElement("div");
       list.className = "q-menu__list";
@@ -227,6 +338,12 @@ if (/^https?:$/.test(location.protocol)) {
   for (const slot of $$("[data-page-url]")) slot.textContent = new URL(".", location.href).href;
 }
 
+const say = startTooltips();
+const COPIED_MS = 1600;
+const spoken = Object.assign(document.createElement("p"), { className: "q-sr" });
+spoken.setAttribute("role", "status");
+document.body.append(spoken);
+
 for (const button of $$("[data-copy]")) {
   let timer = 0;
   button.addEventListener("click", async () => {
@@ -234,7 +351,12 @@ for (const button of $$("[data-copy]")) {
     if (await copyText(source.textContent)) {
       button.dataset.copied = "";
       clearTimeout(timer);
-      timer = setTimeout(() => delete button.dataset.copied, 1800);
+      timer = setTimeout(() => {
+        delete button.dataset.copied;
+        spoken.textContent = "";
+      }, COPIED_MS);
+      spoken.textContent = "Copied";
+      if (button.matches(".q-tool")) say(button, "Copied", COPIED_MS);
     } else {
       source.closest("details")?.setAttribute("open", "");
       getSelection().selectAllChildren(source);
@@ -275,6 +397,19 @@ for (const button of $$("[data-copy]")) {
 
 // ---------- Download menus ----------
 
+for (const menu of $$(".q-menu")) {
+  menu.addEventListener("keydown", (event) => {
+    const links = $$(".q-menu__list a", menu);
+    const at = links.indexOf(document.activeElement);
+    const next = { ArrowDown: at + 1, ArrowUp: at < 0 ? links.length - 1 : at - 1, Home: 0, End: links.length - 1 }[event.key];
+    if (next === undefined || !links.length) return;
+    event.preventDefault();
+    menu.open = true;
+    links[(next + links.length) % links.length].focus();
+  });
+  menu.addEventListener("focusout", ({ relatedTarget }) => { if (relatedTarget && !menu.contains(relatedTarget)) menu.open = false; });
+}
+
 document.addEventListener("click", (event) => {
   for (const menu of $$(".q-menu[open]")) {
     if (!menu.contains(event.target) || event.target.closest(".q-menu__list a")) menu.open = false;
@@ -309,8 +444,9 @@ for (const preview of $$(".q-preview")) {
     note.textContent = needle ? `${shown} of the ${rows.length} rows shown match` : all;
   });
   heads.forEach((head, column) => {
-    const button = Object.assign(document.createElement("button"), { type: "button", textContent: head.textContent });
-    head.replaceChildren(button);
+    const button = Object.assign(document.createElement("button"), { type: "button" });
+    button.append(...head.childNodes);
+    head.append(button);
     const numeric = head.dataset.type === "integer" || head.dataset.type === "number";
     button.addEventListener("click", () => {
       const direction = head.getAttribute("aria-sort") === "ascending" ? -1 : 1;
@@ -379,11 +515,14 @@ async function startGraph(section, graph) {
   const canvas = $(".q-graph__canvas", section);
   const status = $(".q-graph__status", section);
   const buttons = $$("[data-action]", section);
+  const wait = $(".q-graph__wait", section);
   const fail = (message) => {
     canvas.dataset.state = "error";
+    wait.replaceChildren(stoppedDots(), $(".q-graph__data", section) ? "This figure stopped. Its data is still here, below." : "This figure stopped.");
     status.textContent = message;
     for (const button of buttons) button.disabled = true;
   };
+  wait.prepend(loadingDots());
   canvas.dataset.state = "loading";
   try {
     const [source, tables, files] = await Promise.all([fetchText(graph.path), fetchAll(graph.tables, fetchTable), fetchAll(graph.files, fetchText)]);
@@ -392,16 +531,27 @@ async function startGraph(section, graph) {
       source,
       tables,
       files,
-      theme: currentTheme(),
+      theme: currentTheme(section),
       onRendered() {
         canvas.dataset.state = "ready";
+        $(".q-graph__dots", wait)?.remove();
         status.textContent = "";
         for (const button of buttons) button.disabled = false;
       },
       onError: fail,
     });
-    themeListeners.push(frame.setTheme);
+    // The page's switch sets every figure; a figure's own button sets that figure until then.
+    themeListeners.push(() => {
+      delete section.dataset.theme;
+      frame.setTheme(currentTheme(section));
+    });
     const action = (name) => $(`[data-action="${name}"]`, section);
+    action("theme").addEventListener("click", () => {
+      const mode = (section.dataset.theme ?? root.dataset.theme) === "dark" ? "light" : "dark";
+      if (mode === root.dataset.theme) delete section.dataset.theme;
+      else section.dataset.theme = mode;
+      frame.setTheme(currentTheme(section));
+    });
     action("reset").addEventListener("click", frame.reset);
     const saves = (kind, make) => action(kind === "png" ? "export" : "svg")?.addEventListener("click", async ({ currentTarget: button }) => {
       button.disabled = true;
@@ -416,7 +566,7 @@ async function startGraph(section, graph) {
       }
     });
     saves("png", async () => {
-      const theme = { ...currentTheme(), fontDisplay: getComputedStyle(root).getPropertyValue("--q-font-display").trim() };
+      const theme = { ...currentTheme(section), fontDisplay: getComputedStyle(root).getPropertyValue("--q-font-display").trim() };
       return composePng(await frame.exportPng(), { title: graph.title, doi: config.doi, theme });
     });
     saves("svg", () => frame.exportSvg());

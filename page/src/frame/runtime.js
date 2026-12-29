@@ -53,6 +53,7 @@ function start(port, { source, tables, files, theme }) {
 
   const applyTheme = () => {
     const style = document.documentElement.style;
+    document.documentElement.dataset.theme = theme.mode; // for the controls (frame.css)
     style.colorScheme = theme.mode;
     for (const [name, value] of Object.entries(theme.tokens)) style.setProperty(`--qk-${name}`, value);
   };
@@ -188,7 +189,7 @@ function start(port, { source, tables, files, theme }) {
   applyTheme();
   enqueue(async () => {
     // Text is measured while drawing, so the fonts must be in first.
-    await Promise.all(['400 13px "Schibsted Grotesk"', '400 13px "IBM Plex Mono"', '400 13px "Newsreader"'].map((font) => document.fonts.load(font)));
+    await Promise.all(['400 13px "Archivo"', '400 13px "IBM Plex Mono"', '400 13px "Newsreader"'].map((font) => document.fonts.load(font)));
     const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
     try { graph = await import(url); } finally { URL.revokeObjectURL(url); }
     if (typeof graph.default !== "function") throw new Error("the graph has no default render() export");

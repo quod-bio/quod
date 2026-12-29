@@ -15,6 +15,7 @@ import { emitPageBundle } from "../../page/src/compile.js";
 const SANDBOX = "allow-scripts";
 const CSP = "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'";
 
+const viewer = fileURLToPath(new URL("../../dist/page/", import.meta.url));
 const example = fileURLToPath(new URL("../../examples/culex-pipiens-pangenome/", import.meta.url));
 const temp = mkdtempSync(join(tmpdir(), "quod-page-"));
 const culexOut = join(temp, "site", "culex-repo"); // served at /culex-repo/, as GitHub Pages does
@@ -352,6 +353,17 @@ test("the built Culex page is self-contained, relative and verbatim", () => {
   assert.ok(existsSync(join(culexOut, "assets/THIRD-PARTY-LICENSES.txt")));
 });
 
+// A host's editor reads these from the stylesheet as text, without resolving var().
+test("the stylesheet keeps the names and literal values that hosts read", () => {
+  const css = readFileSync(join(viewer, "quod-page.css"), "utf8");
+  const names = ["bg", "surface", "subtle", "ink", "muted", "rule", "rule-strong", "accent", "accent-2", "accent-3", "cobalt", "warm"];
+  for (const selector of [":root", ":root[data-theme=light]"]) {
+    const rule = css.slice(css.indexOf(`${selector}{`)).split("}")[0]!;
+    for (const name of names) assert.match(rule, new RegExp(`--q-${name}: ?#[0-9a-f]{6}(;|$)`), `${selector} --q-${name}`);
+  }
+  assert.doesNotMatch(css, /Schibsted/);
+});
+
 test("a missing JSON twin is generated, and files outside the crate are refused", () => {
   assert.deepEqual(readJson(join(probeOut, "data/points.json")), [
     { name: 'a, "b"', x: 1.5, n: 3, ok: true },
@@ -456,6 +468,29 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     await tab.close();
   });
 
+  test("on a phone, links land just clear of the contents bar in every view", async () => {
+    const { page, errors, context: tab } = await open("/culex-repo/", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const links = await page.locator('.q-toc__body a[href^="#"]').evaluateAll((all) => all.map((link) => link.getAttribute("href")!));
+    const table = links.find((hash) => hash.startsWith("#t-"))!;
+    const section = links.filter((hash) => hash.startsWith("#s-"))[2]!;
+    const gap = () => page.evaluate(() => document.getElementById(location.hash.slice(1))!.getBoundingClientRect().top - document.querySelector(".q-toc__toggle")!.getBoundingClientRect().bottom);
+    const clear = (value: number) => value >= 8 && value <= 24;
+    for (const hash of ["#g-shared-alleles", "#g-absence-tests", section, table]) {
+      assert.ok(links.includes(hash), hash);
+      await page.goto("about:blank");
+      await page.goto(`${site}/culex-repo/${hash}`);
+      await until(gap, clear, `${hash} below the bar on load`);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.locator(".q-toc__toggle").tap();
+      const link = page.locator(`.q-toc__body a[href="${hash}"]`).first();
+      await link.evaluate((node) => { for (let group = node.closest("details"); group; group = group.parentElement!.closest("details")) group.open = true; });
+      await link.tap();
+      await until(gap, clear, `${hash} below the bar after a tap`);
+    }
+    assert.deepEqual(errors, []);
+    await tab.close();
+  });
+
   test("a graph gets its declared inputs, the libraries, theme and size", async () => {
     const { page, context: tab } = await open("/probe/#g-probe");
     const frame = await graph(page, "probe");
@@ -464,16 +499,50 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     assert.deepEqual(given.tables, ["points"]);
     assert.deepEqual(given.rows, [{ name: 'a, "b"', x: 1.5, n: 3, ok: true }, { name: null, x: null, n: -2, ok: false }]);
     assert.deepEqual(given.libs, ["function", "function", "169", "function"]);
-    assert.deepEqual([given.mode, given.bg, given.embed, given.compact], ["dark", "#08090c", false, false]);
+    assert.deepEqual([given.mode, given.bg, given.embed, given.compact], ["dark", "#121418", false, false]);
     assert.equal(given.height, 500); // clamp(320px, 100svh - 400px, 640px) at 900px
 
     await page.locator(".q-nav__theme").click();
     const light = await until(() => context(frame), (value) => value.mode === "light", "the light theme");
-    assert.deepEqual([light.bg, light.categorical[0], light.rows.length], ["#f6f6f8", "#5f8500", 2]);
+    assert.deepEqual([light.bg, light.categorical[0], light.rows.length], ["#ffffff", "#7d9a05", 2]);
 
     await page.setViewportSize({ width: 700, height: 1200 });
     const small = await until(() => context(frame), (value) => value.width < 700, "the resize");
     assert.deepEqual([small.compact, small.height, small.mode], [small.width < 640, 640, "light"]);
+    await tab.close();
+  });
+
+  test("a figure's own theme switch changes that figure, until the page's switch sets them all", async () => {
+    const { page, context: tab } = await open("/probe/#g-probe");
+    const frame = await graph(page, "probe");
+    const html = page.locator("html");
+    const section = page.locator("#g-probe");
+    await section.locator('[data-action="theme"]').click();
+    const light = await until(() => context(frame), (value) => value.mode === "light", "the figure's light theme");
+    assert.equal(light.bg, "#ffffff");
+    assert.deepEqual([await html.getAttribute("data-theme"), await section.getAttribute("data-theme")], ["dark", "light"]);
+    await page.locator(".q-nav__theme").click();
+    await page.locator(".q-nav__theme").click();
+    await until(() => context(frame), (value) => value.mode === "dark", "the page's dark theme");
+    assert.deepEqual([await html.getAttribute("data-theme"), await section.getAttribute("data-theme")], ["dark", null]);
+    await tab.close();
+  });
+
+  test("contents links move the page and the keyboard, and Back returns", async () => {
+    const { page, context: tab, errors } = await open("/culex-repo/");
+    const link = page.locator(".q-toc__link:visible").nth(3);
+    const hash = (await link.getAttribute("href"))!;
+    await link.click();
+    const at = () => page.evaluate(() => ({ hash: location.hash, y: scrollY, focus: `#${document.activeElement!.id}`, current: document.querySelector('.q-toc [aria-current="true"]')?.getAttribute("href") }));
+    const there = await until(at, (value) => value.focus === hash, "the section");
+    assert.ok(there.y > 0);
+    assert.deepEqual([there.hash, there.current], [hash, hash]);
+    await page.goBack();
+    await until(at, (value) => value.hash === "" && value.y === 0, "the top again");
+    await page.evaluate(() => scrollTo(0, 3000));
+    await page.locator(".q-toc__top").click();
+    await until(at, (value) => value.y === 0 && value.current === "#s-abstract", "the first section");
+    assert.deepEqual(errors, []);
     await tab.close();
   });
 
@@ -582,7 +651,7 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     const png = await exportPng(page, "probe", [[0.5, 110 / 500]]);
     assert.equal(png.name, "culex-pipiens-pangenome-probe.png");
     assert.equal(png.width, 2304);
-    assert.equal(png.background, "8,9,12");
+    assert.equal(png.background, "18,20,24");
     assert.ok(png.title > 500 && png.body > 5000 && png.footer > 500, JSON.stringify(png));
     assert.deepEqual(png.points, ["255,0,0"]);
     assert.equal(png.green, 0, "data-export-ignore is dropped");
@@ -598,8 +667,8 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     const { page, context: tab } = await open("/probe/#g-webgl", { colorScheme: "light" });
     await graph(page, "webgl");
     const png = await exportPng(page, "webgl", [[0.5, 0.5], [0.02, 0.02]]);
-    assert.deepEqual([png.width, png.background], [2304, "246,246,248"]);
-    assert.deepEqual(png.points, ["255,0,0", "246,246,248"]);
+    assert.deepEqual([png.width, png.background], [2304, "255,255,255"]);
+    assert.deepEqual(png.points, ["255,0,0", "255,255,255"]);
     assert.ok(png.body > 20000 && png.title > 500, JSON.stringify(png));
     await tab.close();
   });

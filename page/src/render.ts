@@ -77,12 +77,6 @@ export function fileSize(bytes: number): string {
   return `${unit === 0 || value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
 
-function longDate(iso: string): string {
-  const date = new Date(`${iso}T00:00:00Z`);
-  return Number.isNaN(date.getTime()) ? iso
-    : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-}
-
 export function citation({ authors, datePublished, title, version, doi }: Preprint): string {
   const names = authors.length > 10 ? `${authors.slice(0, 3).join(", ")} et al.` : authors.join(", ");
   const stop = /[.?!]$/.test(title) ? "" : ".";
@@ -92,7 +86,9 @@ export function citation({ authors, datePublished, title, version, doi }: Prepri
 const external = (href: string, content: Markup | string, className = "") => html`<a class="${className}" href="${href}" target="_blank" rel="noopener noreferrer">${content}</a>`;
 
 const copyButton = (target: string, label: string, className: string, iconOnly = false) => html`
-<button type="button" class="${className} q-js" data-copy="${target}"${iconOnly ? html` aria-label="${label}" title="${label}"` : null}>${icon("copy", 14)}${icon("check", 14)}${iconOnly ? null : html`<span>${label}</span>`}</button>`;
+<button type="button" class="${className} q-js" data-copy="${target}"${iconOnly ? html` aria-label="${label}" title="${label}"` : null}>${iconOnly
+    ? html`${icon("copy")}${icon("done")}`
+    : html`<span class="q-swap"><span>${icon("copy", 20)}${label}</span><span class="q-swap__done" aria-hidden="true">${icon("done", 20)}Copied</span></span>`}</button>`;
 
 /** The authors' text as written, with bare web addresses made clickable. */
 function prose(text: string): (Markup | string)[] {
@@ -174,13 +170,13 @@ function preprintBody({ assets, layout }: PageModel, preprint: Preprint): { arti
   if (preprint.supplementary?.length) {
     all.push(block("Supplementary files", "end", () => html`<ul class="q-pre__rows">${preprint.supplementary!.map(({ label, caption, path }) => {
       const file = path ? assets.get(path) : undefined;
-      return html`<li><strong>${label}</strong>${caption ? html` ${prose(caption)}` : null}${file ? html` <a class="q-file" href="${file.path}" download>${icon("download", 12)}Download (${fileSize(file.size)})</a>` : null}</li>`;
+      return html`<li><strong>${label}</strong>${caption ? html` ${prose(caption)}` : null}${file ? html` <a class="q-file" href="${file.path}" download>${icon("download")}Download (${fileSize(file.size)})</a>` : null}</li>`;
     })}</ul>`));
   }
   if (preprint.references?.length) {
     all.push(block("References", "references", () => html`<ol class="q-pre__rows q-pre__refs">${preprint.references!.map(({ text, doi, url }) => {
       const href = doi ? `https://doi.org/${doi.replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, "")}` : httpUrl(url);
-      return html`<li>${prose(text)}${href && !text.includes(href) ? html` ${external(href, html`${doi ? "DOI" : "Link"}${icon("external-link", 12)}`, "q-file")}` : null}</li>`;
+      return html`<li>${prose(text)}${href && !text.includes(href) ? html` ${external(href, html`${doi ? "DOI" : "Link"}${icon("open")}`, "q-file")}` : null}</li>`;
     })}</ol>`));
   }
   return { article: all.flatMap(({ markup }) => markup), contents: all.flatMap((item) => item.contents) };
@@ -221,33 +217,44 @@ function staticSummary({ preprint, manuscript, description, tables, external: re
 /** Filled in by page.js where a host describes other versions of this Quod; empty on a self-hosted copy. */
 const hostSlot = html`<div class="q-host q-js" data-quod-host hidden></div>`;
 
-const finding = (text: string) => html`<p class="q-finding"><span class="q-finding__label q-mono">Headline finding</span> ${text}</p>`;
+const finding = (text: string) => html`<p class="q-finding"><span class="q-finding__label q-label">Headline finding</span> ${text}</p>`;
 
 const affiliationLine = ({ affiliations }: PageModel) =>
   affiliations.length ? html`<p class="q-pre__affiliations">${affiliations.join(" · ")}</p>` : null;
 
-const doiFact = (doi: string) => html`<div><dt>DOI</dt><dd class="q-pre__doi">${external(`https://doi.org/${doi}`, html`<span id="paper-doi">${doi}</span>${icon("external-link", 12)}`, "q-mono q-badge q-plain")}${copyButton("#paper-doi", "Copy DOI", "q-tool q-tool--small", true)}</dd></div>`;
+/** Published, DOI, licence and what is inside, as a ruled strip. */
+function facts({ preprint, dataset, licenseUrl, doi, tables, external: remote, graphs }: PageModel): Markup {
+  const date = preprint?.datePublished ?? dataset.datePublished;
+  const fact = (label: string, value: Markup | string) => html`<div><dt>${label}</dt><dd class="q-mono">${value}</dd></div>`;
+  const all = tables.length + remote.length;
+  return html`
+    <dl class="q-pre__facts">
+      ${fact("Published", html`<time datetime="${date}">${date}</time>${preprint ? ` · version ${preprint.version}` : null}`)}
+      ${doi ? fact("DOI", external(`https://doi.org/${doi}`, html`<span id="paper-doi">${doi}</span>`)) : null}
+      ${fact("Licence", external(licenseUrl, preprint ? LICENSE_NAMES[preprint.license] : licenceName(licenseUrl)))}
+      ${all ? fact("Data", html`<a href="#data">${count(all, "table")}</a>`) : null}
+      ${graphs.length ? fact("Figures", count(graphs.length, "live figure")) : null}
+    </dl>`;
+}
 
-const licenceFact = (url: string, label: string) => html`<div><dt>Licence</dt><dd>${external(url, label, "q-badge")}</dd></div>`;
+/** What a reader does with the work. Citing it is the one lime button of the view. */
+const actions = ({ doi }: PageModel) => html`
+    <div class="q-pre__actions">${copyButton("#citation", "Copy citation", "q-btn q-btn--primary")}${doi ? copyButton("#paper-doi", "Copy DOI", "q-btn q-btn--ghost") : null}<a class="q-btn q-btn--ghost" href="#data">${icon("data", 20)}Open data</a></div>`;
+
+const kindPlate = (kind: string, name: "draft" | "file" | "figure" | "data") => html`<p class="q-kind"><span class="q-plate">${icon(name)}${kind}</span></p>`;
 
 /** The paper, from preprint.json or manuscript.md, under its title and provenance. */
 function paperFrame(model: PageModel, article: Markup[], hero: Markup | null): Markup {
-  const { preprint, dataset, description, licenseUrl, doi } = model;
+  const { preprint, dataset, description } = model;
   const title = preprint?.title ?? dataset.name;
-  const datePublished = preprint?.datePublished ?? dataset.datePublished;
   return html`
 <section class="q-frame q-pre" id="preprint" aria-label="${preprint ? "Preprint" : "Paper"}">
   <header class="q-pre__head"><div class="q-column q-pre__intro">
-    <p class="q-kind q-mono">${preprint ? "Preprint" : "Paper"}</p>
+    ${preprint ? kindPlate("Preprint", "draft") : kindPlate("Paper", "file")}
     <h1 class="q-pre__title" id="paper-title" tabindex="-1">${title}</h1>
     <p class="q-pre__authors">${(preprint?.authors ?? dataset.authors).join(", ")}</p>
     ${preprint ? null : affiliationLine(model)}
-    <dl class="q-pre__facts">
-      <div><dt>Published</dt><dd class="q-mono"><time datetime="${datePublished}">${longDate(datePublished)}</time>${preprint ? ` · version ${preprint.version}` : null}</dd></div>
-      ${doi ? doiFact(doi) : null}
-      ${licenceFact(licenseUrl, preprint ? LICENSE_NAMES[preprint.license] : licenceName(licenseUrl))}
-    </dl>
-    ${hostSlot}
+    ${hostSlot}${actions(model)}${facts(model)}
     ${finding(description)}
   </div></header>${hero}${staticSummary(model)}
   <div class="q-pre__cols q-pre__body">
@@ -259,8 +266,8 @@ function paperFrame(model: PageModel, article: Markup[], hero: Markup | null): M
 // ---------- Overview, in place of the preprint ----------
 
 function overview(model: PageModel, hero: Markup | null): Markup {
-  const { dataset, description, licenseUrl, fullData, graphs, doi } = model;
-  const { name, authors, datePublished, curationNotes } = dataset;
+  const { dataset, description, fullData, graphs } = model;
+  const { name, authors, curationNotes } = dataset;
   const about = [
     dataset.description === description ? null : html`<p class="q-over__about">${prose(dataset.description)}</p>`,
     curationNotes.length ? html`<section class="q-over__sec"><h2>Curation notes</h2><ul>${curationNotes.map((note) => html`<li>${prose(note)}</li>`)}</ul></section>` : null,
@@ -269,16 +276,11 @@ function overview(model: PageModel, hero: Markup | null): Markup {
   return html`
 <header class="q-over q-pre__head" id="overview">
   <div class="q-column q-pre__intro">
-    <p class="q-kind q-over__kind q-mono">${graphs.length ? "Overview" : "Dataset"}</p>
+    ${graphs.length ? kindPlate("Overview", "figure") : kindPlate("Dataset", "data")}
     <h1 class="q-pre__title" id="paper-title">${name}</h1>
     <p class="q-pre__authors">${authors.join(", ")}</p>
     ${affiliationLine(model)}
-    <dl class="q-pre__facts">
-      <div><dt>Published</dt><dd class="q-mono"><time datetime="${datePublished}">${longDate(datePublished)}</time></dd></div>
-      ${doi ? doiFact(doi) : null}
-      ${licenceFact(licenseUrl, licenceName(licenseUrl))}
-    </dl>
-    ${hostSlot}
+    ${hostSlot}${actions(model)}${facts(model)}
     ${finding(description)}
     ${hero ? null : about}
   </div>
@@ -302,11 +304,11 @@ function graphPart(model: PageModel, graph: Graph, { figure, anchor = `g-${graph
   ];
   const heading = raw(figure ? "p" : "h2");
   return html`
-<article class="q-graph${figure ? " q-graph--inline" : ""}" id="${anchor}" data-graph="${id}" aria-labelledby="${anchor}-title">
+<article class="q-graph${figure ? " q-graph--inline" : ""} q-graph--framed" id="${anchor}" data-graph="${id}" aria-labelledby="${anchor}-title">
   <header class="q-graph__head">
-    ${figure || label ? html`<p class="q-graph__number q-mono">${figure ? `Figure ${figure.number}` : label}</p>` : null}
+    ${figure || label ? html`<p class="q-graph__number q-label">${figure ? `Figure ${figure.number}` : label}</p>` : null}
     <${heading} class="q-graph__title" id="${anchor}-title">${title}</${heading}>
-    <div class="q-graph__tools q-js">${tool("reset", "Reset view", icon("rotate-ccw"))}${tool("export", "Download PNG", icon("download"))}${kind === "svg" ? tool("svg", "Download SVG", "SVG") : null}${tool("fullscreen", "Full screen", icon("maximize"))}</div>
+    <div class="q-graph__tools q-js">${tool("theme", "Switch theme", html`${icon("light")}${icon("dark")}`)}${tool("reset", "Reset view", icon("reset"))}${tool("export", "Download PNG", icon("download"))}${kind === "svg" ? tool("svg", "Download SVG", "SVG") : null}${tool("fullscreen", "Full screen", icon("fullscreen"))}</div>
     <p class="q-graph__subtitle">${subtitle}</p>
   </header>
   <div class="q-graph__box"><div class="q-graph__canvas" data-state="idle"><p class="q-graph__wait">Loading graph…</p></div></div>
@@ -337,7 +339,7 @@ const visualiseFrame = (model: PageModel, graphs: Graph[], hero?: Graph) => html
 
 // ---------- Data ----------
 
-const downloadButton = (path: string, name: string) => html`<a class="q-tool" href="${path}" download aria-label="Download ${name}" title="Download ${name}">${icon("download", 15)}</a>`;
+const downloadButton = (path: string, name: string) => html`<a class="q-tool" href="${path}" download aria-label="Download ${name}" title="Download ${name}">${icon("download")}</a>`;
 
 const FORMAT_NAMES: Record<TableFormat, string> = { csv: "CSV", parquet: "Parquet" };
 
@@ -357,14 +359,14 @@ function tableRow(table: Table): Markup {
   const { name, description, rows, schema } = table;
   return html`
 <li class="q-row" id="t-${name}">
-  <details class="q-row__main"><summary>${icon("chevron-right", 14)}<span class="q-row__name">${name}</span></summary>
+  <details class="q-row__main"><summary>${icon("fold")}<span class="q-row__name">${name}</span></summary>
     <div class="q-row__body">
       <p class="q-row__stats q-mono">${count(rows, "row")} · ${count(schema.fields.length, "column")}</p>
       ${description ? html`<p class="q-note">${description}</p>` : null}
       ${fieldTable(name, schema)}
     </div>
   </details>
-  <details class="q-menu"><summary class="q-tool" aria-label="Download ${name}" title="Download ${name}">${icon("download", 15)}</summary>
+  <details class="q-menu"><summary class="q-tool" aria-label="Download ${name}" title="Download ${name}">${icon("download")}</summary>
     <div class="q-menu__list">${downloads(table).map(({ label, path, size }) => html`<a href="${path}" download><span>${label}</span><span class="q-muted">${fileSize(size)}</span></a>`)}</div>
   </details>
 </li>`;
@@ -372,7 +374,7 @@ function tableRow(table: Table): Markup {
 
 /** Code to copy, with what it is for. */
 const snippet = (id: string, label: string, code: Markup | string) => html`
-<div class="q-code"><div class="q-code__bar"><span class="q-mono">${label}</span>${copyButton(`#${id}`, `Copy ${label} code`, "q-tool q-tool--small", true)}</div><pre id="${id}" tabindex="0">${code}</pre></div>`;
+<div class="q-code"><div class="q-code__bar"><span class="q-mono">${label}</span>${copyButton(`#${id}`, `Copy ${label} code`, "q-tool", true)}</div><pre id="${id}" tabindex="0">${code}</pre></div>`;
 
 /** A table hosted elsewhere: its checked schema, its size and checksum, and how to load it. Nothing is fetched. */
 function externalRow(table: ExternalTable, canonicalUrl: string | null): Markup {
@@ -389,13 +391,13 @@ table = q.tables["${tableName}"]`;
   const duckdb = `SELECT * FROM ${format === "parquet" ? "read_parquet" : "read_csv"}('${url.replaceAll("'", "''")}') LIMIT 100;`;
   return html`
 <li class="q-row" id="t-${tableName}">
-  <details class="q-row__main"><summary>${icon("chevron-right", 14)}<span class="q-row__name">${tableName}</span><span class="q-row__meta q-mono">External ${FORMAT_NAMES[format]} · ${rows ? `${rows} · ` : ""}${fileSize(contentSize)}</span></summary>
+  <details class="q-row__main"><summary>${icon("fold")}<span class="q-row__name">${tableName}</span><span class="q-row__meta q-mono">External ${FORMAT_NAMES[format]} · ${rows ? `${rows} · ` : ""}${fileSize(contentSize)}</span></summary>
     <div class="q-row__body">
       <p class="q-row__stats q-mono">${rows ? `${rows} · ` : ""}${count(columns.fields.length, "column")}</p>
       <p class="q-note">Hosted at ${host}, not on this page. Its columns are described here:</p>
       ${fieldTable(tableName, columns)}
       <dl class="q-ext__facts">
-        ${fact("File", external(url, html`${icon("external-link", 12)}<span>${name}</span>`, "q-file"))}
+        ${fact("File", external(url, html`${icon("open")}<span>${name}</span>`, "q-file"))}
         ${fact("Size", html`<span class="q-mono">${contentSize.toLocaleString("en-US")} bytes</span>`)}
         ${fact("SHA-256", html`<code class="q-mono">${sha256}</code>`)}
         ${fact("Licence", licenceName(license))}
@@ -405,7 +407,7 @@ table = q.tables["${tableName}"]`;
       ${snippet(`t-${tableName}-sql`, "DuckDB", duckdb)}
     </div>
   </details>
-  <a class="q-tool" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Download ${tableName} from ${host}" title="Download ${tableName} from ${host}">${icon("download", 15)}</a>
+  <a class="q-tool" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Download ${tableName} from ${host}" title="Download ${tableName} from ${host}">${icon("download")}</a>
 </li>`;
 }
 
@@ -439,13 +441,19 @@ function columnCard(column: Column, about: string, key: boolean): Markup {
 </li>`;
 }
 
+const numeric = (type: string) => type === "integer" || type === "number";
+const cellClass = (value: unknown, type: string) => {
+  const names = [value === null ? "q-null" : "", numeric(type) ? "q-num" : ""].filter(Boolean).join(" ");
+  return names ? html` class="${names}"` : null;
+};
+
 /** A table with its statistics, first rows and downloads, all in the HTML: no script is needed. */
 function tableSection(table: Table): Markup {
   const { name, description, schemaPath, rows, schema, summary } = table;
   const key = [schema.primaryKey ?? []].flat();
   const { columns, preview } = summary!;
   const link = (label: string, path: string, size?: number) =>
-    html`<a class="q-btn q-btn--ghost" href="${path}" download>${icon("download", 13)}${label}${size === undefined ? null : html` <span class="q-muted">${fileSize(size)}</span>`}</a>`;
+    html`<a class="q-btn q-btn--ghost" href="${path}" download>${icon("download")}${label}${size === undefined ? null : html` <span class="q-muted">${fileSize(size)}</span>`}</a>`;
   return html`
 <article class="q-table" id="t-${name}" aria-labelledby="t-${name}-h">
   <h4 class="q-table__name" id="t-${name}-h">${name}</h4>
@@ -455,8 +463,8 @@ function tableSection(table: Table): Markup {
   ${preview.length ? html`<div class="q-preview">
     <p class="q-preview__note q-note">${preview.length < rows ? `First ${preview.length} of ${count(rows, "row")}` : `All ${count(rows, "row")}`}</p>
     <div class="q-preview__scroll" tabindex="0" role="region" aria-label="Rows of ${name}"><table>
-      <thead><tr>${schema.fields.map(({ name: column, type }) => html`<th scope="col" data-type="${type}">${column}</th>`)}</tr></thead>
-      <tbody>${preview.map((row) => html`<tr>${row.map((value) => (value === null ? html`<td class="q-null">—</td>` : html`<td>${short(value, 120)}</td>`))}</tr>`)}</tbody>
+      <thead><tr>${schema.fields.map(({ name: column, type, unit }) => html`<th scope="col" data-type="${type}"${numeric(type) ? raw(' class="q-num"') : null}><span class="q-preview__name">${column}</span><span class="q-preview__unit">${unit}</span></th>`)}</tr></thead>
+      <tbody>${preview.map((row) => html`<tr>${row.map((value, i) => html`<td${cellClass(value, schema.fields[i]!.type)}>${value === null ? "missing" : short(value, 120)}</td>`)}</tr>`)}</tbody>
     </table></div>
   </div>` : null}
   <p class="q-table__files">${downloads(table).map(({ label, path, size }) => link(label, path, size))}${link("Schema", schemaPath)}</p>
@@ -475,7 +483,7 @@ function licenceName(licence: string): string {
 
 const fileList = (files: FullDataFile[]) => html`<ul class="q-files">${files.map((file) => {
   const href = httpUrl(file.url);
-  const name = html`${icon("external-link", 12)}<span>${file.name}</span>`;
+  const name = html`${icon("open")}<span>${file.name}</span>`;
   return html`<li>${href ? external(href, name, "q-file") : file.name}<span class="q-muted">${fileSize(file.contentSize)} · ${licenceName(file.license)}</span></li>`;
 })}</ul>`;
 
@@ -484,7 +492,7 @@ function fullDataRow(files: FullDataFile[]): Markup {
   const licences = [...new Set(files.map((file) => licenceName(file.license)))]
     .filter((licence, _, all) => !all.some((other) => other !== licence && other.startsWith(licence)));
   return html`
-<li class="q-row"><details class="q-row__main"><summary>${icon("chevron-right", 14)}<span class="q-row__name">Full dataset</span><span class="q-row__meta q-mono">${count(files.length, "file")} · ${fileSize(total)} · ${licences.join(", ")}</span></summary>
+<li class="q-row"><details class="q-row__main"><summary>${icon("fold")}<span class="q-row__name">Full dataset</span><span class="q-row__meta q-mono">${count(files.length, "file")} · ${fileSize(total)} · ${licences.join(", ")}</span></summary>
   <div class="q-row__body"><p class="q-note">The authors’ original files, hosted by them.</p>
   ${fileList(files)}</div>
 </details></li>`;
@@ -516,9 +524,9 @@ function dataFrame(model: PageModel, crateSize: number): Markup {
   <section class="q-data__sec" aria-labelledby="ai-h">
     <div class="q-data__bar"><h3 id="ai-h">Discuss with AI</h3></div>
     <p class="q-note">A prompt with the ${preprint ? "paper’s title, DOI, abstract" : manuscript ? "paper’s title, abstract" : "dataset’s title, description"} and links to its tables. Copy it, or open an assistant.</p>
-    <div class="q-ai">${copyButton("#prompt", "Copy prompt", "q-btn q-btn--primary")}${CHAT_LINKS.map(({ name, url }) => html`<a class="q-btn q-btn--ghost" href="${url}" target="_blank" rel="noopener noreferrer" data-chat="${name}">${name}${icon("external-link", 13)}</a>`)}</div>
+    <div class="q-ai">${copyButton("#prompt", "Copy prompt", "q-btn q-btn--primary")}${CHAT_LINKS.map(({ name, url }) => html`<a class="q-btn q-btn--ghost" href="${url}" target="_blank" rel="noopener noreferrer" data-chat="${name}">${name}${icon("open")}</a>`)}</div>
     <p class="q-ai__status q-note" role="status"></p>
-    <details class="q-prompt"><summary>${icon("chevron-right", 14)}<span>Read the prompt</span></summary><pre id="prompt" tabindex="0">${prompt}</pre></details>
+    <details class="q-prompt"><summary>${icon("fold")}<span>Read the prompt</span></summary><pre id="prompt" tabindex="0">${prompt}</pre></details>
   </section>
   ${preprint ? html`<footer class="q-data__foot"><p>${prose(attribution)}</p></footer>` : null}
 </section>`;
@@ -603,7 +611,14 @@ export function renderPage(model: PageModel, crateSize: number): string {
         .map(([label, href]) => ({ label: label!, href: href! })),
     },
   ];
-  const step = (target: number, name: "arrow-left" | "arrow-right") => html`<a class="q-tool q-pager__step" href="#" data-step="${target}">${icon(name)}</a>`;
+  const step = (target: number, name: "previous" | "next") => html`<a class="q-tool q-pager__step" href="#" data-step="${target}">${icon(name, 20)}</a>`;
+  const viewIcon = { preprint: "file", visualise: "figure", data: "data" } as const;
+  // In the top bar on a wide screen, along the bottom on a phone.
+  const pager = views.length > 1 ? html`<nav class="q-pager" aria-label="Views">
+    ${step(-1, "previous")}
+    <ul>${views.map(([id, label]) => html`<li><a class="q-pager__tab" data-view="${id}" href="#${id}">${icon(viewIcon[id], 20)}${label}</a></li>`)}</ul>
+    ${step(1, "next")}
+  </nav>` : null;
   // frame-src 'none' does not touch the srcdoc graph iframes; it stops a graph navigating its iframe to
   // another site. script-src cannot be set here: the iframes inherit this policy and need inline scripts.
   return `<!doctype html>\n${html`<html lang="en">
@@ -628,21 +643,17 @@ ${math ? html`<link rel="stylesheet" href="assets/katex/katex.min.css">\n` : nul
 ${headJsonLd.map((value) => html`<script type="application/ld+json">${scriptJson(value)}</script>\n`)}</head>
 <body${views.length === 1 ? raw(' class="q-solo"') : null}>
 <header class="q-nav">
-  <a class="q-nav__brand" href="#${landing}">${quodMark(22)}<span>Quod</span></a>
+  <a class="q-nav__brand" href="#${landing}">${quodMark(24)}<span class="q-sr">Quod</span></a>
+  ${pager}
   <a class="q-nav__paper" href="#${views[0]![0]}" title="${title}"><span class="q-nav__title">${title}</span>${doi ? html`<span class="q-nav__doi q-mono">${doi}</span>` : null}</a>
-  <button type="button" class="q-tool q-nav__theme q-js" aria-label="Switch theme" title="Switch theme">${icon("sun")}${icon("moon")}</button>
-  <a class="q-btn q-btn--ghost q-nav__cta" href="${makeOneUrl}" aria-label="Make one for your paper"><span class="q-nav__long">Make one for your paper</span><span class="q-nav__short" aria-hidden="true">Make one</span>${icon("arrow-right", 14)}</a>
+  <button type="button" class="q-tool q-nav__theme q-js" aria-label="Switch theme" title="Switch theme">${icon("light", 20)}${icon("dark", 20)}</button>
+  <a class="q-btn q-btn--ghost q-nav__cta" href="${makeOneUrl}" aria-label="Make one for your paper"><span class="q-nav__long">Make one for your paper</span><span class="q-nav__short" aria-hidden="true">Make one</span>${icon("next", 20)}</a>
 </header>
 <div class="q-shell">
 ${contentsAside(contents, jumps)}
 <main>${paper ? paperFrame(model, article, band) : overview(model, band)}${rest.length ? visualiseFrame(model, listed, leads) : null}${dataFrame(model, crateSize)}</main>
 </div>
-${views.length > 1 ? html`<nav class="q-pager" aria-label="Frames">
-  ${step(-1, "arrow-left")}
-  <ul>${views.map(([id, label]) => html`<li><a class="q-pager__tab" data-view="${id}" href="#${id}">${label}</a></li>`)}</ul>
-  ${step(1, "arrow-right")}
-</nav>
-` : null}<script type="application/json" id="quod-config">${scriptJson(config)}</script>
+<script type="application/json" id="quod-config">${scriptJson(config)}</script>
 </body>
 </html>
 `.source}`;

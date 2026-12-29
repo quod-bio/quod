@@ -10,12 +10,23 @@ Licensed under [Apache-2.0](../LICENSE).
 | `src/manuscript.ts` | A parsed `manuscript.md` as HTML (the parser is `cli/src/core/manuscript.ts`) |
 | `src/toc.ts` | The contents tree beside the page |
 | `src/host/` | What runs on the page: navigation, theme, graph iframes, PNG composition |
+| `src/tokens.css` | The design tokens, version 1.0: the only place a colour, size or time is set |
 | `src/frame/` | What runs inside each graph iframe: libraries, runtime, `kit` and `kit.ui` |
 | `src/host/parquet.js` | Reads Parquet tables. Its own chunk, `assets/quod-parquet.js`, built into a page only if a graph reads one |
 | `build.js` | Bundles `src/host`, `src/frame` and the fonts into `dist/page` (part of `npm run build`) |
 
 The text is in `index.html` itself, so the paper can be read without JavaScript. All links are relative,
 so the same files work at `/` and at `/<repo>/`. Serve the folder over HTTP; `file://` does not work.
+
+## Design tokens
+
+`src/tokens.css` is a copy of the token file of Quod Design System 1.0; change it only by taking a newer copy.
+`build.js` puts it at the head of `quod-page.css` and derives the `--q-*` names from it. Those are what graphs
+receive as `theme.tokens` and what a host may read. They are literal colours, on `:root` (dark) and
+`:root[data-theme="light"]`. The series colours keep their order: `--q-accent` lime, `--q-accent-2` pink,
+`--q-accent-3` teal, `--q-cobalt` lilac.
+
+`data-theme` on `<html>` sets the page, and on a figure it sets that figure alone.
 
 ## Host metadata
 

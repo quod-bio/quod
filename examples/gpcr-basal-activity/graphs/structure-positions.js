@@ -3,7 +3,7 @@
 export const meta = {
   id: "structure-positions",
   title: "The ten positions sit where the receptor meets the G protein",
-  subtitle: "The GPR161–Gs structure (PDB 8SMV), turned to the face that looks into the cell. Rose marks loss of cAMP signalling that is not explained by lost expression.",
+  subtitle: "The GPR161–Gs structure (PDB 8SMV), turned to the face that looks into the cell. Pink marks loss of cAMP signalling that is not explained by lost expression.",
   caption: "Signalling-specific effects are concentrated in the G protein binding site: ten of 528 positions, including the DRY motif arginine (R125) and the NPxxY tyrosine (Y324). Expression defects run through the transmembrane domain.",
   source: "Fig. 4a–c",
   kind: "webgl",
@@ -15,9 +15,9 @@ function storyPalette(theme) {
   const [c0, c1, c2, c3] = theme.categorical;
   return {
     coupling: { gs: c0, gi: c1, gq: c2, golf: c3, other: t.muted },
-    cls: { cre: t.accent3, destab: c1, traff: c3, surf: c0, creAbu: t.ink, wt: t.ruleStrong },
-    loss: t.accent3,
-    gain: t.cobalt,
+    cls: { cre: t.accent2, destab: c2, traff: c3, surf: c0, creAbu: t.ink, wt: t.ruleStrong },
+    loss: t.accent2,
+    gain: t.accent3,
     mid: t.surface,
     missing: t.warm,
   };
@@ -391,7 +391,7 @@ export default async function render({ root: el, data, theme, width, height, com
     const title = state.mode === 'cre' ? 'Colour: cAMP-specific effect (Fig. 4c)' : 'Colour: effect on surface expression (Fig. 4a)';
     const a = textTex([title], { color: t.ink, px: compact ? 11 : 13, bold: true, align: 'left' });
     keep(addSprite(a.tex, a.w, a.h, 10, 8, 'tl'));
-    const b = textTex(compact ? [`${ten.length} of ${fmtInt(nPos)} positions`, 'lose cAMP signalling,', 'expression intact'] : [`${ten.length} of ${fmtInt(nPos)} positions lose cAMP signalling`, 'with expression intact (rose spheres)'], { color: t.muted, px: compact ? 10 : 12, align: 'left' });
+    const b = textTex(compact ? [`${ten.length} of ${fmtInt(nPos)} positions`, 'lose cAMP signalling,', 'expression intact'] : [`${ten.length} of ${fmtInt(nPos)} positions lose cAMP signalling`, 'with expression intact (pink spheres)'], { color: t.muted, px: compact ? 10 : 12, align: 'left' });
     keep(addSprite(b.tex, b.w, b.h, 10, 8 + a.h + 2, 'tl'));
     // gradient legend, bottom left
     const gw = compact ? 90 : 120; const gh = 9;
@@ -399,7 +399,7 @@ export default async function render({ root: el, data, theme, width, height, com
     gc.width = gw * dpr; gc.height = gh * dpr;
     const g = gc.getContext('2d');
     const gr = g.createLinearGradient(0, 0, gc.width, 0);
-    gr.addColorStop(0, neutral); gr.addColorStop(1, t.accent3);
+    gr.addColorStop(0, neutral); gr.addColorStop(1, t.accent2);
     g.fillStyle = gr; g.fillRect(0, 0, gc.width, gc.height);
     const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace;
     const ly = H - 34;

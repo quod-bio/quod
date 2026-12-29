@@ -45,8 +45,8 @@
     "prepare": "npm run build"
   },
   "devDependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
     "@fontsource-variable/newsreader": "^6.0.0",
-    "@fontsource-variable/schibsted-grotesk": "^6.0.0",
     "@fontsource/ibm-plex-mono": "^6.0.0",
     "@observablehq/plot": "0.6.16",
     "@types/mdast": "^4.0.4",
