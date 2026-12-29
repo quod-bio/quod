@@ -91,6 +91,8 @@ function start(port, { source, tables, files, theme }) {
   const viewport = () => ({ width: document.documentElement.clientWidth, height: document.documentElement.clientHeight });
 
   async function draw() {
+    // A module that failed to load has been reported; drawing again would only replace that with a TypeError.
+    if (!graph) return;
     const size = viewport();
     if (!size.width || !size.height) { // hidden: the resize on showing draws it
       drawn = size;
@@ -191,8 +193,10 @@ function start(port, { source, tables, files, theme }) {
     // Text is measured while drawing, so the fonts must be in first.
     await Promise.all(['400 13px "Archivo"', '400 13px "IBM Plex Mono"', '400 13px "Newsreader"'].map((font) => document.fonts.load(font)));
     const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
-    try { graph = await import(url); } finally { URL.revokeObjectURL(url); }
-    if (typeof graph.default !== "function") throw new Error("the graph has no default render() export");
+    let loaded;
+    try { loaded = await import(url); } finally { URL.revokeObjectURL(url); }
+    if (typeof loaded.default !== "function") throw new Error("the graph has no default render() export");
+    graph = loaded;
     await draw();
   });
 }

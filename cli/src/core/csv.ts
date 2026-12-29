@@ -1,7 +1,7 @@
 // Streaming RFC 4180 reader and Frictionless Table Schema caster.
 // Everything reads in chunks, so there is no dataset size limit.
 import { createHash } from "node:crypto";
-import { closeSync, openSync, readSync } from "node:fs";
+import { closeSync, openSync, readSync, writeSync } from "node:fs";
 
 export type FieldType = "string" | "integer" | "number" | "boolean" | "date" | "datetime";
 export interface Field {
@@ -289,4 +289,29 @@ export function* readJsonArray(chunks: Iterable<string>): Generator<unknown> {
     }
   }
   if (!done) throw new SyntaxError("unterminated JSON array");
+}
+
+/** Writes the JSON twin of a CSV row by row, so no table has to fit in one string. */
+export function writeTwin(csv: string, schema: TableSchema, name: string, target: string): { sha256: string; rows: number } {
+  const hash = createHash("sha256");
+  const fd = openSync(target, "w");
+  let pending = "[";
+  const flush = () => {
+    const bytes = Buffer.from(pending);
+    hash.update(bytes);
+    for (let done = 0; done < bytes.length; ) done += writeSync(fd, bytes, done);
+    pending = "";
+  };
+  let count = 0;
+  try {
+    for (const row of readTable(csv, schema, name)) {
+      pending += `${count++ ? "," : ""}\n${JSON.stringify(row)}`;
+      if (pending.length > 1 << 16) flush();
+    }
+    pending += "\n]\n";
+    flush();
+  } finally {
+    closeSync(fd);
+  }
+  return { sha256: hash.digest("hex"), rows: count };
 }

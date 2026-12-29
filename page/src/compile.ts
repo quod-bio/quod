@@ -5,7 +5,7 @@ import { doiFromIdentifier } from "../../cli/src/core/compilers.js";
 import { externalTables, fullData, isExternalTable, tableFormat } from "../../cli/src/core/crate.js";
 import { layoutOf } from "../../cli/src/core/layout.js";
 import { parseManuscript } from "../../cli/src/core/manuscript.js";
-import { readJsonArray, readTable, readText, sha256File, type TableSchema, type Value } from "../../cli/src/core/csv.js";
+import { readJsonArray, readTable, readText, sha256File, type TableSchema, type Value, writeTwin } from "../../cli/src/core/csv.js";
 import { parquetRowCount, readParquet } from "../../cli/src/core/parquet.js";
 import { summarizeRows } from "../../cli/src/core/summary.js";
 import { httpUrl } from "./html.js";
@@ -21,6 +21,8 @@ export type PageBundleInput = {
   crateDir: string;
   /** Parsed ro-crate-metadata.json, written to the site as given (so a build may add hashes first). */
   crate: Crate;
+  /** Rows by table name, where the caller has already counted them; other JSON twins are counted here. */
+  rowCounts?: Record<string, number>;
   /** Parsed preprint.json, if the crate has one. */
   preprint?: Preprint;
   /** Text of manuscript.md, if the crate has one. */
@@ -62,6 +64,13 @@ function crateFile(crateDir: string, path: string): string {
 }
 
 const urlPath = (path: string) => path.replaceAll("\\", "/").split("/").filter((part) => part && part !== ".").map(encodeURIComponent).join("/");
+
+/** Elements in a JSON array file, read as a stream: a table may be larger than one string can hold. */
+function countElements(path: string): number {
+  let count = 0;
+  for (const _ of readJsonArray(readText(path))) count++;
+  return count;
+}
 
 /**
  * Write the static page for one Quod into `outDir`: index.html, the crate files it links to, and the
@@ -136,13 +145,13 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
         rows = parquetRowCount(crateFile(crateDir, path), path);
       } else if (isBuilt(twin) || existsSync(join(crateDir, twin))) {
         json = copy(twin);
-        // Counted as a stream: a table may be larger than one string can hold.
-        rows = 0;
-        for (const _ of readJsonArray(readText(join(outDir, twin)))) rows++;
+        rows = input.rowCounts?.[name] ?? countElements(join(outDir, twin));
       } else {
-        const cast = [...readTable(crateFile(crateDir, path), schema, path)];
-        json = write(twin, `${JSON.stringify(cast)}\n`);
-        rows = cast.length;
+        const source = crateFile(crateDir, path);
+        const file = target(twin);
+        rmSync(file, { force: true });
+        rows = writeTwin(source, schema, path, file).rows;
+        json = { path: urlPath(twin), size: statSync(file).size };
       }
       const schemaPath = urlPath(entity.conformsTo["@id"]);
       tables.push({ name, description: entity.description ?? null, format, file: { path: urlPath(path), size }, json, schemaPath, rows, schema });

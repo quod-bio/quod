@@ -38,5 +38,7 @@ All notable changes to this project are recorded here. The format is based on
 ### Fixed
 
 - A graph placed in `manuscript.md` shows one caption, the author's, instead of that and the graph's own.
+- `build` handles tables whose JSON is too large to hold in one string.
+- A graph that fails to load keeps its error message when the theme or window size changes.
 
 [0.1.0]: https://github.com/quod-bio/quod/commits/main
