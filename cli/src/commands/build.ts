@@ -1,13 +1,9 @@
-import { createHash } from "node:crypto";
-import {
-  closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync,
-  writeFileSync, writeSync,
-} from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as page from "virtual:quod-page";
 import { compileCroissant, compileLlmsTxt, type ParquetStats, type Schemas } from "../core/compilers.js";
 import { byId, externalTables, loadCrate, localTables, refIds } from "../core/crate.js";
-import { formatIssue, readTable, type TableSchema } from "../core/csv.js";
+import { formatIssue, type TableSchema, writeTwin } from "../core/csv.js";
 import { MANUSCRIPT } from "../core/manuscript.js";
 import { emitFallbackPage, type PageInput } from "../core/page.js";
 import { parquetRowCount } from "../core/parquet.js";
@@ -54,31 +50,6 @@ function removePreviousBuild(out: string): void {
     // Compare resolved paths so a linked subfolder cannot lead the delete outside.
     if (lstatSync(path, { throwIfNoEntry: false })?.isFile() && inside(real(out), real(path))) rmSync(path);
   }
-}
-
-/** Writes the twin row by row and returns its sha256. */
-function writeTwin(csv: string, schema: TableSchema, name: string, target: string): string {
-  const hash = createHash("sha256");
-  const fd = openSync(target, "w");
-  let pending = "[";
-  const flush = () => {
-    const bytes = Buffer.from(pending);
-    hash.update(bytes);
-    for (let done = 0; done < bytes.length; ) done += writeSync(fd, bytes, done);
-    pending = "";
-  };
-  try {
-    let count = 0;
-    for (const row of readTable(csv, schema, name)) {
-      pending += `${count++ ? "," : ""}\n${JSON.stringify(row)}`;
-      if (pending.length > 1 << 16) flush();
-    }
-    pending += "\n]\n";
-    flush();
-  } finally {
-    closeSync(fd);
-  }
-  return hash.digest("hex");
 }
 
 const scriptSafe = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
@@ -145,6 +116,7 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck, draf
   const root = ids.get("./");
   const schemas: Schemas = {};
   const parquet: ParquetStats = {};
+  const rowCounts: Record<string, number> = {};
   const present = new Map(loaded.data.map((f) => [f.path, f]));
   // Only names found by listing data/ are ever turned into output paths.
   const readSchema = (table: string, needs: string[]): TableSchema => {
@@ -162,7 +134,9 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck, draf
       continue;
     }
     const twin = `data/${table}.json`;
-    hashes[twin] = writeTwin(join(outDir, path), schema, path, target(twin));
+    const written = writeTwin(join(outDir, path), schema, path, target(twin));
+    hashes[twin] = written.sha256;
+    rowCounts[table] = written.rows;
     ids.get(path)["quod:jsonPath"] = twin;
     if (!ids.has(twin)) {
       const entity = { "@id": twin, "@type": "File", name: `${table}.json`, encodingFormat: "application/json" };
@@ -182,6 +156,7 @@ export async function buildCrate(dir: string, { out, base = "/", skipCheck, draf
   const input: PageInput = {
     crateDir: loaded.dir,
     crate,
+    rowCounts,
     preprint: preprint ?? undefined,
     manuscript,
     promptMd: loaded.promptMd,

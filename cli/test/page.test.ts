@@ -139,6 +139,9 @@ export default async function render({ root, data, kit }) {
 
 const BROKEN = "export const meta = {};\nexport default async function render() { throw new Error('<b>bad</b> data'); }";
 
+const SYNTAX = "export const meta = {};\nexport default function render( {";
+const NO_DEFAULT = "export const meta = {};\nexport function render() {}";
+
 function writeProbeCrate(dir: string, evil: string) {
   const { crate, preprint } = { crate: readJson(join(example, "ro-crate-metadata.json")), preprint: readJson(join(example, "preprint.json")) };
   const root = structuredClone(crate["@graph"].find((entity: any) => entity["@id"] === "./"));
@@ -172,6 +175,8 @@ function writeProbeCrate(dir: string, evil: string) {
     ["hostile", "svg", HOSTILE, [], ["evil"]],
     ["runaway", "svg", RUNAWAY, [], ["evil"]],
     ["broken", "svg", BROKEN, [], []],
+    ["syntax", "svg", SYNTAX, [], []],
+    ["nodefault", "svg", NO_DEFAULT, [], []],
   ];
   for (const [id, kind, source, tables, files] of graphs) {
     write(`graphs/${id}.js`, source);
@@ -714,6 +719,29 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     await graph(page, "probe");
     await tab.close();
   });
+
+  for (const [id, original] of [["syntax", /Unexpected|Unterminated|expected/i], ["nodefault", /no default render\(\) export/]] as const) {
+    test(`a graph that cannot load (${id}) keeps its error across theme and size changes`, async () => {
+      const { page, context: tab, errors } = await open(`/probe/#g-${id}`);
+      await graph(page, id, "error");
+      const status = page.locator(`#g-${id} .q-graph__status`);
+      const message = await status.innerText();
+      assert.match(message, original);
+      const logged = errors.length;
+
+      const frame = page.frameLocator(`#g-${id} iframe`);
+      const scheme = () => frame.locator("html").evaluate((html) => html.style.colorScheme);
+      await page.locator(".q-nav__theme").click();
+      await until(scheme, (value) => value === "light", "the light theme");
+      await page.setViewportSize({ width: 700, height: 1200 });
+      await page.waitForTimeout(500); // past the frame's resize debounce
+
+      assert.equal(await status.innerText(), message);
+      // Other graphs on the page redraw too, and the one that throws logs again: only a TypeError is ours.
+      assert.deepEqual(errors.slice(logged).filter((error) => error.includes("TypeError")), []);
+      await tab.close();
+    });
+  }
 
   test("paper text is escaped, figures embed, and repeated headings keep their own anchors", async () => {
     const { page, outside, errors, context: tab } = await open("/probe/");

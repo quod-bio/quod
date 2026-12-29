@@ -4,6 +4,8 @@ import { join } from "node:path";
 export interface PageInput {
   crateDir: string;
   crate: any;
+  /** Data rows by table name, for the JSON twins the build has just written. */
+  rowCounts?: Record<string, number>;
   /** Absent in a crate without preprint.json. */
   preprint?: any;
   /** Text of manuscript.md, if the crate has one. */
