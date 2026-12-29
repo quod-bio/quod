@@ -149,6 +149,7 @@ async function launch(): Promise<Browser> {
   throw new Error(`No browser could be launched.\n${failures.join("\n")}`);
 }
 
+// Each test has one page open at a time, so no more than three share a small CI runner.
 describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
   before(async () => {
     page("hero", MARKDOWN, { sections: ["results"], heroFigure: "fig1" });
@@ -170,7 +171,7 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
     server.close();
   });
 
-  async function open(path: string, options: BrowserContextOptions = {}, waitUntil: "networkidle" | "load" = "networkidle") {
+  async function open(path: string, options: BrowserContextOptions = {}) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", ...options });
     context.setDefaultTimeout(15000);
     const tab = await context.newPage();
@@ -178,7 +179,7 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
     tab.on("console", (message) => message.type() === "error" && problems.push(message.text()));
     tab.on("pageerror", (error) => problems.push(error.message));
     tab.on("request", (request) => { if (/^https?:/.test(request.url()) && !request.url().startsWith(origin)) problems.push(`outside ${request.url()}`); });
-    await tab.goto(`${origin}/${path}`, { waitUntil });
+    await tab.goto(`${origin}/${path}`, { waitUntil: "load" }); // a test waits for the graphs it needs
     return { context, tab, problems };
   }
   const view = (tab: Page) => tab.evaluate(() => document.documentElement.dataset.view);
@@ -215,7 +216,7 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
 
   test("a real paper with every property: both themes, desktop and phone, in both views", async () => {
     const cases = (["dark", "light"] as const).flatMap((colorScheme) => [{ width: 1440, height: 900 }, { width: 390, height: 844 }].map((viewport) => ({ colorScheme, viewport })));
-    await Promise.all(cases.map(async (options) => {
+    for (const options of cases) {
       const { context, tab, problems } = await open("all/", options);
       const sound = async (graph: string) => {
         await tab.locator(graph).scrollIntoViewIfNeeded();
@@ -231,7 +232,7 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
       assert.deepEqual((await tab.locator("h2.q-pre__h").evaluateAll((nodes) => nodes.map(({ id }) => id))).slice(0, 3), ["s-results-synteny", "s-abstract", "s-introduction"]);
       assert.deepEqual(problems, []);
       await context.close();
-    }));
+    }
   });
 
   test("the key figure resets and exports, and the text links up to it", async () => {
@@ -254,17 +255,17 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
   });
 
   test("focus chooses the first view, and a link wins over it", async () => {
-    await Promise.all([
+    for (const [path, expected] of [
       ["focus-data/", "data"], ["focus-data/#preprint", "preprint"], ["focus-data/#s-results", "preprint"], ["focus-data/#g-both", "visualise"],
       ["focus-data/#nothing-here", "data"], ["focus-figures/", "visualise"], ["focus-figures/#data", "data"], ["focus-figures/#t-genes", "data"],
       ["fallback/", "preprint"], ["fallback-data/", "data"], ["plain/", "preprint"], ["dataset/", "visualise"], ["dataset-data/", "data"],
-    ].map(async ([path, expected]) => {
-      const { context, tab, problems } = await open(path!, {}, "load");
+    ] as const) {
+      const { context, tab, problems } = await open(path);
       assert.equal(await view(tab), expected, path);
       assert.deepEqual(problems, [], path);
       await context.close();
-    }));
-    const { context, tab } = await open("focus-data/", {}, "load");
+    }
+    const { context, tab } = await open("focus-data/");
     await tab.locator('.q-pager__tab[data-view="visualise"]').click();
     await tab.waitForFunction(() => document.documentElement.dataset.view === "visualise");
     await tab.goBack();
@@ -273,16 +274,16 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
   });
 
   test("the key figure leads the figures view it opens on, and is not run twice in any view", async () => {
-    await Promise.all(([
+    for (const [path, expected] of [
       ["focus-figures/", ["g-scores", "g-both"]], ["focus-figures/#preprint", ["hero", "g-counts"]],
       ["focus-data/", []], ["focus-data/#visualise", ["g-both", "g-scores"]],
       ["dataset/", ["g-scores", "g-both", "g-counts"]], ["dataset/#data", []], ["one-figure/", ["g-scores"]],
       ["dataset-data/", ["hero"]], ["dataset-data/#visualise", ["g-counts", "g-scores", "g-both"]],
-    ] as [string, string[]][]).map(async ([path, expected]) => {
-      const { context, tab } = await open(path, {}, "load");
+    ] as [string, string[]][]) {
+      const { context, tab } = await open(path);
       assert.deepEqual(await graphs(tab), expected, path);
       await context.close();
-    }));
+    }
     // The band is outside the views when there is no paper; links to its graph still lead to it.
     const { context, tab, problems } = await open("dataset/#data");
     await tab.evaluate(() => { location.hash = "#g-scores"; });
