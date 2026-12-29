@@ -1,0 +1,147 @@
+{
+  "@context": {
+    "@language": "en",
+    "@vocab": "https://schema.org/",
+    "citeAs": "cr:citeAs",
+    "column": "cr:column",
+    "conformsTo": "dct:conformsTo",
+    "cr": "http://mlcommons.org/croissant/",
+    "data": {
+      "@id": "cr:data",
+      "@type": "@json"
+    },
+    "dataType": {
+      "@id": "cr:dataType",
+      "@type": "@vocab"
+    },
+    "dct": "http://purl.org/dc/terms/",
+    "equivalentProperty": "cr:equivalentProperty",
+    "examples": {
+      "@id": "cr:examples",
+      "@type": "@json"
+    },
+    "extract": "cr:extract",
+    "field": "cr:field",
+    "fileObject": "cr:fileObject",
+    "fileProperty": "cr:fileProperty",
+    "fileSet": "cr:fileSet",
+    "format": "cr:format",
+    "includes": "cr:includes",
+    "isLiveDataset": "cr:isLiveDataset",
+    "jsonPath": "cr:jsonPath",
+    "key": "cr:key",
+    "md5": "cr:md5",
+    "parentField": "cr:parentField",
+    "path": "cr:path",
+    "rai": "http://mlcommons.org/croissant/RAI/",
+    "recordSet": "cr:recordSet",
+    "references": "cr:references",
+    "regex": "cr:regex",
+    "repeated": "cr:repeated",
+    "replace": "cr:replace",
+    "samplingRate": "cr:samplingRate",
+    "sc": "https://schema.org/",
+    "separator": "cr:separator",
+    "source": "cr:source",
+    "subField": "cr:subField",
+    "transform": "cr:transform"
+  },
+  "@type": "sc:Dataset",
+  "conformsTo": "http://mlcommons.org/croissant/1.0",
+  "name": "Conformance: layout",
+  "description": "A layout that opens on the figures, orders sections and figures, and names a key figure.",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "citeAs": "Quod conformance suite, layout (CC BY 4.0).",
+  "creator": [
+    {
+      "@type": "sc:Person",
+      "name": "Test Author"
+    }
+  ],
+  "datePublished": "2026-01-01",
+  "distribution": [
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/genes.csv",
+      "name": "data/genes.csv",
+      "contentUrl": "data/genes.csv",
+      "encodingFormat": "text/csv",
+      "sha256": "0199de18c2dceb28d31f4d7393962a43fedf1dbee7cd5e2241f57dc970eed850"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/genes.json",
+      "name": "data/genes.json",
+      "contentUrl": "data/genes.json",
+      "encodingFormat": "application/json",
+      "sha256": "5271da6ffdfc7e39320c26e3bee2f74ecb199eea4f9c2a4e55e7176efae0de3d"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "data/genes.schema.json",
+      "name": "data/genes.schema.json",
+      "contentUrl": "data/genes.schema.json",
+      "encodingFormat": "application/schema+json",
+      "sha256": "54cb864a8abf282a3e6043cc45bde82b2651d8ae239ff660543277111b80ac1c"
+    }
+  ],
+  "recordSet": [
+    {
+      "@type": "cr:RecordSet",
+      "@id": "genes",
+      "name": "genes",
+      "key": [
+        {
+          "@id": "genes/gene"
+        }
+      ],
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "genes/gene",
+          "name": "genes/gene",
+          "description": "Gene symbol.",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "data/genes.csv"
+            },
+            "extract": {
+              "column": "gene"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "genes/count",
+          "name": "genes/count",
+          "description": "Reads.",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "data/genes.csv"
+            },
+            "extract": {
+              "column": "count"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "genes/score",
+          "name": "genes/score",
+          "description": "Effect size.",
+          "dataType": "sc:Float",
+          "source": {
+            "fileObject": {
+              "@id": "data/genes.csv"
+            },
+            "extract": {
+              "column": "score"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

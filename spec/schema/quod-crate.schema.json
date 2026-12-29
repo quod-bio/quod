@@ -435,7 +435,8 @@
               "quod:headlineFinding",
               "quod:attribution",
               "quod:curationNotes",
-              "quod:fullData"
+              "quod:fullData",
+              "quod:layout"
             ]
           }
         ]
@@ -526,6 +527,39 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "quod:layout": {
+          "type": "object",
+          "properties": {
+            "focus": {
+              "enum": [
+                "manuscript",
+                "figures",
+                "data"
+              ]
+            },
+            "sections": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "figures": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "heroFigure": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
         },
         "quod:fullData": {
           "type": "array",

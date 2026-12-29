@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import warnings
 
 import pytest
@@ -20,7 +21,7 @@ def expected_rows(case: dict) -> dict:
 
 def test_every_valid_case_is_covered():
     assert sorted(IDS) == sorted(p.name for p in (CONFORMANCE / "valid").iterdir())
-    assert len(IDS) == 7
+    assert len(IDS) == 9
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)
@@ -149,3 +150,24 @@ def test_mixed_time_zones_warn():
     with pytest.warns(UserWarning, match="read as UTC"):
         frame = q.tables["visits"].to_pandas()
     assert str(frame["seen"].dtype).endswith("UTC]")
+
+
+def test_a_layout_is_read_and_kept(tmp_path):
+    source = CONFORMANCE / "valid" / "layout"
+    layout = {"focus": "figures", "sections": ["abstract", "Results"], "figures": ["both"], "heroFigure": "scores"}
+    folder = shutil.copytree(source, tmp_path / "layout")
+    q = quod_bio.open(folder)
+    q.add_table("extra", [{"id": 1}], primary_key="id")
+    root = next(e for e in quod_bio.open(folder).metadata["@graph"] if e["@id"] == "./")
+    assert root["quod:layout"] == layout
+
+
+@pytest.mark.parametrize("layout", [{"focus": "preprint"}, {"figures": ["scores", "scores"]}, {"accentColor": "#ff0000"}])
+def test_a_malformed_layout_is_refused_by_the_bundled_schema(tmp_path, layout):
+    folder = shutil.copytree(CONFORMANCE / "valid" / "layout", tmp_path / "layout")
+    file = folder / "ro-crate-metadata.json"
+    metadata = json.loads(file.read_text(encoding="utf-8"))
+    next(e for e in metadata["@graph"] if e["@id"] == "./")["quod:layout"] = layout
+    file.write_text(json.dumps(metadata), encoding="utf-8")
+    with pytest.raises(quod_bio.QuodError, match="quod:layout"):
+        quod_bio.open(folder).add_table("extra", [{"id": 1}])

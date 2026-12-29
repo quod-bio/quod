@@ -1,5 +1,6 @@
 // The parsed manuscript.md as static HTML. Every string goes through the escaping `html` tag; the only raw
 // markup is KaTeX's own output. Raw HTML in the Markdown is shown as text, except comments, which are dropped.
+import { arrange, findSection, manuscriptSections } from "../../cli/src/core/layout.js";
 import { type Manuscript, type Node, renderMath } from "../../cli/src/core/manuscript.js";
 import { html, type Markup, raw } from "./html.js";
 import type { TocEntry } from "./toc.js";
@@ -11,7 +12,8 @@ export type ManuscriptParts = {
   image(path: string): string | undefined;
 };
 
-export function renderManuscript(doc: Manuscript, parts: ManuscriptParts): { article: Markup[]; contents: TocEntry[]; math: boolean } {
+/** `order`: the sections to show first (quod:layout). Figures keep the numbers of the text as written. */
+export function renderManuscript(doc: Manuscript, parts: ManuscriptParts, order?: string[]): { article: Markup[]; contents: TocEntry[]; math: boolean } {
   const contents: TocEntry[] = [];
   const footnoteOrder: string[] = [];
   const footnoteUses = new Map<string, number>();
@@ -123,7 +125,8 @@ export function renderManuscript(doc: Manuscript, parts: ManuscriptParts): { art
     }
   }
 
-  const article = all(doc.blocks);
+  const { front, sections } = manuscriptSections(doc);
+  const article = all([...front, ...arrange(sections, order, findSection).flatMap(({ blocks }) => blocks)]);
   if (footnoteOrder.length) {
     const items: Markup[] = [];
     // A footnote may cite another, which adds to the list while it is walked.

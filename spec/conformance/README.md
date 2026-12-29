@@ -43,6 +43,14 @@ language. `cli/test/conformance.test.ts` runs them against the `quod-bio` CLI.
 | `sha256`, `https`, `encoding-format` | That property of an external table is not valid |
 | `local-inputs` | A graph names an external table in `quod:inputs` |
 | `table-columns` | `tableColumns` names a column its table does not have |
+| `layout-focus` | `quod:layout` `focus` is not `manuscript`, `figures` or `data` |
+| `layout-graph` | `figures` or `heroFigure` names a graph the Quod does not have |
+| `layout-section` | `sections` names a section the paper does not have |
+| `layout-same-section` | `sections` names one section by both its slug and its title |
+| `layout-unique` | `figures` or `sections` repeats a name |
+| `layout-name` | `figures`, `sections` or `heroFigure` has an empty name |
+| `layout-no-paper` | `sections` is not empty in a Quod without paper text |
+| `layout-property` | `quod:layout` has any other property |
 | `large-graph-table` | Warning: a graph reads a Parquet table of more than 25 MiB |
 
 ## Changing the suite

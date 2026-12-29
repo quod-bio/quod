@@ -88,6 +88,28 @@
       ]
     },
     {
+      "path": "valid/layout",
+      "about": "A layout that opens on the figures, orders sections and figures, and names a key figure.",
+      "ok": true,
+      "summary": {
+        "tables": 1,
+        "rows": 3,
+        "files": 0,
+        "graphs": 3
+      }
+    },
+    {
+      "path": "valid/layout-fallback",
+      "about": "A focus with nothing to show, which is not an error, and empty lists.",
+      "ok": true,
+      "summary": {
+        "tables": 1,
+        "rows": 1,
+        "files": 0,
+        "graphs": 0
+      }
+    },
+    {
       "path": "invalid/csv-and-parquet",
       "about": "One table as both a CSV and a Parquet file.",
       "ok": false,
@@ -386,6 +408,116 @@
         {
           "file": "graphs/values.js",
           "rule": "table-columns"
+        }
+      ]
+    },
+    {
+      "path": "invalid/layout-focus",
+      "about": "A focus that is not a view.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "layout-focus"
+        }
+      ]
+    },
+    {
+      "path": "invalid/layout-hero-unknown",
+      "about": "A key figure that is not in the Quod.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "layout-graph"
+        }
+      ]
+    },
+    {
+      "path": "invalid/layout-figures-unknown",
+      "about": "An order of figures with one that is not in the Quod.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "layout-graph"
+        }
+      ]
+    },
+    {
+      "path": "invalid/layout-figures-twice",
+      "about": "A figure listed twice.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "layout-unique"
+        }
+      ]
+    },
+    {
+      "path": "invalid/layout-sections-unknown",
+      "about": "A misspelt section.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "layout-section"
+        }
+      ]
+    },
+    {
+      "path": "invalid/layout-sections-twice",
+      "about": "A section listed twice.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "layout-unique"
+        }
+      ]
+    },
+    {
+      "path": "invalid/layout-sections-same",
+      "about": "One section by its slug and by its title.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "layout-same-section"
+        }
+      ]
+    },
+    {
+      "path": "invalid/layout-sections-empty",
+      "about": "An empty section name.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "layout-name"
+        }
+      ]
+    },
+    {
+      "path": "invalid/layout-no-paper",
+      "about": "An order of sections without a paper.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "layout-no-paper"
+        }
+      ]
+    },
+    {
+      "path": "invalid/layout-property",
+      "about": "A colour: the layout has no styling.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "layout-property"
         }
       ]
     }

@@ -485,10 +485,18 @@ h4.q-pre__h, h5.q-pre__h, h6.q-pre__h { margin: 24px 0 6px; font-weight: 600; }
 .q-pre__article .q-graph p { margin-bottom: 0; }
 .q-pre__article .q-graph__title { font-size: 1.375rem; }
 .q-pre__article .q-graph__head { margin-bottom: 12px; }
-.q-pre__article .q-graph__lead { margin-top: 14px; font-size: var(--q-sm); line-height: 1.55; }
 .q-pre__article .q-graph__caption, .q-pre__article .q-graph__data, .q-pre__article .q-graph__status { margin-top: 10px; font-size: var(--q-xs); }
+.q-pre__article .q-graph__caption--text { margin-top: 14px; color: var(--q-ink); font-size: var(--q-sm); line-height: 1.55; }
+.q-graph__caption--text .q-graph__source { color: var(--q-muted); }
 .q-pre__article .q-graph__canvas { height: clamp(320px, calc(100svh - 400px), 520px); }
 .q-pre__article .q-graph__status:empty { display: none; }
+/* The key figure: a band under the title, wider than the text and on the graphs' own background. */
+.q-hero { --q-inset: max(var(--q-gutter), calc((100% - clamp(720px, 62vw, 1080px)) / 2)); padding: 40px var(--q-inset) 44px; border-bottom: 1px solid var(--q-rule); background: var(--q-bg); }
+.js[data-view="visualise"] .q-hero[data-on="data"], .js[data-view="data"] .q-hero[data-on="visualise"] { display: none; }
+.q-vis:not(:has(.q-graph)) { padding: 0; }
+.q-figref { padding: 14px 18px; border: 1px solid var(--q-rule); border-radius: var(--q-radius); background: var(--q-bg); }
+.q-figref figcaption { margin-top: 0; }
+.q-figref a { white-space: nowrap; }
 .q-graph:fullscreen { margin: 0; padding: 24px; overflow: auto; border: 0; border-radius: 0; background: var(--q-bg); }
 .q-graph:fullscreen .q-graph__canvas { height: max(320px, calc(100vh - 240px)); }
 .q-graph__box { container-type: inline-size; }
@@ -502,10 +510,11 @@ h4.q-pre__h, h5.q-pre__h, h6.q-pre__h { margin: 24px 0 6px; font-weight: 600; }
 html:not(.js) .q-graph__box { display: none; }
 @media (max-width: 899.98px) {
   .q-vis { padding: 36px max(12px, var(--q-inset)) 48px; }
+  .q-hero { padding-block: 28px 32px; }
   .q-graph + .q-graph { margin-top: 48px; padding-top: 48px; }
 }
 @media (max-width: 663.98px) {
-  .q-vis { padding-inline: 12px; }
+  .q-vis, .q-hero { padding-inline: 12px; }
   .q-graph--inline { margin-inline: calc(4px - var(--q-pad)); padding: 8px; }
 }
 

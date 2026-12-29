@@ -9,7 +9,8 @@ import {
   byId, entities, externalTables, loadCrate, refIds, tableFormat, tableStem, type CrateFile, type LoadedCrate,
 } from "./crate.js";
 import { DataError, readJsonArray, readTable, readText, schemaProblems, type Issue, type Row, type TableSchema } from "./csv.js";
-import { MANUSCRIPT, parseManuscript } from "./manuscript.js";
+import { ABSTRACT, findSection, manuscriptSections, preprintSections, type TopSection } from "./layout.js";
+import { type Manuscript, MANUSCRIPT, parseManuscript } from "./manuscript.js";
 import { readGraphMeta } from "./meta.js";
 import { readParquet } from "./parquet.js";
 
@@ -109,7 +110,8 @@ export function validateCrate(loaded: LoadedCrate, { draft = false } = {}): Repo
   if (!parts.has("preprint.json") && existsSync(join(dir, "preprint.json"))) {
     fail("preprint.json", "file is not listed in the root hasPart");
   }
-  checkManuscript(loaded, ids, parts, onDisk, fail);
+  const parsed = checkManuscript(loaded, ids, parts, onDisk, fail);
+  checkLayout(loaded, root["quod:layout"], parsed, (id) => ids.has(id) && parts.has(id), (message) => fail(META, message));
   for (const e of all) {
     const id = String(e["@id"]);
     if (id !== META) for (const target of refIds(e.hasPart)) if (id !== "./") resolveRef(id, "hasPart", target, true);
@@ -265,7 +267,7 @@ function checkManuscript(
   parts: Set<string>,
   onDisk: Map<string, unknown>,
   fail: (file: string, message: string) => void,
-): void {
+): Manuscript | undefined {
   if (!existsSync(join(dir, MANUSCRIPT))) return;
   if (existsSync(join(dir, "preprint.json"))) fail(MANUSCRIPT, "a crate has manuscript.md or preprint.json, not both");
   if (!parts.has(MANUSCRIPT)) fail(MANUSCRIPT, "file is not listed in the root hasPart");
@@ -279,6 +281,44 @@ function checkManuscript(
     } else if (!lstatSync(join(dir, image!), { throwIfNoEntry: false })?.isFile()) {
       fail(MANUSCRIPT, `shows ${image}, which is not a file in the crate`);
     }
+  }
+  return parsed;
+}
+
+/** What JSON Schema cannot say of quod:layout: that its names exist. Wrong types are reported by the schema. */
+function checkLayout(
+  { dir, preprint }: LoadedCrate,
+  layout: any,
+  manuscript: Manuscript | undefined,
+  isGraph: (path: string) => boolean,
+  fail: (message: string) => void,
+): void {
+  if (layout === null || typeof layout !== "object") return;
+  const names = (value: unknown) => new Set([value].flat().filter((name): name is string => typeof name === "string" && name !== ""));
+  for (const property of ["figures", "heroFigure"]) {
+    for (const id of names(layout[property])) {
+      if (!isGraph(`graphs/${id}.js`)) fail(`quod:layout ${property} names "${id}", but graphs/${id}.js is not a graph of this Quod`);
+    }
+  }
+  const wanted = names(layout.sections);
+  if (!wanted.size) return;
+  if (!existsSync(join(dir, MANUSCRIPT)) && !existsSync(join(dir, "preprint.json"))) {
+    fail("quod:layout sections must be empty or left out: this Quod has no manuscript.md or preprint.json");
+    return;
+  }
+  let sections: TopSection[];
+  if (manuscript) sections = manuscriptSections(manuscript).sections;
+  else if (Array.isArray(preprint?.sections) && preprint.sections.every((s: any) => typeof s?.id === "string" && typeof s.heading === "string")) {
+    const own = preprintSections(preprint);
+    sections = own.ownAbstract ? own.sections : [ABSTRACT, ...own.sections];
+  } else return; // the text itself cannot be read, which is reported already
+  const seen = new Map<TopSection, string>();
+  for (const name of wanted) {
+    const section = findSection(sections, name);
+    if (!section) {
+      fail(`quod:layout sections names "${name}", which is not a top-level section; the sections are ${sections.map(({ slug }) => slug).join(", ") || "none"}`);
+    } else if (seen.has(section)) fail(`quod:layout sections names one section twice, as "${seen.get(section)}" and "${name}"`);
+    else seen.set(section, name);
   }
 }
 

@@ -60,7 +60,7 @@ class Quod:
     def __init__(self, folder, name, about, **expect):
         self.dir = HERE / folder / name
         self.entities, self.parts, self.full_data, self.rows = [], [], [], {}
-        self.name, self.about = name, about
+        self.name, self.about, self.layout = name, about, None
         self.case = {"path": f"{folder}/{name}", "about": about, "ok": folder == "valid", **expect}
 
     def write(self, path, content, base=None):
@@ -129,6 +129,10 @@ class Quod:
             "quod:sourceFigure": meta["source"], "quod:kind": "svg", "quod:inputs": inputs,
         })
 
+    def manuscript(self, text):
+        self.write("manuscript.md", text)
+        self.add("manuscript.md", encodingFormat="text/markdown")
+
     def external(self, table, encoding=PARQUET, **changes):
         entry = {
             "name": f"All {table}", "contentSize": 123456789, "sha256": sha256(table.encode()).hexdigest(),
@@ -146,6 +150,7 @@ class Quod:
             "quod:attribution": f"Quod conformance suite, {self.name} (CC BY 4.0).",
             "quod:curationNotes": ["Synthetic: no value was measured."],
             **({"quod:fullData": self.full_data} if self.full_data else {}),
+            **({"quod:layout": self.layout} if self.layout is not None else {}),
             "hasPart": [{"@id": part} for part in self.parts],
         }
         self.write("ro-crate-metadata.json", dump({
@@ -257,6 +262,24 @@ q = Quod("valid", "large-graph-table", "A graph reads a Parquet table of more th
          warnings=[{"file": "data/genes.parquet", "rule": "large-graph-table"}])
 q.parquet("genes", genes(), GENES)
 q.graph("values", ["genes"])
+q.save()
+
+q = Quod("valid", "layout", "A layout that opens on the figures, orders sections and figures, and names a key figure.",
+         summary={"tables": 1, "rows": 3, "files": 0, "graphs": 3})
+q.manuscript(
+    "Text before the first heading.\n\n## Abstract\n\nA synthetic paper.\n\n## Introduction\n\nWhy.[^a]\n\n### Aims\n\nWhat for.\n\n"
+    "## Results\n\nWhat.[^b]\n\n![The counts.](graphs/counts.js)\n\n## Data availability\n\nIn this Quod.\n\n[^a]: First.\n[^b]: Second.\n"
+)
+q.csv("genes", "gene,count,score\na,1,0.5\nb,2,\nc,,-1.25\n", GENES, **KEY)
+for slug in ("counts", "scores", "both"):
+    q.graph(slug, ["genes"])
+q.layout = {"focus": "figures", "sections": ["abstract", "Results"], "figures": ["both"], "heroFigure": "scores"}
+q.save()
+
+q = Quod("valid", "layout-fallback", "A focus with nothing to show, which is not an error, and empty lists.",
+         summary={"tables": 1, "rows": 1, "files": 0, "graphs": 0})
+q.csv("genes", "gene,count,score\na,1,0.5\n", GENES)
+q.layout = {"focus": "figures", "sections": [], "figures": []}
 q.save()
 
 # ---------- Invalid ----------
@@ -374,6 +397,29 @@ q = invalid("table-columns", "A graph that asks for a column its table does not 
 q.parquet("genes", genes(), GENES)
 q.graph("values", ["genes"], {"genes": ["score", "pvalue"]})
 q.save()
+
+
+def with_layout(result, layout, text="## Introduction\n\nWhy.\n\n## Results\n\nWhat.\n"):
+    if text:
+        result.manuscript(text)
+    result.csv("genes", "gene,count,score\na,1,0.5\n", GENES)
+    result.graph("counts", ["genes"])
+    result.graph("scores", ["genes"])
+    result.layout = layout
+    result.save()
+
+
+with_layout(invalid("layout-focus", "A focus that is not a view.", (META, "layout-focus")), {"focus": "preprint"})
+with_layout(invalid("layout-hero-unknown", "A key figure that is not in the Quod.", (META, "layout-graph")), {"heroFigure": "absent"})
+with_layout(invalid("layout-figures-unknown", "An order of figures with one that is not in the Quod.", (META, "layout-graph")),
+            {"figures": ["scores", "absent"]})
+with_layout(invalid("layout-figures-twice", "A figure listed twice.", (META, "layout-unique")), {"figures": ["scores", "scores"]})
+with_layout(invalid("layout-sections-unknown", "A misspelt section.", (META, "layout-section")), {"sections": ["results", "introducton"]})
+with_layout(invalid("layout-sections-twice", "A section listed twice.", (META, "layout-unique")), {"sections": ["results", "results"]})
+with_layout(invalid("layout-sections-same", "One section by its slug and by its title.", (META, "layout-same-section")), {"sections": ["results", "Results"]})
+with_layout(invalid("layout-sections-empty", "An empty section name.", (META, "layout-name")), {"sections": ["results", ""]})
+with_layout(invalid("layout-no-paper", "An order of sections without a paper.", (META, "layout-no-paper")), {"sections": ["results"]}, text=None)
+with_layout(invalid("layout-property", "A colour: the layout has no styling.", (META, "layout-property")), {"accentColor": "#ff0000"})
 
 
 if __name__ == "__main__":
