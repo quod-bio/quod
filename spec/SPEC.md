@@ -245,7 +245,7 @@ Graph code runs only in an iframe with exactly `sandbox="allow-scripts"` (never 
 `default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'`.
 A module MUST NOT use `fetch`, remote URLs or imports; libraries are injected.
 
-The host owns the background (`theme.tokens.bg`), the bundled fonts (Newsreader, Schibsted Grotesk,
+The host owns the background (`theme.tokens.bg`), the bundled fonts (Newsreader, Archivo,
 IBM Plex Mono) and the container size:
 
 | Pass | `root` size | Notes |
@@ -310,7 +310,7 @@ ship unstyled native controls. All mark their elements `data-export-ignore`; set
 | Member | Behaviour |
 | --- | --- |
 | `kit.ui.controlBar(root, { hint?: string, compact?: boolean }) => { el, controlsEl, setHint(text: string): void }` | One-line hint: right-aligned on desktop; left-aligned below the controls when compact |
-| `kit.ui.segmented(parent, { label?, options: [{ value, label }], value, onChange }) => { el, setValue(v) }` | 1 px hairline border, sharp corners, `accent` underline on the active option |
+| `kit.ui.segmented(parent, { label?, options: [{ value, label }], value, onChange }) => { el, setValue(v) }` | 1 px border, square corners, lime fill on the active option |
 | `kit.ui.select(parent, { label?, options: [{ value, label, marker? }], value, onChange }) => { el, setValue(v), destroy() }` | ARIA listbox: keyboard, Escape, click-outside, no native `<select>`, menu stays in the viewport |
 | `kit.ui.toggle(parent, { label, checked, onChange }) => { el, setChecked(b) }` | On/off switch |
 | `kit.ui.search(parent, { placeholder, options, minChars?: 3, onSelect }) => { el, clear() }` | Type-ahead over `[{ value, label }]`; `onSelect(value)` |

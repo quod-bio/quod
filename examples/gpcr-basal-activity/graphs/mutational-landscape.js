@@ -3,7 +3,7 @@
 export const meta = {
   id: "mutational-landscape",
   title: "The mutational landscape of GPR161",
-  subtitle: "Every position (across) and amino-acid substitution (down) of GPR161, scored for whole-cell abundance, surface expression and cAMP signalling. Rose is loss and blue is gain; amber cells, where shown, are variants that were not observed.",
+  subtitle: "Every position (across) and amino-acid substitution (down) of GPR161, scored for whole-cell abundance, surface expression and cAMP signalling. Pink is loss and teal is gain; amber cells, where shown, are variants that were not observed.",
   caption: "Loss is concentrated in the transmembrane helices, while the loops and the two ends are relatively unconstrained.",
   source: "Fig. 2b–c",
   kind: "svg",
@@ -49,9 +49,9 @@ function storyPalette(theme) {
   const [c0, c1, c2, c3] = theme.categorical;
   return {
     coupling: { gs: c0, gi: c1, gq: c2, golf: c3, other: t.muted },
-    cls: { cre: t.accent3, destab: c1, traff: c3, surf: c0, creAbu: t.ink, wt: t.ruleStrong },
-    loss: t.accent3,
-    gain: t.cobalt,
+    cls: { cre: t.accent2, destab: c2, traff: c3, surf: c0, creAbu: t.ink, wt: t.ruleStrong },
+    loss: t.accent2,
+    gain: t.accent3,
     mid: t.surface,
     missing: t.warm,
   };
@@ -70,7 +70,7 @@ function mix(a, b, u) {
   return `rgb(${A.map((x, i) => Math.round(x + (B[i] - x) * k)).join(',')})`;
 }
 
-/** Diverging effect colour: negative = loss (rose), positive = gain (cobalt), zero = surface; saturates at +/-lim. */
+/** Diverging effect colour: negative = loss (pink), positive = gain (teal), zero = surface; saturates at +/-lim. */
 function effectColour(v, lim, pal) {
   if (v == null || Number.isNaN(v)) return pal.missing;
   return v < 0 ? mix(pal.mid, pal.loss, Math.min(1, -v / lim)) : mix(pal.mid, pal.gain, Math.min(1, v / lim) * 0.85);

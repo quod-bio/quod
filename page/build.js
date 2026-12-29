@@ -15,9 +15,58 @@ const modules = here("../node_modules/");
 
 const FONTS = [
   { family: "Newsreader", css: "@fontsource-variable/newsreader/opsz.css", frameCss: "@fontsource-variable/newsreader/wght.css", frame: ["latin"] },
-  { family: "Schibsted Grotesk", css: "@fontsource-variable/schibsted-grotesk/wght.css", frame: ["latin", "latin-ext", "extra"] },
+  { family: "Archivo", css: "@fontsource-variable/archivo/wght.css", frame: ["latin", "latin-ext"] },
   { family: "IBM Plex Mono", css: "@fontsource/ibm-plex-mono/400.css", frame: ["latin", "latin-ext"] },
+  { family: "IBM Plex Mono", css: "@fontsource/ibm-plex-mono/500.css", frame: [] },
 ];
+
+/**
+ * The colours a graph is handed (`theme.tokens`, spec 4.2) and a host's editor reads, as `--q-*`, and the
+ * design token behind each. The four series colours keep their old names and order: accent, accent2,
+ * accent3, cobalt.
+ */
+const GRAPH_TOKENS = {
+  bg: "surface", surface: "surface", subtle: "inset", ink: "text", muted: "text-muted",
+  rule: "rule", "rule-strong": "data-rest",
+  accent: "data-1", "accent-2": "data-2", "accent-3": "data-3", cobalt: "data-4", warm: "warning",
+  link: "text", focus: "focus", error: "danger", success: "success",
+};
+
+/**
+ * src/tokens.css for a page that is dark unless `data-theme` says light, with the `--q-*` names beside it.
+ * Hosts read the values of `:root` and `:root[data-theme="light"]` without resolving var(), so those two
+ * selectors stay exactly as they are and every `--q-*` colour is written out.
+ */
+async function tokensCss() {
+  const css = await readFile(here("src/tokens.css"), "utf8");
+  const block = (selector) => {
+    const at = css.indexOf(`\n${selector} {\n`);
+    if (at < 0) throw new Error(`tokens.css has no ${selector}`);
+    return css.slice(css.indexOf("{", at) + 1, css.indexOf("\n}", at)).trim();
+  };
+  const read = (lines, name) => new RegExp(`(?:^|\\s)--${name}:\\s*([^;]+);`).exec(lines)?.[1] ?? (() => { throw new Error(`tokens.css has no --${name}`); })();
+  const base = block(":root");
+  const theme = (selector) => {
+    const lines = block(selector);
+    return `${lines}\n${Object.entries(GRAPH_TOKENS).map(([name, token]) => `--q-${name}: ${read(lines, token)};`).join("\n")}`;
+  };
+  const [light, dark] = [theme(':root, [data-theme="light"]'), theme('[data-theme="dark"]')];
+  const fonts = [["display", "serif"], ["sans", "sans"], ["mono", "mono"]].map(([name, token]) => `--q-font-${name}: ${read(base, `font-family-${token}`)};`).join("\n");
+  return `:root {\n${base}\n${fonts}\n${dark}\n}
+:root[data-theme="light"] {\n${light}\n}
+@media (prefers-color-scheme: light) { :root:not([data-theme]) {\n${light}\n} }
+:not(:root)[data-theme="light"] {\n${light}\n}
+:not(:root)[data-theme="dark"] {\n${dark}\n}\n`;
+}
+
+/** Lets a style sheet say `@import "quod:tokens"`. */
+const tokens = {
+  name: "quod-tokens",
+  setup(esbuild) {
+    esbuild.onResolve({ filter: /^quod:tokens$/ }, ({ path }) => ({ path, namespace: "quod-tokens" }));
+    esbuild.onLoad({ filter: /.*/, namespace: "quod-tokens" }, async () => ({ contents: await tokensCss(), loader: "css" }));
+  },
+};
 
 /** The @font-face rules of a Fontsource stylesheet, one per subset, under the plain family name. */
 async function fontRules(css, family) {
@@ -88,7 +137,7 @@ export async function buildPage(outdir) {
   const [host, scripts] = await Promise.all([
     build({ ...shared, entryPoints: { "quod-page": here("src/host/page.js"), "quod-parquet": here("src/host/parquet.js") }, format: "esm", outdir }),
     build({ ...shared, entryPoints: { "quod-frame": here("src/frame/runtime.js"), "quod-libs": here("src/frame/libs.js") }, format: "iife", outdir }),
-    build({ ...shared, entryPoints: { "quod-page": here("src/host/page.css"), "quod-frame": here("src/frame/frame.css") }, outdir }),
+    build({ ...shared, entryPoints: { "quod-page": here("src/host/page.css"), "quod-frame": here("src/frame/frame.css") }, outdir, plugins: [tokens] }),
     fonts(outdir),
     katex(outdir),
   ]);

@@ -275,7 +275,7 @@ describe("in the browser", { timeout: 600000 }, () => {
     assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
     for (const id of GRAPHS) {
       const frame = await graph(page, id);
-      await frame.locator('html[style*="--qk-bg: #f6f6f8"]').waitFor();
+      await frame.locator('html[style*="--qk-bg: #ffffff"]').waitFor();
       const png = await exportPng(page, id);
       assert.ok(png.colours > 30, `${id}: the light PNG looks blank`);
       // On the light theme a mostly black ribbon would mean the colour blending broke.

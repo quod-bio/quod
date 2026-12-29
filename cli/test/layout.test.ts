@@ -49,7 +49,7 @@ const page = (name: string, source: string, layout: unknown, drop?: string[]) =>
 const all = (html: string, pattern: RegExp) => [...html.matchAll(pattern)].map((match) => match[1]);
 const headings = (html: string) => all(html, /<h2 class="q-pre__h" id="([^"]+)"/g);
 const contents = (html: string) => all(html, /class="q-toc__link" data-level="1" href="#([^"]+)"/g);
-const listed = (html: string) => all(html.slice(html.indexOf('id="visualise"')), /<article class="q-graph" id="([^"]+)"/g);
+const listed = (html: string) => all(html.slice(html.indexOf('id="visualise"')), /<article class="q-graph q-graph--framed" id="([^"]+)"/g);
 const messages = (dir: string) => validateCrate(loadCrate(dir)).errors.map(({ message }) => message).join("\n");
 
 test("sections of a manuscript move whole, and the contents tree, footnotes and figure numbers follow", () => {
@@ -100,7 +100,7 @@ test("figures are ordered, and the rest follow in hasPart order", () => {
 test("a figure in the text has one caption: the Markdown's, or the graph's if that is empty", () => {
   const own = "Bars show the entropy in bits.";
   const written = "Entropy of each position, computed from the base frequencies in Table 1.";
-  const text = (html: string) => /<article class="q-graph q-graph--inline"[\s\S]*?<\/article>/.exec(html)![0].match(/<p class="q-graph__caption[^>]*>([^<]*)/g)!.join("\n");
+  const text = (html: string) => /<article class="q-graph q-graph--inline[^"]*"[\s\S]*?<\/article>/.exec(html)![0].match(/<p class="q-graph__caption[^>]*>([^<]*)/g)!.join("\n");
   const html = page("caption", MARKDOWN, undefined);
   assert.ok(text(html).includes(written) && !text(html).includes(own), text(html));
 
@@ -108,7 +108,7 @@ test("a figure in the text has one caption: the Markdown's, or the graph's if th
   const file = join(same, "manuscript.md");
   const caption = "Bars show the entropy in bits. The dashed line marks 2 bits, where all four bases are equally likely.";
   writeFileSync(file, readFileSync(file, "utf8").replace(written, caption));
-  const inline = /<article class="q-graph q-graph--inline"[\s\S]*?<\/article>/.exec(build("caption-same", same))![0];
+  const inline = /<article class="q-graph q-graph--inline[^"]*"[\s\S]*?<\/article>/.exec(build("caption-same", same))![0];
   assert.equal(inline.split(caption).length - 1, 1);
 
   writeFileSync(file, readFileSync(file, "utf8").replace(caption, ""));

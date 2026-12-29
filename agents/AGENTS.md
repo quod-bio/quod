@@ -190,19 +190,20 @@ Prefer `kit.ui`: put controls in `controlBar(...).controlsEl`, give one terse hi
 
 | Token (`theme.tokens.*`) | Dark | Light | Role |
 |---|---|---|---|
-| `bg` / `surface` / `subtle` | `#08090c` / `#0f1015` / `#16171f` | `#f6f6f8` / `#ffffff` / `#ededf1` | Canvas background, cards, controls |
-| `ink` / `muted` | `#eef0f8` / `#a3a9bf` | `#0b0c12` / `#4a5069` | Primary text (≥4.5:1 muted contrast) |
-| `rule` / `ruleStrong` | `#22242e` / `#3a3f55` | `#e2e3ea` / `#c4c7d6` | Gridlines / axes & control borders |
-| `accent` (`categorical[0]`) | `#c5f82a` (lime) | `#5f8500` (olive-lime) | Series 1 (readable on light) |
-| `accent2` (`categorical[1]`) | `#7c62f0` (violet) | `#4f3cc9` (violet) | Series 2 |
-| `accent3` (`categorical[2]`) | `#eb4d74` (rose) | `#a81f44` (rose) | Series 3 / diverging **loss** pole |
-| `cobalt` (`categorical[3]`) | `#3fc1e8` (blue) | `#1593c2` (blue) | Series 4 / diverging **gain** pole |
-| `warm` | `#ff9e45` (amber) | `#b36b00` (amber) | **RESERVED: missing / below detection only** |
+| `bg` / `surface` / `subtle` | `#121418` / `#121418` / `#191c21` | `#ffffff` / `#ffffff` / `#eeeff0` | Canvas background, cards, insets |
+| `ink` / `muted` | `#eeeff0` / `#9ba1ad` | `#0a0b0d` / `#4a4e57` | Primary and secondary text (both ≥4.5:1) |
+| `rule` / `ruleStrong` | `#2c2f36` / `#4a4e57` | `#c9cbd0` / `#9ba1ad` | Gridlines / axes and context marks |
+| `accent` (`categorical[0]`) | `#c5f82a` (lime) | `#7d9a05` (deep lime) | Series 1 |
+| `accent2` (`categorical[1]`) | `#eb4d74` (pink) | `#b8244b` (pink) | Series 2 / diverging **loss** pole |
+| `accent3` (`categorical[2]`) | `#22b8b6` (teal) | `#009594` (teal) | Series 3 / diverging **gain** pole |
+| `cobalt` (`categorical[3]`) | `#f59bff` (lilac) | `#bf55cd` (lilac) | Series 4 (the name is historical) |
+| `warm` | `#ffb81c` (amber) | `#8a5200` (dark amber) | **RESERVED: missing / below detection only** |
 
-- **Palette discipline:** Max 4 categorical hues per view (`theme.categorical`); beyond 4, facet or group into `muted`. Diverging scales run `accent3` (loss) → `surface` (neutral) → `cobalt` (gain). **Never use `warm` for a data series.** Missing/below-detection values use hollow amber markers or amber gap tiles and never connect lines through nulls.
-- **Typography:** Display titles = `Newsreader` (400–450, never >500; owned by host frame). Chart labels, ticks, legends, controls = `Schibsted Grotesk` (`theme.tokens.font`, 13 px desktop / 11 px `compact`). Mono (`theme.tokens.fontMono`, IBM Plex Mono, `tabular-nums`) = DOIs, counts, identifiers only.
-- **Axis titles:** Real titles with units from the schema, weight 500, `muted`. Centred under x; rotated `-90°` left of y (≥64 px left margin), or set horizontally above the y-axis when `compact`. Never duplicate the frame title inside the chart.
-- **Anti-slop — never include:** pill chips (`border-radius: 999px`) on controls or metadata, glowing `box-shadow` halos, gradient backgrounds/cards, tracked uppercase micro-labels, `01 / 02 / 03` numbering, emoji/hand-drawn UI icons, decorative 3D, placeholder text, or unverified claims.
+- **Palette discipline:** Use the series in order: lime, pink, teal, lilac. Never skip ahead or repeat. Max 4 categorical hues per view (`theme.categorical`); beyond 4, facet or group into `muted`. Diverging scales run `accent2` (loss) → `surface` (neutral) → `accent3` (gain). **Never use `warm` for a data series.** Missing/below-detection values use hollow amber markers or amber gap tiles and never connect lines through nulls.
+- **Never colour alone:** pair each series with a shape (circle, square, triangle, diamond) or a line style (solid, long dash, dots, dash and dot), or label it directly. Name colours in a caption only if the name is true in both themes.
+- **Typography:** Display titles = `Newsreader` (400, never >500; owned by host frame). Chart labels, ticks, legends, controls = `Archivo` (`theme.tokens.font`, 13 px desktop / 11 px `compact`, normal width only). Mono (`theme.tokens.fontMono`, IBM Plex Mono, `tabular-nums`) = axis titles with units, DOIs, counts, identifiers.
+- **Axis titles:** Real titles with units from the schema, `muted`, in mono where they fit (`kit.axisTitles` does this). Centred under x; rotated `-90°` left of y (≥64 px left margin), or set horizontally above the y-axis when `compact`. Never duplicate the frame title inside the chart.
+- **Anti-slop — never include:** pill chips or rounded corners (`border-radius`) on controls or metadata, glowing `box-shadow` halos, gradient backgrounds/cards, `01 / 02 / 03` numbering, emoji/hand-drawn UI icons, decorative 3D, placeholder text, or unverified claims.
 
 ---
 

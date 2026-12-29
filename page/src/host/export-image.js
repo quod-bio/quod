@@ -34,8 +34,8 @@ function balanced(context, text, width) {
 /** `graph` is the PNG blob from the iframe; `theme` the tokens it was drawn with. */
 export async function composePng(graph, { title, doi, theme }) {
   const { tokens, fontDisplay } = theme;
-  const titleFont = `450 ${TITLE.size}px ${fontDisplay}`;
-  const nameFont = `450 ${FOOTER.name}px ${fontDisplay}`;
+  const titleFont = `400 ${TITLE.size}px ${fontDisplay}`;
+  const nameFont = `400 ${FOOTER.name}px ${fontDisplay}`;
   const doiFont = `400 ${FOOTER.doi}px ${tokens.fontMono}`;
   const [body] = await Promise.all([
     createImageBitmap(graph),

@@ -44,24 +44,29 @@ function plotStyle(theme, lay) {
   };
 }
 
+let ruler = null;
+/** Axes name their quantity and unit in mono. A title too long for that is set in the narrower sans. */
+function axisFont(text, size, room, { font, fontMono }) {
+  ruler ??= document.createElement("canvas").getContext("2d");
+  ruler.font = `400 ${size}px ${fontMono}`;
+  return ruler.measureText(text).width <= room
+    ? { "font-family": fontMono, "font-weight": 400 }
+    : { "font-family": font, "font-weight": 500 };
+}
+
 /** x: centred under the tick labels. y: rotated beside the axis, or set above it when compact. */
 function axisTitles(svgEl, { x, y, width, height, lay, theme }) {
   const compact = width < COMPACT_BELOW;
   const size = fontSize(compact);
-  const common = {
-    "font-family": theme.tokens.font,
-    "font-size": size,
-    "font-weight": 500,
-    fill: theme.tokens.muted,
-  };
+  const common = (text, room) => ({ ...axisFont(text, size, room, theme.tokens), "font-size": size, fill: theme.tokens.muted });
   if (x) {
-    svgEl.append(svg("text", { ...common, x: lay.left + lay.innerW / 2, y: height - 8, "text-anchor": "middle" }, x));
+    svgEl.append(svg("text", { ...common(x, lay.innerW), x: lay.left + lay.innerW / 2, y: height - 8, "text-anchor": "middle" }, x));
   }
   if (y && compact) {
-    svgEl.append(svg("text", { ...common, x: 2, y: Math.max(size, lay.top - 12), "text-anchor": "start" }, y));
+    svgEl.append(svg("text", { ...common(y, width - 4), x: 2, y: Math.max(size, lay.top - 12), "text-anchor": "start" }, y));
   } else if (y) {
     const middle = lay.top + lay.innerH / 2;
-    svgEl.append(svg("text", { ...common, "text-anchor": "middle", transform: `translate(${size + 2},${middle}) rotate(-90)` }, y));
+    svgEl.append(svg("text", { ...common(y, lay.innerH), "text-anchor": "middle", transform: `translate(${size + 2},${middle}) rotate(-90)` }, y));
   }
 }
 
@@ -150,7 +155,7 @@ function tooltip(root, theme) {
   tip.setAttribute("role", "tooltip");
   tip.setAttribute("data-export-ignore", "");
   tip.hidden = true;
-  Object.assign(tip.style, { background: tokens.surface, color: tokens.ink, borderColor: tokens.ruleStrong, fontFamily: tokens.font });
+  Object.assign(tip.style, { background: tokens.ink, color: tokens.bg, fontFamily: tokens.font });
   if (getComputedStyle(root).position === "static") root.style.position = "relative";
   root.append(tip);
   const hide = () => { tip.hidden = true; };

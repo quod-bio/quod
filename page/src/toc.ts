@@ -32,7 +32,7 @@ function branch({ entry, children }: TocNode, depth: number): Markup {
     ? html`<a class="q-toc__fig" href="#${entry.id}">${entry.label}</a>`
     : html`<a class="q-toc__link" data-level="${depth}" href="#${entry.id}">${entry.label}</a>`;
   if (!children.length) return html`<li><div class="q-toc__row">${link}</div></li>`;
-  return html`<li><div class="q-toc__row">${link}<button type="button" class="q-toc__fold q-js" aria-expanded="true" aria-label="Toggle ${entry.label}">${icon("chevron-right", 13)}</button></div><ul>${children.map((child) => branch(child, depth + 1))}</ul></li>`;
+  return html`<li><div class="q-toc__row">${link}<button type="button" class="q-toc__fold q-js" aria-expanded="true" aria-label="Toggle ${entry.label}">${icon("fold")}</button></div><ul>${children.map((child) => branch(child, depth + 1))}</ul></li>`;
 }
 
 export function contentsAside(entries: TocEntry[], jumps: Jump[]): Markup {
@@ -48,12 +48,14 @@ export function contentsAside(entries: TocEntry[], jumps: Jump[]): Markup {
   const paper = entries.length > 0;
   return html`
 <aside class="q-toc" aria-label="Contents">
-  <button type="button" class="q-toc__toggle" aria-expanded="false" aria-controls="q-toc"><span>Contents</span><span class="q-toc__now q-mono"></span>${icon("chevron-down", 14)}</button>
+  <button type="button" class="q-toc__toggle" aria-expanded="false" aria-controls="q-toc"><span>Contents</span><span class="q-toc__now"></span>${icon("expand", 20)}</button>
   <nav class="q-toc__body" id="q-toc" aria-label="Contents">
+    <span class="q-toc__line q-js" aria-hidden="true"></span>
     ${main.length ? html`<ul class="q-toc__tree">${main}</ul>` : null}
-    ${end.length ? html`<details class="q-toc__more"><summary>${icon("chevron-right", 13)}<span>Supplementary information</span></summary><ul class="q-toc__tree">${end}</ul></details>` : null}
+    ${end.length ? html`<details class="q-toc__more"><summary>${icon("fold")}<span>Supplementary information</span></summary><ul class="q-toc__tree">${end}</ul></details>` : null}
     ${references.length ? html`<ul class="q-toc__tree">${references}</ul>` : null}
-    ${jumps.filter(({ links }) => links.length).map(({ label, links }) => html`<details class="q-toc__jump"${paper ? null : html` open`}><summary>${icon("chevron-right", 13)}<span>${label}</span></summary><ul>${links.map(({ label: text, href }) => html`<li><a href="${href}">${text}</a></li>`)}</ul></details>`)}
+    ${jumps.filter(({ links }) => links.length).map(({ label, links }) => html`<details class="q-toc__jump"${paper ? null : html` open`}><summary>${icon("fold")}<span>${label}</span></summary><ul>${links.map(({ label: text, href }) => html`<li><a href="${href}">${text}</a></li>`)}</ul></details>`)}
+    <a class="q-toc__top q-js" href="#top">${icon("sort")}Back to top</a>
   </nav>
 </aside>`;
 }

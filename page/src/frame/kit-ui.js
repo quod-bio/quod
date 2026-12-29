@@ -20,19 +20,19 @@ const control = (tag, className, attrs = {}) => el(tag, className, { "data-expor
 function chevron() {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  for (const [k, v] of [["width", 10], ["height", 10], ["viewBox", "0 0 10 10"], ["aria-hidden", "true"], ["class", "qk-chevron"]]) svg.setAttribute(k, v);
-  for (const [k, v] of [["d", "M1.5 3.5 5 7l3.5-3.5"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", 1.5]]) path.setAttribute(k, v);
+  for (const [k, v] of [["width", 16], ["height", 16], ["viewBox", "0 0 24 24"], ["aria-hidden", "true"], ["class", "qk-chevron"]]) svg.setAttribute(k, v);
+  for (const [k, v] of [["d", "m6 9 6 6 6-6"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", 1.75], ["stroke-linecap", "round"], ["stroke-linejoin", "round"]]) path.setAttribute(k, v);
   svg.append(path);
   return svg;
 }
 
 /** Fix `menu` beside `anchor`, inside the iframe viewport: below if it fits, else on the roomier side. */
 function placeMenu(menu, anchor) {
-  const gap = 4;
+  const gap = 6;
   const edge = 4;
   Object.assign(menu.style, { left: "0px", top: "0px", maxHeight: "", minWidth: `${anchor.offsetWidth}px`, maxWidth: `${innerWidth - 2 * edge}px` });
   const at = anchor.getBoundingClientRect();
-  const wanted = Math.min(menu.offsetHeight, 320);
+  const wanted = Math.min(menu.offsetHeight, 340);
   const below = innerHeight - at.bottom - gap - edge;
   const above = at.top - gap - edge;
   const up = wanted > below && above > below;
@@ -52,6 +52,10 @@ function highlight(items, index, owner) {
   const active = items[index];
   if (!active) { owner.removeAttribute("aria-activedescendant"); return; }
   owner.setAttribute("aria-activedescendant", active.id);
+  // One block slides between the rows. It is put straight under the first.
+  const list = active.parentElement;
+  list.style.setProperty("--y", `${active.offsetTop}px`);
+  list.style.setProperty("--h", `${active.offsetHeight}px`);
   active.scrollIntoView({ block: "nearest" });
 }
 
@@ -78,12 +82,20 @@ function segmented(parent, { label, options, value, onChange }) {
     group.append(button);
     return button;
   });
+  // One lime block slides to the chosen option.
+  const slide = () => {
+    const button = buttons.find((one) => one.getAttribute("aria-checked") === "true");
+    group.style.setProperty("--x", `${button?.offsetLeft ?? 0}px`);
+    group.style.setProperty("--w", `${button?.offsetWidth ?? 0}px`);
+  };
+  new ResizeObserver(slide).observe(group);
   const sync = () => {
     const at = options.findIndex((option) => option.value === current);
     buttons.forEach((button, i) => {
       button.setAttribute("aria-checked", String(i === at));
       button.tabIndex = i === Math.max(0, at) ? 0 : -1;
     });
+    slide();
   };
   const pick = (i) => {
     if (options[i].value === current) return;

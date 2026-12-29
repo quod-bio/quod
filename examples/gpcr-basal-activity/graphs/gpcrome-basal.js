@@ -34,9 +34,9 @@ function storyPalette(theme) {
   const [c0, c1, c2, c3] = theme.categorical;
   return {
     coupling: { gs: c0, gi: c1, gq: c2, golf: c3, other: t.muted },
-    cls: { cre: t.accent3, destab: c1, traff: c3, surf: c0, creAbu: t.ink, wt: t.ruleStrong },
-    loss: t.accent3,
-    gain: t.cobalt,
+    cls: { cre: t.accent2, destab: c2, traff: c3, surf: c0, creAbu: t.ink, wt: t.ruleStrong },
+    loss: t.accent2,
+    gain: t.accent3,
     mid: t.surface,
     missing: t.warm,
   };

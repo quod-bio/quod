@@ -37,9 +37,9 @@ function storyPalette(theme) {
   const [c0, c1, c2, c3] = theme.categorical;
   return {
     coupling: { gs: c0, gi: c1, gq: c2, golf: c3, other: t.muted },
-    cls: { cre: t.accent3, destab: c1, traff: c3, surf: c0, creAbu: t.ink, wt: t.ruleStrong },
-    loss: t.accent3,
-    gain: t.cobalt,
+    cls: { cre: t.accent2, destab: c2, traff: c3, surf: c0, creAbu: t.ink, wt: t.ruleStrong },
+    loss: t.accent2,
+    gain: t.accent3,
     mid: t.surface,
     missing: t.warm,
   };
@@ -286,8 +286,8 @@ export default async function render({ root: el, data, theme, width, height, com
     }
 
     // loss regions (below -2 on an axis) get a faint tint so the thresholds read as regions, not a centre
-    root.append(mk('rect', { x: px0, y: ys(-2), width: pw, height: py0 + ph - ys(-2), fill: t.accent3, 'fill-opacity': 0.05 }));
-    root.append(mk('rect', { x: px0, y: py0, width: xs(-2) - px0, height: ph, fill: t.accent3, 'fill-opacity': 0.05 }));
+    root.append(mk('rect', { x: px0, y: ys(-2), width: pw, height: py0 + ph - ys(-2), fill: t.accent2, 'fill-opacity': 0.05 }));
+    root.append(mk('rect', { x: px0, y: py0, width: xs(-2) - px0, height: ph, fill: t.accent2, 'fill-opacity': 0.05 }));
 
     // grid + axes
     const g = mk('g');

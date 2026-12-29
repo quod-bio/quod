@@ -267,7 +267,7 @@ describe("in the browser", { timeout: 180000 }, () => {
     const page = await hosted.newPage();
     await page.goto(`${origin}/paper/`, { waitUntil: "networkidle" });
     const summary = page.locator(".q-versions summary");
-    assert.equal(await summary.textContent(), "v2 \u25be");
+    assert.equal(await summary.textContent(), "v2");
     await summary.click();
     assert.deepEqual(await page.locator(".q-versions a").allTextContents(), ["v1", "v2"]);
     assert.equal(await page.locator(".q-host__handle").getAttribute("href"), null);
