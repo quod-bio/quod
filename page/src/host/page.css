@@ -13,10 +13,12 @@
   --q-nav-h: var(--size-top-bar);
   --q-bar-h: 0px;
   --q-pager-h: 0px;
+  /* The gap between the sticky bars and what a link lands on. */
+  --q-clear: var(--space-6);
   /* The page's own line colour: a figure in the other mode is still framed on this page. */
   --q-frame: var(--rule-strong);
 }
-@media (max-width: 1023.98px) { :root { --q-gutter: var(--space-6); --q-bar-h: 44px; } }
+@media (max-width: 1023.98px) { :root { --q-gutter: var(--space-6); --q-bar-h: 44px; --q-clear: var(--space-4); } } /* closer under the contents bar, or the end of the heading above shows */
 @media (max-width: 699.98px) { :root { --q-gutter: var(--space-4); --q-pager-h: 64px; } }
 
 /* Switching the theme fades these together, so the whole page changes as one. */
@@ -33,7 +35,7 @@ html { transition: --page var(--motion-duration-base), --surface var(--motion-du
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--q-nav-h) + var(--q-bar-h) + var(--space-6)); }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--q-nav-h) + var(--q-bar-h) + var(--q-clear)); }
 body {
   margin: 0;
   padding-bottom: var(--q-pager-h);

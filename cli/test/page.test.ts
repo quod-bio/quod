@@ -468,6 +468,29 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     await tab.close();
   });
 
+  test("on a phone, links land just clear of the contents bar in every view", async () => {
+    const { page, errors, context: tab } = await open("/culex-repo/", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const links = await page.locator('.q-toc__body a[href^="#"]').evaluateAll((all) => all.map((link) => link.getAttribute("href")!));
+    const table = links.find((hash) => hash.startsWith("#t-"))!;
+    const section = links.filter((hash) => hash.startsWith("#s-"))[2]!;
+    const gap = () => page.evaluate(() => document.getElementById(location.hash.slice(1))!.getBoundingClientRect().top - document.querySelector(".q-toc__toggle")!.getBoundingClientRect().bottom);
+    const clear = (value: number) => value >= 8 && value <= 24;
+    for (const hash of ["#g-shared-alleles", "#g-absence-tests", section, table]) {
+      assert.ok(links.includes(hash), hash);
+      await page.goto("about:blank");
+      await page.goto(`${site}/culex-repo/${hash}`);
+      await until(gap, clear, `${hash} below the bar on load`);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.locator(".q-toc__toggle").tap();
+      const link = page.locator(`.q-toc__body a[href="${hash}"]`).first();
+      await link.evaluate((node) => { for (let group = node.closest("details"); group; group = group.parentElement!.closest("details")) group.open = true; });
+      await link.tap();
+      await until(gap, clear, `${hash} below the bar after a tap`);
+    }
+    assert.deepEqual(errors, []);
+    await tab.close();
+  });
+
   test("a graph gets its declared inputs, the libraries, theme and size", async () => {
     const { page, context: tab } = await open("/probe/#g-probe");
     const frame = await graph(page, "probe");
