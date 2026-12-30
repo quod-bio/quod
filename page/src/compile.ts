@@ -36,7 +36,7 @@ export type PageBundleInput = {
    * the same files work at any path. A path also gives the page its <base>, a full URL its canonical link.
    */
   basePath?: string;
-  /** Target of "Make your own". */
+  /** Target of "Make your own". Default: https://quod.bio. */
   makeOneUrl?: string;
 };
 
