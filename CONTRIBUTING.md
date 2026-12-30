@@ -67,13 +67,15 @@ and [`spec/CONTRIBUTING.md`](spec/CONTRIBUTING.md).
 
 - For small wording fixes, clarifications, or obvious schema bugs, open a pull request directly.
 - For any change that affects what counts as a valid Quod, open a
-  [Spec RFC issue](.github/ISSUE_TEMPLATE/spec-rfc.yml) first so the use case, compatibility
+  [Quod Standard issue](.github/ISSUE_TEMPLATE/standard-feedback.yml) first so the use case, compatibility
   impact, and standards alignment can be discussed before implementation.
 
 ## Ways to contribute right now
 
-- **Report bugs:** use the [Bug report template](.github/ISSUE_TEMPLATE/bug_report.yml) for issues
-  in the CLI, viewer, MCP server, spec, or examples.
+- **Report bugs:** use the [tooling bug form](.github/ISSUE_TEMPLATE/tooling-bug.yml) for the CLI, viewer,
+  Python library, MCP server or examples.
+- **Suggest a feature:** use the [tooling proposal form](.github/ISSUE_TEMPLATE/tooling-feature.yml).
+- **Ask a question:** join us on [Discord](https://discord.gg/mCPzFCGhs).
 - **Refine the standard:** propose FAIR, RO-Crate 1.3, or Frictionless Table Schema improvements
   via a Spec RFC.
 - **Add example Quods:** contribute real papers or datasets with explicit `CC-BY-4.0` or `CC0-1.0`

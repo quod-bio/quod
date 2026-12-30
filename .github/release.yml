@@ -1,0 +1,17 @@
+# Categories for GitHub's generated release notes. A pull request goes in the first category whose label it has.
+changelog:
+  exclude:
+    labels: ["skip-changelog"]
+  categories:
+    - title: Standard & Spec
+      labels: ["standard"]
+    - title: Viewer
+      labels: ["viewer"]
+    - title: CLI & Python SDK
+      labels: ["cli", "python"]
+    - title: Documentation
+      labels: ["documentation"]
+    - title: Bug Fixes
+      labels: ["bug"]
+    - title: Other Changes
+      labels: ["*"]

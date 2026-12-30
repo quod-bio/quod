@@ -30,7 +30,7 @@ All notable changes to this project are recorded here. The format is based on
 
 - **RO-Crate 1.3 only:** the standard moves from RO-Crate 1.1 to 1.3 LTS. `@context` is that of 1.3, the
   descriptor's `conformsTo` is `https://w3id.org/ro/crate/1.3`, and the root dataset's `conformsTo` names the Quod
-  profile, which has a `["CreativeWork", "Profile"]` entity. `check` and `quod_bio` reject 1.1 and 1.2 crates.
+  profile, which has a `["CreativeWork", "Profile"]` entity. `check` and `quod_bio` reject RO-Crate 1.1 and 1.2 metadata.
 
 - **Viewer design:** Quod Design System 1.0. Archivo replaces Schibsted Grotesk, corners are square with `+` marks on
   figures, and every colour, size and time comes from one token file. Quod draws its own controls, tooltips and

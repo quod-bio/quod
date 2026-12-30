@@ -1,0 +1,39 @@
+name: Website and hosted platform (quod.bio)
+description: Feedback on Web Quod Studio, Explore, profiles, sign-in or hosting
+title: "quod.bio: "
+labels: ["website"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue will be public. Do not include passwords, tokens, private links or unpublished data.
+        Report security problems privately; see [`SECURITY.md`](https://github.com/quod-bio/quod/blob/main/SECURITY.md).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Web Quod Studio
+        - Explore
+        - Profiles
+        - Sign-in and accounts
+        - Hosting and publishing
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What happened, or what would you like?
+      description: You can drag screenshots or a short recording in here.
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Page address
+      description: A public page only.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
