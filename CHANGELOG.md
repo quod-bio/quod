@@ -5,7 +5,7 @@ All notable changes to this project are recorded here. The format is based on
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). See the
 [versioning policy](GOVERNANCE.md#versioning-policy).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-30
 
 ### Added
 
@@ -52,4 +52,4 @@ All notable changes to this project are recorded here. The format is based on
 - `build` handles tables whose JSON is too large to hold in one string.
 - A graph that fails to load keeps its error message when the theme or window size changes.
 
-[0.1.0]: https://github.com/quod-bio/quod/commits/main
+[0.1.0]: https://github.com/quod-bio/quod/releases/tag/v0.1.0
