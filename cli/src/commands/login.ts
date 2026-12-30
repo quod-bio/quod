@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createInterface } from "node:readline";
 import {
   credentialsPath, deleteCredentials, isToken, saveCredentials, secureUrl, type Credentials,
 } from "../core/credentials.js";
@@ -8,8 +9,11 @@ import { mark, paint, styled } from "../core/ui.js";
 
 const AUTH_URL = "https://quod.bio/auth";
 const MAX_BODY = 64 * 1024;
+const PASTE_TIP = "Tip: on SSH or if localhost is blocked, run quod-bio login --paste";
 
-export interface LoginOptions { "auth-url"?: string; "no-browser"?: boolean; timeout?: string }
+export interface LoginOptions {
+  "auth-url"?: string; host?: string; "no-browser"?: boolean; paste?: boolean; timeout?: string;
+}
 
 /** The platform command that opens `url`, which must be a serialised http(s) URL. */
 export function browserCommand(url: string, platform: NodeJS.Platform = process.platform) {
@@ -98,12 +102,106 @@ function reply(
   );
 }
 
-/** Waits on 127.0.0.1 for the auth page to send the tokens back, then stores them. */
+function authPage(options: LoginOptions): URL {
+  const { host, "auth-url": authUrl } = options;
+  if (host === undefined) return new URL(secureUrl(authUrl ?? (process.env.QUOD_AUTH_URL || AUTH_URL), "auth URL"));
+  if (authUrl !== undefined) throw new Error("use either --host or --auth-url, not both");
+  return new URL("/auth", secureUrl(host, "host"));
+}
+
+function signedInAs(handle: string): number {
+  console.log(`${styled() ? `${mark("ok")} ` : ""}Signed in as @${handle}`);
+  console.log(paint("dim", `Credentials saved to ${credentialsPath()}`));
+  return 0;
+}
+
+/** One trimmed line from stdin, whether it is a terminal or a pipe. */
+function readCode(prompt: string, signal: AbortSignal): Promise<string> {
+  // The prompt goes to stderr, so it is seen even when stdout is redirected.
+  process.stderr.write(prompt);
+  const lines = createInterface({ input: process.stdin, terminal: false });
+  return new Promise((done, fail) => {
+    const abort = () => {
+      fail(signal.reason);
+      lines.close();
+    };
+    signal.addEventListener("abort", abort, { once: true });
+    const finish = (line: string) => {
+      signal.removeEventListener("abort", abort);
+      done(line.trim());
+      lines.close();
+    };
+    lines.once("line", finish);
+    lines.once("close", () => finish(""));
+  });
+}
+
+/** Sends the pasted code to the server for the tokens. No error here may repeat the code or the answer. */
+async function exchange(url: URL, code: string, state: string, signal: AbortSignal): Promise<Credentials> {
+  let response: Response;
+  let body: string;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code, state }),
+      // The code goes to this address and nowhere else.
+      redirect: "error",
+      signal,
+    });
+    body = await response.text();
+  } catch {
+    throw new Error(`could not reach ${url.origin}. Check your connection, then run quod-bio login --paste again`);
+  }
+  if (response.status === 400 || response.status === 401) {
+    throw new Error(
+      `the code was not accepted (HTTP ${response.status}): it may be wrong, expired or already used.\n` +
+        "Run quod-bio login --paste again, then paste the new code from the new URL",
+    );
+  }
+  if (response.status !== 200) {
+    throw new Error(`sign-in failed: ${url.origin} answered HTTP ${response.status}. Try quod-bio login --paste again later`);
+  }
+  try {
+    return credentialsFrom(JSON.parse(body));
+  } catch {
+    throw new Error(`sign-in failed: ${url.origin} sent an answer this version cannot read`);
+  }
+}
+
+/** Login with no local server: the user copies a single-use code from the auth page to the terminal. */
+async function pasteLogin(page: URL, state: string, seconds: number, browser: boolean): Promise<number> {
+  const url = new URL(page);
+  url.searchParams.set("cli_paste", "1");
+  url.searchParams.set("state", state);
+  console.log(`Open this URL to sign in:\n  ${paint("lime", url.href)}`);
+  if (browser) openBrowser(url.href);
+
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(new Error(`login timed out after ${seconds} seconds`)), seconds * 1000);
+  try {
+    const code = await readCode(`Paste the one-time code from ${page.origin}${page.pathname}: `, timeout.signal);
+    if (!code) throw new Error("no code was entered. Run quod-bio login --paste again");
+    const credentials = await exchange(new URL("/api/auth/cli-exchange", page), code, state, timeout.signal);
+    saveCredentials(credentials);
+    return signedInAs(credentials.handle);
+  } finally {
+    clearTimeout(timer);
+    // A pipe that is still open must not keep the process running.
+    process.stdin.destroy();
+  }
+}
+
+/**
+ * Signs in and stores the tokens. By default waits on 127.0.0.1 for the auth page to send them back;
+ * with `paste`, exchanges a code typed into the terminal.
+ */
 export async function login(options: LoginOptions): Promise<number> {
-  const authUrl = new URL(secureUrl(options["auth-url"] ?? (process.env.QUOD_AUTH_URL || AUTH_URL), "auth URL"));
+  const authUrl = authPage(options);
   const seconds = Number(options.timeout ?? "300");
   if (!(seconds > 0 && seconds <= 86_400)) throw new Error(`invalid --timeout "${options.timeout}"`);
   const state = randomBytes(24).toString("hex");
+  if (options.paste) return pasteLogin(authUrl, state, seconds, !options["no-browser"]);
 
   let settle!: { done: (credentials: Credentials) => void; fail: (error: Error) => void };
   const signedIn = new Promise<Credentials>((done, fail) => (settle = { done, fail }));
@@ -164,7 +262,7 @@ export async function login(options: LoginOptions): Promise<number> {
   let timer: NodeJS.Timeout | undefined;
   try {
     await new Promise<void>((done, fail) => {
-      server.once("error", fail);
+      server.once("error", (error) => fail(new Error(`could not listen on 127.0.0.1: ${error.message}\n${PASTE_TIP}`)));
       server.listen(0, "127.0.0.1", done);
     });
     host = `127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -172,12 +270,11 @@ export async function login(options: LoginOptions): Promise<number> {
     url.searchParams.set("cli_redirect", `http://${host}/callback`);
     url.searchParams.set("state", state);
     console.log(`Open this URL to sign in:\n  ${paint("lime", url.href)}`);
+    console.log(paint("dim", PASTE_TIP));
     if (!options["no-browser"]) openBrowser(url.href);
     timer = setTimeout(() => settle.fail(new Error(`login timed out after ${seconds} seconds`)), seconds * 1000);
     const { handle } = await signedIn;
-    console.log(`${styled() ? `${mark("ok")} ` : ""}Signed in as @${handle}`);
-    console.log(paint("dim", `Credentials saved to ${credentialsPath()}`));
-    return 0;
+    return signedInAs(handle);
   } finally {
     clearTimeout(timer);
     server.close();

@@ -14,7 +14,7 @@ All notable changes to this project are recorded here. The format is based on
 - **Tables:** CSV and Parquet, each with a table schema, and external tables that are described in the
   Quod and hosted elsewhere.
 - **CLI (`quod-bio`):** `init` (blank, `--from-dir` or `--from-doi`), `check` (with optional remote and
-  checksum verification), `build`, `dev`, `publish` to GitHub Pages or quod.bio, `login` and `logout`.
+  checksum verification), `build`, `dev`, `publish` to GitHub Pages or quod.bio, `login` (with `--paste` where localhost is blocked) and `logout`.
 - **Viewer:** a static page with the paper, live sandboxed graphs with PNG and SVG export, and the data
   with its schemas. Builds include Croissant metadata and `llms.txt`.
 - **MCP server:** `quod-bio mcp`, a local, read-only stdio server to inspect a Quod, list, query and
