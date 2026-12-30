@@ -209,7 +209,7 @@ describe("in the browser", { timeout: 180000 }, () => {
 
   test("the paper shows math in its own fonts, a locked inline figure and a nested tree", async () => {
     const { page, problems, context } = await open("paper/");
-    assert.deepEqual(await page.locator(".q-pager__tab").allTextContents(), ["Paper", "Data"]);
+    assert.deepEqual(await page.locator(".q-toc__group").allTextContents(), ["Publication", "Data"]);
     assert.ok(await page.evaluate(async () => (await document.fonts.load("16px KaTeX_Main")).length > 0));
 
     await figure(page);
@@ -231,8 +231,8 @@ describe("in the browser", { timeout: 180000 }, () => {
     await page.waitForFunction(() => document.fullscreenElement?.id === "g-fig1");
     await page.evaluate(() => document.exitFullscreen());
 
-    await page.locator('.q-toc__jump summary', { hasText: "Data tables" }).click();
-    await page.locator('.q-toc__jump a[href="#t-site_entropy"]').click();
+    await page.getByRole("button", { name: "Toggle Data tables" }).click();
+    await page.locator('.q-toc__item[href="#t-site_entropy"]').click();
     await page.locator("#data").waitFor();
     assert.equal(await page.locator("#t-site_entropy details.q-row__main[open]").count(), 1);
     assert.deepEqual(problems, []);

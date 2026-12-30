@@ -35,6 +35,11 @@ All notable changes to this project are recorded here. The format is based on
 - **Viewer design:** Quod Design System 1.0. Archivo replaces Schibsted Grotesk, corners are square with `+` marks on
   figures, and every colour, size and time comes from one token file. Quod draws its own controls, tooltips and
   scrollbars, and each figure can be switched between light and dark on its own.
+- **Viewer navigation:** the sidebar now leads everywhere, in two groups, Publication and Data, and replaces the
+  Paper, Visualise and Data tabs. On a phone it is the Contents drawer. Links to `#preprint`, `#visualise`, `#data`,
+  sections, graphs and tables work as before.
+- **Figures** have more room inside their frame; graphs keep the sizes of section 4.1 of the standard.
+- **`kit.tooltip`** draws at most once per frame, so it keeps up with the pointer over dense marks.
 - **Series colours** are now lime, pink, teal and lilac, in that order. `theme.tokens.accent2` is pink (was violet),
   `accent3` is teal (was rose) and `cobalt` is lilac (was blue), so a caption that names a graph's colours may need
   a new word. The loss and gain poles are `accent2` and `accent3`.

@@ -6,9 +6,9 @@ Licensed under [Apache-2.0](../LICENSE).
 | Path | What it is |
 |---|---|
 | `src/compile.ts` | `emitPageBundle(input, outDir)`, called by `quod-bio build` to write a Quod's page |
-| `src/render.ts` | The page's HTML: the paper, Visualise and Data |
+| `src/render.ts` | The page's HTML: the top bar and the paper, figures and data views |
 | `src/manuscript.ts` | A parsed `manuscript.md` as HTML (the parser is `cli/src/core/manuscript.ts`) |
-| `src/toc.ts` | The contents tree beside the page |
+| `src/toc.ts` | The sidebar: all navigation, in the groups Publication and Data |
 | `src/host/` | What runs on the page: navigation, theme, graph iframes, PNG composition |
 | `src/tokens.css` | The design tokens, version 1.0: the only place a colour, size or time is set |
 | `src/frame/` | What runs inside each graph iframe: libraries, runtime, `kit` and `kit.ui` |
@@ -28,6 +28,16 @@ receive as `theme.tokens` and what a host may read. They are literal colours, on
 
 `data-theme` on `<html>` sets the page, and on a figure it sets that figure alone.
 
+## Navigation
+
+The sidebar (a Contents drawer below 1024px) is the only navigation. **Publication** has the paper's sections and the
+figures in its text; a Quod without a paper has no such group. **Data** has every figure, the tables, external tables,
+machine-readable files, the citation and the AI prompt.
+
+The page shows one view at a time, chosen by the address, so every part has a link: `#preprint`, `#visualise` and `#data`
+are the views; `#s-…` is a section, `#g-…` a graph, `#t-…` a table and `#data-…` a part of the Data view. These are
+public: do not rename them. Without JavaScript all views follow one another and the sidebar is unfolded.
+
 ## Host metadata
 
 A host may describe other versions of a Quod by setting `window.__QUOD_HOST_META__`, or adding
@@ -45,8 +55,8 @@ Quod without a paper opens on its figures is it the graph itself.
 
 ## Graph sandbox
 
-The page shows only the views a crate has content for: Preprint or Paper (with `preprint.json` or
-`manuscript.md`), Visualise (with graphs not placed in the manuscript) and Data. Without either, an overview from the root dataset heads the page. Without graphs, Data gives each
+The page has only the views a crate has content for: the paper (with `preprint.json` or `manuscript.md`), the
+figures (with graphs not placed in the manuscript) and the data. Without either, an overview from the root dataset heads the page. Without graphs, Data gives each
 table column statistics and its first 50 rows, computed at build time.
 
 Graph code is untrusted. Each graph runs in an iframe with exactly `sandbox="allow-scripts"`, so it has an

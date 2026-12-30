@@ -11,6 +11,7 @@ import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type Browser, type BrowserContextOptions, chromium, type FrameLocator, type Page } from "playwright";
 import { emitPageBundle } from "../../page/src/compile.js";
+import { follow, sidebar } from "./nav.js";
 
 const SANDBOX = "allow-scripts";
 const CSP = "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'";
@@ -418,7 +419,7 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     assert.match(page.url(), /#s-data-availability$/);
     await until(() => page.locator("#s-data-availability").evaluate((node) => node.getBoundingClientRect().top), (top) => top > 40 && top < 200, "the section to scroll into view");
 
-    await page.locator('.q-pager__tab[data-view="visualise"]').click();
+    await follow(page, "#visualise");
     for (const id of ["shared-alleles", "absence-tests", "synteny-dotplots"]) {
       const frame = await graph(page, id);
       const iframe = page.locator(`#g-${id} iframe`);
@@ -427,7 +428,7 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
       assert.ok(await frame.locator("svg[role=img] *").count() > 20, `${id} drew something`);
     }
 
-    await page.locator('.q-pager__tab[data-view="data"]').click();
+    await follow(page, "#data");
     // Until the next frame is painted, Chromium still sends clicks to the graph iframes just hidden here.
     await page.evaluate(async () => { for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame); });
     assert.equal(await page.locator(".q-row__main[open]").count(), 0);
@@ -463,7 +464,9 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     await page.locator(".q-toc__body").getByText("Introduction").tap();
     assert.equal(await page.locator(".q-toc__body").isVisible(), false);
     for (const view of ["preprint", "visualise", "data"]) {
-      await page.locator(`.q-pager__tab[data-view="${view}"]`).tap();
+      await follow(page, `#${view}`);
+      await page.waitForFunction((id) => document.documentElement.dataset.view === id, view);
+      assert.equal(await page.locator(".q-toc__body").isVisible(), false, "the drawer closes");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375, view);
     }
     await page.goto(`${site}/probe/#g-probe`);
@@ -471,6 +474,97 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     assert.deepEqual([given.width, given.height, given.compact], [351, 640, true]);
     assert.deepEqual(errors, []);
     await tab.close();
+  });
+
+  for (const [device, viewport] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 844 }]] as const) {
+    for (const colorScheme of ["dark", "light"] as const) {
+      test(`one sidebar leads everywhere: ${device}, ${colorScheme}`, async () => {
+        const { page, outside, errors, context: tab } = await open("/culex-repo/", { viewport, colorScheme, ...(device === "phone" ? { isMobile: true, hasTouch: true } : {}) });
+        const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        const view = () => page.locator("html").getAttribute("data-view");
+        assert.equal(await page.locator(".q-pager").count(), 0);
+
+        const brand = page.locator("a.q-nav__brand");
+        assert.equal(await brand.innerText(), "Quod");
+        assert.deepEqual(await brand.locator("span").evaluate((node) => { const css = getComputedStyle(node); return [css.fontFamily.split(",")[0], css.fontSize, css.top]; }), ["Newsreader", "24px", "2px"]);
+        const [mark, word] = await brand.evaluate((node) => [...node.children].map((child) => child.getBoundingClientRect().toJSON()));
+        assert.equal(Math.round(word.left - mark.right), 8);
+        assert.equal(await page.locator(".q-nav__cta").innerText(), "Make your own");
+        const bar = await page.locator(".q-nav").evaluate((node) => [...node.children].filter((child) => getComputedStyle(child).visibility === "visible").map((child) => child.getBoundingClientRect()).map(({ left, right }) => [left, right]));
+        for (const [i, [left, right]] of bar.entries()) assert.ok(left! >= (bar[i - 1]?.[1] ?? 0) && right! <= viewport.width, "nothing in the top bar overlaps");
+
+        const groups = await sidebar(page);
+        assert.deepEqual(Object.keys(groups), ["Publication", "Data"]);
+        assert.deepEqual(groups.Publication!.slice(0, 2), ["Abstract", "Introduction"]);
+        assert.deepEqual(groups.Data, ["Figures", "Data tables", "Machine-readable files", "Citation", "Discuss with AI"]);
+        for (const file of ["ro-crate-metadata.json", "croissant.json", "llms.txt"]) assert.equal(await page.locator(`.q-toc__item[href="${file}"]`).count(), 1);
+
+        for (const [href, expected, current] of [
+          ["#visualise", "visualise", null], ["#g-absence-tests", "visualise", "#g-absence-tests"], ["#data-tables", "data", "#data-tables"],
+          ["#t-inversions", "data", "#t-inversions"], ["#data-citation", "data", null], ["#data-ai", "data", null],
+          ["#s-introduction", "preprint", "#s-introduction"], ["#data", "data", "#data-tables"], ["#preprint", "preprint", "#s-introduction"],
+        ] as const) {
+          await follow(page, href);
+          await until(view, (value) => value === expected, `${href} to open its view`);
+          await until(() => page.evaluate(() => location.hash), (value) => value === href, `${href} in the address`);
+          assert.equal(await sideways(), 0, href);
+          if (current) await until(() => page.locator('.q-toc [aria-current="true"]').getAttribute("href"), (value) => value === current, `${href} to be marked`);
+          assert.equal(await page.locator(".q-toc__group a[data-current]").textContent(), expected === "preprint" ? "Publication" : "Data");
+          assert.ok(await page.locator(href).evaluate((node) => { const { top, bottom } = node.getBoundingClientRect(); return top < innerHeight && bottom > 0; }), `${href} is on screen`);
+          if (device === "phone") assert.equal(await page.locator(".q-toc__body").isVisible(), false, "the drawer closes");
+        }
+        assert.deepEqual(outside, []);
+        assert.deepEqual(errors, []);
+        await tab.close();
+      });
+
+      test(`figures have room inside their frame: ${device}, ${colorScheme}`, async () => {
+        const { page, context: tab } = await open("/culex-repo/#g-absence-tests", { viewport, colorScheme });
+        await graph(page, "absence-tests");
+        await page.evaluate("globalThis.__name = (value) => value"); // esbuild wraps the named function below in it
+        const inset = await page.locator("#g-absence-tests").evaluate((figure) => {
+          const frame = figure.getBoundingClientRect();
+          const read = (selector: string) => { const node = figure.querySelector(selector)!; const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect(); };
+          const plot = figure.querySelector("iframe")!.getBoundingClientRect();
+          const box = figure.querySelector(".q-graph__box")!.getBoundingClientRect();
+          return { top: read(".q-graph__head").top - frame.top, title: read(".q-graph__title").left - frame.left, caption: read(".q-graph__caption").left - frame.left, left: plot.left - frame.left, right: frame.right - plot.right, above: plot.top - box.top, below: box.bottom - plot.bottom };
+        });
+        const [text, side] = device === "phone" ? [16, 12] : [24, 24];
+        assert.ok(inset.top >= 20 && inset.title >= text && inset.caption >= text && inset.left >= side && inset.right >= side && inset.above >= 24 && inset.below >= 24, JSON.stringify(inset));
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+        await tab.close();
+      });
+    }
+  }
+
+  test("an address opens its view, before the page's script and after it", async () => {
+    for (const [hash, expected, current] of [
+      ["", "preprint", "#s-abstract"], ["#preprint", "preprint", "#s-abstract"], ["#visualise", "visualise", "#g-shared-alleles"], ["#data", "data", "#data-tables"],
+      ["#s-results-synteny", "preprint", "#s-results-synteny"], ["#g-synteny-dotplots", "visualise", "#g-synteny-dotplots"], ["#t-d_statistics", "data", "#t-d_statistics"],
+      ["#data-files", "data", "#data-files"], ["#gone", "preprint", "#s-abstract"], ["#%E0%A4%A", "preprint", "#s-abstract"],
+    ] as const) {
+      const { page, errors, context: tab } = await open(`/culex-repo/${hash}`);
+      assert.equal(await page.locator("html").getAttribute("data-view"), expected, hash);
+      await until(() => page.locator('.q-toc [aria-current="true"]').getAttribute("href"), (value) => value === current, `${hash} to be marked`);
+      assert.deepEqual(errors, [], hash);
+      const early = await page.locator("head script:not([src], [type])").textContent();
+      assert.equal(await page.evaluate((script) => { delete document.documentElement.dataset.view; (0, eval)(script!); return document.documentElement.dataset.view; }, early), expected, `${hash} before the script`);
+      await tab.close();
+    }
+  });
+
+  test("without JavaScript the sidebar is unfolded and every view can be read", async () => {
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      const { page, context: tab } = await open("/culex-repo/", { javaScriptEnabled: false, viewport });
+      assert.deepEqual(await page.locator(".q-frame:visible").count(), 3);
+      assert.equal(await page.locator(".q-toc__fold:visible, .q-toc__toggle:visible, .q-toc__top:visible").count(), 0);
+      const link = page.locator('.q-toc__item[href="#t-inversions"]');
+      assert.ok(await link.isVisible());
+      await link.click();
+      assert.match(page.url(), /#t-inversions$/);
+      assert.ok(await page.locator("#t-inversions").evaluate((node) => { const { top } = node.getBoundingClientRect(); return top >= 0 && top < innerHeight; }));
+      await tab.close();
+    }
   });
 
   test("on a phone, links land just clear of the contents bar in every view", async () => {
@@ -486,10 +580,7 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
       await page.goto(`${site}/culex-repo/${hash}`);
       await until(gap, clear, `${hash} below the bar on load`);
       await page.evaluate(() => scrollTo(0, 0));
-      await page.locator(".q-toc__toggle").tap();
-      const link = page.locator(`.q-toc__body a[href="${hash}"]`).first();
-      await link.evaluate((node) => { for (let group = node.closest("details"); group; group = group.parentElement!.closest("details")) group.open = true; });
-      await link.tap();
+      await follow(page, hash);
       await until(gap, clear, `${hash} below the bar after a tap`);
     }
     assert.deepEqual(errors, []);
@@ -570,6 +661,7 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     const mouse = await open("/probe/#g-probe");
     let frame = await graph(mouse.page, "probe");
     await frame.locator("#mark").hover();
+    await frame.locator(".qk-tip").waitFor(); // it is drawn in the next frame
     assert.equal(await frame.locator(".qk-tip").innerText(), "Readout\n<b>text only</b>");
     await mouse.page.mouse.move(5, 5);
     await frame.locator(".qk-tip").waitFor({ state: "hidden" });
@@ -584,6 +676,45 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     await frame.locator(".qk-hint").tap();
     await frame.locator(".qk-tip").waitFor({ state: "hidden" });
     await touch.context.close();
+  });
+
+  test("a tooltip over dense marks is drawn once per frame, where the pointer last was", async () => {
+    const { page, errors, context: tab } = await open("/probe/#g-probe");
+    const frame = await graph(page, "probe");
+    await frame.locator("#mark").hover();
+    await frame.locator(".qk-tip").waitFor();
+    await frame.locator("#mark").evaluate(() => { (globalThis as any).__name = (value: unknown) => value; }); // as in exportPng
+    const seen = await frame.locator("#mark").evaluate(async (mark) => {
+      const tip = document.querySelector<HTMLElement>(".qk-tip")!;
+      const root = tip.parentElement!;
+      const counts = { boxes: 0, sizes: 0, rows: 0, hidden: 0 };
+      const read = root.getBoundingClientRect.bind(root);
+      root.getBoundingClientRect = () => { counts.boxes += 1; return read(); };
+      Object.defineProperty(tip, "offsetWidth", { get() { counts.sizes += 1; return 100; } });
+      const watch = new MutationObserver((changes) => {
+        for (const { type } of changes) counts[type === "childList" ? "rows" : "hidden"] += 1;
+      });
+      watch.observe(tip, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+      const at = mark.getBoundingClientRect();
+      const send = (type: string, x: number) => mark.dispatchEvent(new PointerEvent(type, { bubbles: type === "pointermove", clientX: x, clientY: at.top + 5, pointerType: "mouse" }));
+      const paint = () => new Promise(requestAnimationFrame);
+      for (let frames = 0; frames < 3; frames += 1) {
+        // Leaving one mark for the next hides and shows the tooltip within a frame.
+        for (let i = 0; i < 100; i += 1) { send("pointerleave", at.left + i); send("pointermove", at.left + i / 10); }
+        await paint();
+        await paint();
+      }
+      const left = tip.getBoundingClientRect().left - at.left;
+      send("pointermove", at.left);
+      send("pointerleave", at.left);
+      const before = tip.hidden;
+      await paint();
+      await paint();
+      return { ...counts, left: Math.round(left * 10) / 10, before, after: tip.hidden };
+    });
+    assert.deepEqual(seen, { boxes: 0, sizes: 0, rows: 0, hidden: 1, left: 23.9, before: false, after: true });
+    assert.deepEqual(errors, []);
+    await tab.close();
   });
 
   test("kit.ui controls work by pointer and keyboard", async () => {
