@@ -96,7 +96,8 @@ async function open(path: string, options: BrowserContextOptions = {}) {
   return { context, page, problems };
 }
 
-const tabs = (page: Page) => page.locator(".q-pager__tab").allTextContents();
+/** The views the sidebar leads to. */
+const views = (page: Page) => page.locator(".q-toc__body a").evaluateAll((links) => links.map((link) => link.getAttribute("href")).filter((href) => ["#preprint", "#visualise", "#data"].includes(href!)));
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const firstColumn = (page: Page) => page.locator(".q-preview tbody tr:visible td:first-child").first().textContent();
 
@@ -105,8 +106,8 @@ describe("in the browser", () => {
     for (const colorScheme of ["dark", "light"] as const) {
       const { context, page, problems } = await open("dataset/", { colorScheme });
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), colorScheme);
-      assert.deepEqual(await tabs(page), []);
-      assert.equal(await page.locator(".q-pager, #preprint, #visualise, #quod-static").count(), 0);
+      assert.deepEqual(await views(page), ["#data"]);
+      assert.equal(await page.locator("#preprint, #visualise, #quod-static").count(), 0);
       assert.ok(await page.locator(".q-over h1").isVisible());
       assert.equal(await page.locator(".q-col").count(), 4);
       const reads = page.locator(".q-col", { hasText: "reads" });
@@ -136,19 +137,19 @@ describe("in the browser", () => {
     }
   });
 
-  test("a preprint without graphs has Preprint and Data tabs", async () => {
+  test("a preprint without graphs has a Publication and a Data group", async () => {
     const { context, page, problems } = await open("paper/");
-    assert.deepEqual(await tabs(page), ["Preprint", "Data"]);
+    assert.deepEqual(await views(page), ["#preprint", "#data"]);
     assert.ok(await page.locator("#preprint").isVisible());
-    await page.locator('.q-pager__tab[data-view="data"]').click();
+    await page.locator('.q-toc__group a[href="#data"]').click();
     await page.locator(".q-col").first().waitFor(); // the view changes on hashchange, after the click returns
     assert.deepEqual(problems, []);
     await context.close();
   });
 
-  test("a figure without a preprint starts on Visualise, under the overview, and exports", async () => {
+  test("a figure without a preprint starts on its figures, under the overview, and exports", async () => {
     const { context, page, problems } = await open("figure/");
-    assert.deepEqual(await tabs(page), ["Visualise", "Data"]);
+    assert.deepEqual(await views(page), ["#data", "#visualise"]);
     assert.ok(await page.locator(".q-over h1").isVisible());
     assert.ok(await page.locator("#visualise").isVisible());
     assert.ok(!(await page.locator("#data").isVisible()));
@@ -156,7 +157,7 @@ describe("in the browser", () => {
     const download = page.waitForEvent("download");
     await page.locator('[data-action="export"]').click();
     assert.equal((await download).suggestedFilename(), "figure-overview.png");
-    await page.locator('.q-pager__tab[data-view="data"]').click();
+    await page.locator('.q-toc__group a[href="#data"]').click();
     await page.locator("#data").waitFor();
     assert.deepEqual(problems, []);
     await context.close();

@@ -148,6 +148,10 @@ function touchHover(root, hide) {
   return () => { for (const [node, type, listener] of listeners) node.removeEventListener(type, listener, true); };
 }
 
+/**
+ * A graph may call show() and hide() many times between two frames as the pointer crosses dense marks. Only the last
+ * call counts, once per frame. The box of `root` is read once per hover, and the tip measured only when its text changes.
+ */
 function tooltip(root, theme) {
   const { tokens } = theme;
   const tip = document.createElement("div");
@@ -158,28 +162,61 @@ function tooltip(root, theme) {
   Object.assign(tip.style, { background: tokens.ink, color: tokens.bg, fontFamily: tokens.font });
   if (getComputedStyle(root).position === "static") root.style.position = "relative";
   root.append(tip);
-  const hide = () => { tip.hidden = true; };
-  const removeTouch = touchHover(root, hide);
-  return {
-    show(event, lines) {
+
+  let next = null; // what to show, or null to hide
+  let frame = 0;
+  let shown = []; // the lines the tip holds
+  let size = null;
+  let box = null;
+  const forget = () => { box = null; };
+
+  const place = (pointer, length, room) => {
+    const after = pointer + 14;
+    const at = after + length > room - 4 ? pointer - length - 14 : after;
+    return Math.max(4, Math.min(at, room - length - 4));
+  };
+  const draw = () => {
+    frame = 0;
+    if (!next) {
+      tip.hidden = true;
+      forget();
+      return;
+    }
+    const { x, y, lines } = next;
+    box ??= root.getBoundingClientRect(); // before anything is written
+    if (lines.length !== shown.length || lines.some((line, i) => line !== shown[i])) {
       tip.replaceChildren(...lines.map((line) => {
         const row = document.createElement("div");
         row.textContent = line;
         return row;
       }));
-      if (!tip.isConnected) root.append(tip); // the graph may have cleared root since
-      tip.hidden = false;
-      const box = root.getBoundingClientRect();
-      const place = (pointer, size, room) => {
-        const after = pointer + 14;
-        const at = after + size > room - 4 ? pointer - size - 14 : after;
-        return Math.max(4, Math.min(at, room - size - 4));
-      };
-      tip.style.left = `${place(event.clientX - box.left, tip.offsetWidth, box.width)}px`;
-      tip.style.top = `${place(event.clientY - box.top, tip.offsetHeight, box.height)}px`;
-    },
+      shown = lines;
+      size = null;
+    }
+    if (!tip.isConnected) root.append(tip); // the graph may have cleared root since
+    tip.hidden = false;
+    size ??= { width: tip.offsetWidth, height: tip.offsetHeight };
+    tip.style.transform = `translate(${place(x - box.left, size.width, box.width)}px, ${place(y - box.top, size.height, box.height)}px)`;
+  };
+  const update = (wanted) => {
+    next = wanted;
+    frame ||= requestAnimationFrame(draw);
+  };
+  const hide = () => { if (next || !tip.hidden) update(null); };
+
+  const removeTouch = touchHover(root, hide);
+  addEventListener("scroll", forget, { capture: true, passive: true });
+  addEventListener("resize", forget);
+  return {
+    show(event, lines) { update({ x: event.clientX, y: event.clientY, lines: lines.map((line) => String(line ?? "")) }); },
     hide,
-    destroy() { removeTouch(); tip.remove(); },
+    destroy() {
+      cancelAnimationFrame(frame);
+      removeEventListener("scroll", forget, { capture: true });
+      removeEventListener("resize", forget);
+      removeTouch();
+      tip.remove();
+    },
   };
 }
 

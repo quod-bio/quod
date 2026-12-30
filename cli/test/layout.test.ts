@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
 import { loadCrate } from "../src/core/crate.js";
 import { validateCrate } from "../src/core/validate.js";
+import { follow, sidebar } from "./nav.js";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const cli = join(repo, "dist/cli/index.js");
@@ -226,7 +227,7 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
       };
       assert.deepEqual(await graphs(tab), ["g-synteny-dotplots", "g-shared-alleles", "g-absence-tests"]);
       await sound("#g-synteny-dotplots");
-      await tab.locator('.q-pager__tab[data-view="preprint"]').click();
+      await follow(tab, "#preprint");
       await sound("#hero");
       assert.deepEqual(await graphs(tab), ["hero"]);
       assert.deepEqual((await tab.locator("h2.q-pre__h").evaluateAll((nodes) => nodes.map(({ id }) => id))).slice(0, 3), ["s-results-synteny", "s-abstract", "s-introduction"]);
@@ -266,7 +267,7 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
       await context.close();
     }
     const { context, tab } = await open("focus-data/");
-    await tab.locator('.q-pager__tab[data-view="visualise"]').click();
+    await follow(tab, "#visualise");
     await tab.waitForFunction(() => document.documentElement.dataset.view === "visualise");
     await tab.goBack();
     await tab.waitForFunction(() => document.documentElement.dataset.view === "data");
@@ -293,6 +294,35 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
     assert.deepEqual(tops, [...tops].sort((a, b) => a - b));
     assert.deepEqual(problems, []);
     await context.close();
+  });
+
+  test("the sidebar follows the layout, and a Quod without a paper has no Publication group", async () => {
+    const cases = (["dark", "light"] as const).flatMap((colorScheme) => [{ width: 1280, height: 800 }, { width: 390, height: 844 }].map((viewport) => ({ colorScheme, viewport })));
+    for (const options of cases) {
+      const data = ["Figures", "Data tables", "Machine-readable files", "Citation", "Discuss with AI"];
+      const { context, tab, problems } = await open("focus-figures/", options);
+      assert.deepEqual(await sidebar(tab), { Publication: ["Abstract", "Introduction", "Results", "Data availability", "Footnotes"], Data: data });
+      const figures = tab.locator(".q-toc__item[href='#visualise']").locator("xpath=ancestor::li[1]/ul//a");
+      assert.deepEqual(await figures.evaluateAll((links) => links.map((link) => link.getAttribute("href"))), ["#g-counts", "#g-scores", "#g-both"], "every figure, those in the text first");
+      assert.equal(await tab.locator('.q-toc__fig[href="#g-counts"]').count(), 1, "a figure in the text is in Publication too");
+      await follow(tab, "#g-counts");
+      await tab.waitForFunction(() => document.documentElement.dataset.view === "preprint");
+      await follow(tab, "#g-both");
+      await tab.waitForFunction(() => document.documentElement.dataset.view === "visualise");
+      assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      assert.deepEqual(problems, []);
+      await context.close();
+
+      const other = await open("dataset/", options);
+      assert.deepEqual(await sidebar(other.tab), { Data: data });
+      for (const [href, expected] of [["#data", "data"], ["#g-scores", "visualise"], ["#t-genes", "data"], ["#visualise", "visualise"]] as const) {
+        await follow(other.tab, href);
+        await other.tab.waitForFunction((id) => document.documentElement.dataset.view === id, expected);
+        assert.equal(await other.tab.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, href);
+      }
+      assert.deepEqual(other.problems, []);
+      await other.context.close();
+    }
   });
 
   test("without JavaScript every figure is still named once and nothing is hidden", async () => {

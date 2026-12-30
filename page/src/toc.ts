@@ -1,5 +1,5 @@
-// The contents tree beside the page: the paper's sections and figures, then the figures, tables and
-// machine-readable files of the whole Quod. It is plain HTML; page.js adds folding and the scroll spy.
+// The navigation beside the page, in two groups: Publication, the paper's sections and the figures in its text,
+// and Data, everything else. It is plain HTML and links; page.js adds folding and the scroll spy.
 import { html, type Markup } from "./html.js";
 import { icon } from "./icons.js";
 
@@ -10,7 +10,9 @@ export type TocEntry =
 
 type TocNode = { entry: TocEntry; children: TocNode[] };
 
-export type Jump = { label: string; links: { label: string; href: string }[] };
+export type NavLink = { label: string; href: string };
+/** A part of the Data group and what it lists. `open`: unfolded from the start. */
+export type NavItem = NavLink & { links?: NavLink[]; open?: boolean };
 
 /** Sections nest by level; a figure belongs to the section it follows. */
 function tree(entries: TocEntry[]): TocNode[] {
@@ -27,34 +29,50 @@ function tree(entries: TocEntry[]): TocNode[] {
   return roots;
 }
 
+/** One link, with what is under it. Without JavaScript there is no fold button and nothing is folded. */
+function row(link: Markup, label: string, children: Markup[], open = true): Markup {
+  if (!children.length) return html`<li><div class="q-toc__row">${link}</div></li>`;
+  return html`<li><div class="q-toc__row">${link}<button type="button" class="q-toc__fold q-js" aria-expanded="${open ? "true" : "false"}" aria-label="Toggle ${label}">${icon("fold")}</button></div><ul>${children}</ul></li>`;
+}
+
 function branch({ entry, children }: TocNode, depth: number): Markup {
   const link = entry.kind === "figure"
     ? html`<a class="q-toc__fig" href="#${entry.id}">${entry.label}</a>`
     : html`<a class="q-toc__link" data-level="${depth}" href="#${entry.id}">${entry.label}</a>`;
-  if (!children.length) return html`<li><div class="q-toc__row">${link}</div></li>`;
-  return html`<li><div class="q-toc__row">${link}<button type="button" class="q-toc__fold q-js" aria-expanded="true" aria-label="Toggle ${entry.label}">${icon("fold")}</button></div><ul>${children.map((child) => branch(child, depth + 1))}</ul></li>`;
+  return row(link, entry.label, children.map((child) => branch(child, depth + 1)));
 }
 
-export function contentsAside(entries: TocEntry[], jumps: Jump[]): Markup {
+const itemLink = ({ label, href }: NavLink) => html`<a class="q-toc__item" href="${href}">${label}</a>`;
+
+/** The heading of a group is the link to its view. */
+const group = (id: string, label: string, href: string, content: (Markup | null)[]) => html`
+    <p class="q-toc__group" id="q-toc-${id}"><a href="${href}">${label}</a></p>
+    <div class="q-toc__part" role="group" aria-labelledby="q-toc-${id}">${content}</div>`;
+
+/** `entries`: the paper's. Without a paper there are none, and no Publication group. */
+export function contentsAside(paper: boolean, entries: TocEntry[], data: NavItem[]): Markup {
   // Each group is its own tree, so end matter and references never nest under the last main section.
-  const part = (group: TocGroup) => {
+  const part = (name: TocGroup) => {
     let current: TocGroup = "main";
     return tree(entries.filter((entry) => {
       if (entry.kind === "section") current = entry.group;
-      return current === group;
+      return current === name;
     })).map((node) => branch(node, 1));
   };
   const [main, end, references] = [part("main"), part("end"), part("references")];
-  const paper = entries.length > 0;
   return html`
 <aside class="q-toc" aria-label="Contents">
   <button type="button" class="q-toc__toggle" aria-expanded="false" aria-controls="q-toc"><span>Contents</span><span class="q-toc__now"></span>${icon("expand", 20)}</button>
   <nav class="q-toc__body" id="q-toc" aria-label="Contents">
     <span class="q-toc__line q-js" aria-hidden="true"></span>
-    ${main.length ? html`<ul class="q-toc__tree">${main}</ul>` : null}
-    ${end.length ? html`<details class="q-toc__more"><summary>${icon("fold")}<span>Supplementary information</span></summary><ul class="q-toc__tree">${end}</ul></details>` : null}
-    ${references.length ? html`<ul class="q-toc__tree">${references}</ul>` : null}
-    ${jumps.filter(({ links }) => links.length).map(({ label, links }) => html`<details class="q-toc__jump"${paper ? null : html` open`}><summary>${icon("fold")}<span>${label}</span></summary><ul>${links.map(({ label: text, href }) => html`<li><a href="${href}">${text}</a></li>`)}</ul></details>`)}
+    ${paper ? group("publication", "Publication", "#preprint", [
+      main.length ? html`<ul class="q-toc__tree">${main}</ul>` : null,
+      end.length ? html`<details class="q-toc__more"><summary>${icon("fold")}<span>Supplementary information</span></summary><ul class="q-toc__tree">${end}</ul></details>` : null,
+      references.length ? html`<ul class="q-toc__tree">${references}</ul>` : null,
+    ]) : null}
+    ${group("data", "Data", "#data", [
+      html`<ul class="q-toc__tree">${data.map((item) => row(itemLink(item), item.label, (item.links ?? []).map((link) => html`<li><div class="q-toc__row">${itemLink(link)}</div></li>`), item.open))}</ul>`,
+    ])}
     <a class="q-toc__top q-js" href="#top">${icon("sort")}Back to top</a>
   </nav>
 </aside>`;

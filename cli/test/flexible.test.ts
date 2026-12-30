@@ -162,7 +162,7 @@ describe("optional preprint.json and graphs/", () => {
     ok("check", dir);
     ok("build", dir);
     const html = read(dir, "dist/index.html");
-    assert.ok(html.includes('data-view="preprint"') && !html.includes('data-view="visualise"') && html.includes('class="q-col"'));
+    assert.ok(html.includes('id="preprint"') && !html.includes('id="visualise"') && html.includes('class="q-col"'));
   });
 
   test("a figure without a preprint checks and builds", () => {
@@ -174,7 +174,7 @@ describe("optional preprint.json and graphs/", () => {
     ok("check", dir);
     ok("build", dir);
     const html = read(dir, "dist/index.html");
-    assert.ok(!html.includes("undefined") && html.includes('data-view="visualise"') && !html.includes('data-view="preprint"'));
+    assert.ok(!html.includes("undefined") && html.includes('id="visualise"') && !html.includes('id="preprint"'));
     assert.ok(!html.includes('class="q-col"'), "summaries are for a page with no graphs");
   });
 
