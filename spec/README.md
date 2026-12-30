@@ -1,6 +1,6 @@
 # spec
 
-The Quod Standard v0.1: a profile of RO-Crate 1.1 (`ro-crate-metadata.json`) that references Frictionless table
+The Quod Standard v0.1: a profile of RO-Crate 1.3 (`ro-crate-metadata.json`) that references Frictionless table
 schemas for column types and units.
 
 - [`SPEC.md`](SPEC.md): the standard

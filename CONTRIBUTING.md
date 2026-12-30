@@ -74,7 +74,7 @@ and [`spec/CONTRIBUTING.md`](spec/CONTRIBUTING.md).
 
 - **Report bugs:** use the [Bug report template](.github/ISSUE_TEMPLATE/bug_report.yml) for issues
   in the CLI, viewer, MCP server, spec, or examples.
-- **Refine the standard:** propose FAIR, RO-Crate 1.1, or Frictionless Table Schema improvements
+- **Refine the standard:** propose FAIR, RO-Crate 1.3, or Frictionless Table Schema improvements
   via a Spec RFC.
 - **Add example Quods:** contribute real papers or datasets with explicit `CC-BY-4.0` or `CC0-1.0`
   licences and verified sources.

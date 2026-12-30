@@ -1,6 +1,6 @@
 {
   "@context": [
-    "https://w3id.org/ro/crate/1.1/context",
+    "https://w3id.org/ro/crate/1.3/context",
     {
       "quod": "https://quod.bio/ns/v0.1#"
     }
@@ -9,14 +9,9 @@
     {
       "@id": "ro-crate-metadata.json",
       "@type": "CreativeWork",
-      "conformsTo": [
-        {
-          "@id": "https://w3id.org/ro/crate/1.1"
-        },
-        {
-          "@id": "https://quod.bio/spec/v0.1"
-        }
-      ],
+      "conformsTo": {
+        "@id": "https://w3id.org/ro/crate/1.3"
+      },
       "about": {
         "@id": "./"
       }
@@ -24,6 +19,9 @@
     {
       "@id": "./",
       "@type": "Dataset",
+      "conformsTo": {
+        "@id": "https://quod.bio/spec/v0.1"
+      },
       "name": "Mapping the sequence determinants of constitutive activity in GPCRs",
       "description": "G protein-coupled receptors (GPCRs) signal not only in response to ligands but also in their absence. This basal, or constitutive, activity has distinct physiological consequences and is the only functional measurement available for orphan receptors. It is also hard to compare receptors because each is reported relative to its own baseline. Here, we measure basal activity on a single scale across the human GPCR family. Pairing a barcoded library of all human GPCRs with a transcriptional cAMP reporter, we scored 901 receptor constructs in a pooled experiment. Basal activity forms a continuous distribution, and many of the highest-scoring receptors have prior reports of ligand-independent activity, with orphans being strongly represented. We then exhaustively mutated one of them, GPR161, and measured its effects on protein abundance, surface expression, and cAMP signaling. Of the 528 positions, only 10 specifically alter signaling independent of expression. Constraints on basal signaling are dominated by receptor biogenesis, which requires multiphenotype scanning to resolve. Together, these datasets place basal activity on a common scale across the GPCR family and provide a template for dissecting it at residue resolution.",
       "datePublished": "2026-11-03",
@@ -840,6 +838,14 @@
         ],
         "files": []
       }
+    },
+    {
+      "@id": "https://quod.bio/spec/v0.1",
+      "@type": [
+        "CreativeWork",
+        "Profile"
+      ],
+      "name": "Quod Profile v0.1"
     }
   ]
 }

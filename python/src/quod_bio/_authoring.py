@@ -644,6 +644,7 @@ def init(
     root = {
         "@id": "./",
         "@type": "Dataset",
+        "conformsTo": {"@id": profile},
         "name": title,
         "description": description or "Replace this with a description of the work or dataset.",
         "datePublished": date.today().isoformat(),
@@ -661,19 +662,19 @@ def init(
         "hasPart": [{"@id": MANUSCRIPT}],
     }
     metadata = {
-        "@context": ["https://w3id.org/ro/crate/1.1/context", {"quod": "https://quod.bio/ns/v0.1#"}],
+        "@context": ["https://w3id.org/ro/crate/1.3/context", {"quod": "https://quod.bio/ns/v0.1#"}],
         "@graph": [
             {
                 "@id": METADATA,
                 "@type": "CreativeWork",
-                "conformsTo": [{"@id": "https://w3id.org/ro/crate/1.1"}, {"@id": profile}],
+                "conformsTo": {"@id": "https://w3id.org/ro/crate/1.3"},
                 "about": {"@id": "./"},
             },
             root,
             {"@id": "https://quod.bio", "@type": "Organization", "name": "Quod"},
             *people,
             {"@id": license, "@type": "CreativeWork", "name": _LICENSE_NAMES[license]},
-            {"@id": profile, "@type": "CreativeWork", "name": "Quod Profile v0.1"},
+            {"@id": profile, "@type": ["CreativeWork", "Profile"], "name": "Quod Profile v0.1"},
             {
                 "@id": MANUSCRIPT,
                 "@type": ["File", "MediaObject"],

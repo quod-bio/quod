@@ -188,7 +188,17 @@ test("the schemas reject broken input", () => {
   broken("./", (e) => (e["quod:headlineFinding"] = "x".repeat(261)));
   broken("./", (e) => (e.license = { "@id": "https://creativecommons.org/licenses/by-nc/4.0/" }));
   broken("./", (e) => (e["quod:invented"] = 1));
-  broken("ro-crate-metadata.json", (e) => e.conformsTo.pop());
+  broken("ro-crate-metadata.json", (e) => (e.conformsTo = { "@id": "https://w3id.org/ro/crate/1.1" }));
+  broken("ro-crate-metadata.json", (e) => (e.conformsTo = [e.conformsTo]));
+  broken("./", (e) => delete e.conformsTo);
+  broken("./", (e) => (e.conformsTo = [{ "@id": "https://example.org/profile" }]));
+  broken("https://quod.bio/spec/v0.1", (e) => (e["@type"] = "CreativeWork"));
+  broken("https://quod.bio/spec/v0.1", (e) => delete e.name);
+  // The root may name other profiles beside the Quod one.
+  const profiles = structuredClone(crate);
+  const dataset = profiles["@graph"].find((e: any) => e["@id"] === "./");
+  dataset.conformsTo = [dataset.conformsTo, { "@id": "https://example.org/profile" }];
+  assert.ok(crateSchema(profiles), ajv.errorsText(crateSchema.errors));
   broken("data/d_statistics.csv", (e) => delete e.conformsTo);
   broken("data/d_statistics.csv", (e) => delete e["quod:sources"][0].path);
   broken("data/d_statistics.csv", (e) => (e["quod:sources"][0].sheet = "S1"));

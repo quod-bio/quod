@@ -27,6 +27,7 @@ HERE = Path(__file__).parent
 CC_BY = "https://creativecommons.org/licenses/by/4.0/"
 PARQUET = "application/vnd.apache.parquet"
 UTC = timezone.utc
+PROFILE = "https://quod.bio/spec/v0.1"
 cases = []
 
 
@@ -61,6 +62,11 @@ class Quod:
         self.dir = HERE / folder / name
         self.entities, self.parts, self.full_data, self.rows = [], [], [], {}
         self.name, self.about, self.layout = name, about, None
+        # What says which standard the crate follows; a case breaks one of these.
+        self.context = "https://w3id.org/ro/crate/1.3/context"
+        self.descriptor_conforms = {"@id": "https://w3id.org/ro/crate/1.3"}
+        self.root_conforms = {"@id": PROFILE}
+        self.profile = {"@id": PROFILE, "@type": ["CreativeWork", "Profile"], "name": "Quod Profile v0.1"}
         self.case = {"path": f"{folder}/{name}", "about": about, "ok": folder == "valid", **expect}
 
     def write(self, path, content, base=None):
@@ -143,7 +149,9 @@ class Quod:
 
     def save(self):
         root = {
-            "@id": "./", "@type": "Dataset", "name": f"Conformance: {self.name}", "description": self.about,
+            "@id": "./", "@type": "Dataset",
+            **({"conformsTo": self.root_conforms} if self.root_conforms else {}),
+            "name": f"Conformance: {self.name}", "description": self.about,
             "datePublished": "2026-01-01", "license": {"@id": CC_BY}, "author": [{"@id": "#author"}],
             "publisher": {"@id": "https://quod.bio"}, "quod:slug": self.name,
             "quod:headlineFinding": "Synthetic data that tests one part of the standard.",
@@ -154,15 +162,16 @@ class Quod:
             "hasPart": [{"@id": part} for part in self.parts],
         }
         self.write("ro-crate-metadata.json", dump({
-            "@context": ["https://w3id.org/ro/crate/1.1/context", {"quod": "https://quod.bio/ns/v0.1#"}],
+            "@context": [self.context, {"quod": "https://quod.bio/ns/v0.1#"}],
             "@graph": [
                 {
                     "@id": "ro-crate-metadata.json", "@type": "CreativeWork", "about": {"@id": "./"},
-                    "conformsTo": [{"@id": "https://w3id.org/ro/crate/1.1"}, {"@id": "https://quod.bio/spec/v0.1"}],
+                    "conformsTo": self.descriptor_conforms,
                 },
                 root,
                 {"@id": "#author", "@type": "Person", "name": "Test Author"},
                 {"@id": "https://quod.bio", "@type": "Organization", "name": "Quod"},
+                *([self.profile] if self.profile else []),
                 *self.entities,
             ],
         }))
@@ -420,6 +429,35 @@ with_layout(invalid("layout-sections-same", "One section by its slug and by its 
 with_layout(invalid("layout-sections-empty", "An empty section name.", (META, "layout-name")), {"sections": ["results", ""]})
 with_layout(invalid("layout-no-paper", "An order of sections without a paper.", (META, "layout-no-paper")), {"sections": ["results"]}, text=None)
 with_layout(invalid("layout-property", "A colour: the layout has no styling.", (META, "layout-property")), {"accentColor": "#ff0000"})
+
+
+def versioned(name, about, *errors, **changes):
+    result = invalid(name, about, *errors)
+    result.csv("genes", "gene,count,score\na,1,0.5\n", GENES)
+    for key, value in changes.items():
+        setattr(result, key, value)
+    result.save()
+
+
+OLD_CONTEXT = "https://w3id.org/ro/crate/1.1/context"
+OLD_CONFORMS = [{"@id": "https://w3id.org/ro/crate/1.1"}, {"@id": PROFILE}]
+
+versioned("ro-crate-1-1", "A whole RO-Crate 1.1 crate, which is no longer accepted.",
+          (META, "context"), (META, "descriptor-conforms"), (META, "root-conforms"), (META, "profile-type"),
+          context=OLD_CONTEXT, descriptor_conforms=OLD_CONFORMS, root_conforms=None,
+          profile={"@id": PROFILE, "@type": "CreativeWork", "name": "Quod Profile v0.1"})
+versioned("context-1-1", "The RO-Crate 1.1 context.", (META, "context"), context=OLD_CONTEXT)
+versioned("context-1-2", "The RO-Crate 1.2 context.", (META, "context"), context="https://w3id.org/ro/crate/1.2/context")
+versioned("descriptor-1-1", "A descriptor that says it follows RO-Crate 1.1.", (META, "descriptor-version"),
+          descriptor_conforms={"@id": "https://w3id.org/ro/crate/1.1"})
+versioned("profile-in-descriptor", "The Quod profile on the descriptor, not on the root dataset.",
+          (META, "descriptor-conforms"), (META, "root-conforms"), descriptor_conforms=OLD_CONFORMS, root_conforms=None)
+versioned("root-conforms-missing", "A root dataset that names no profile.", (META, "root-conforms"), root_conforms=None)
+versioned("root-conforms-wrong", "A root dataset that names RO-Crate where the Quod profile belongs.", (META, "root-conforms-value"),
+          (META, "unknown-profile"), root_conforms={"@id": "https://w3id.org/ro/crate/1.3"})
+versioned("profile-entity-missing", "A profile that has no entity of its own.", (META, "profile-entity"), profile=None)
+versioned("profile-entity-type", "A profile entity that is not typed as a Profile.", (META, "profile-type"),
+          profile={"@id": PROFILE, "@type": ["CreativeWork"], "name": "Quod Profile v0.1"})
 
 
 if __name__ == "__main__":

@@ -50,6 +50,14 @@ const WORDING: Record<string, RegExp> = {
   "layout-name": /quod:layout\/sections\/1: must NOT have fewer than 1 characters/,
   "layout-no-paper": /quod:layout sections must be empty or left out/,
   "layout-property": /quod:layout: must NOT have additional properties "accentColor"/,
+  context: /\/@context\/0: must be equal to constant "https:\/\/w3id\.org\/ro\/crate\/1\.3\/context"/,
+  "descriptor-version": /"ro-crate-metadata\.json" \/conformsTo\/@id: must be equal to constant "https:\/\/w3id\.org\/ro\/crate\/1\.3"/,
+  "descriptor-conforms": /"ro-crate-metadata\.json" \/conformsTo: must be object/,
+  "root-conforms": /entity "\.\/": must have required property 'conformsTo'/,
+  "root-conforms-value": /entity "\.\/" \/conformsTo\/@id: must be equal to constant "https:\/\/quod\.bio\/spec\/v0\.1"/,
+  "unknown-profile": /\.\/ conformsTo refers to ".*", which has no entity/,
+  "profile-entity": /\/@graph: must contain .*"https:\/\/quod\.bio\/spec\/v0\.1"/,
+  "profile-type": /"https:\/\/quod\.bio\/spec\/v0\.1" \/@type: must (be array|contain .*"Profile")/,
   "large-graph-table": /above 26214400 bytes \(25 MiB\)/,
 };
 

@@ -12,7 +12,7 @@ examples (`examples/`).
 
 We make a **no-lock-in commitment**:
 
-- The Quod Standard composes existing open-science specifications—[RO-Crate 1.1](https://w3id.org/ro/crate/1.1),
+- The Quod Standard composes existing open-science specifications—[RO-Crate 1.3](https://w3id.org/ro/crate/1.3),
   [Frictionless Table Schema](https://datapackage.org/standard/table-schema/), and
   [Croissant](https://mlcommons.org/working-groups/data/croissant/)—rather than inventing a closed
   format.

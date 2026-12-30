@@ -51,6 +51,11 @@ language. `cli/test/conformance.test.ts` runs them against the `quod-bio` CLI.
 | `layout-name` | `figures`, `sections` or `heroFigure` has an empty name |
 | `layout-no-paper` | `sections` is not empty in a Quod without paper text |
 | `layout-property` | `quod:layout` has any other property |
+| `context` | `@context` is not that of RO-Crate 1.3 |
+| `descriptor-version`, `descriptor-conforms` | The descriptor's `conformsTo` names another RO-Crate version, or is not that one reference |
+| `root-conforms`, `root-conforms-value` | The root dataset's `conformsTo` is missing, or does not name the Quod profile |
+| `unknown-profile` | A profile the root dataset names has no entity |
+| `profile-entity`, `profile-type` | The Quod profile's entity is missing, or is not a `CreativeWork` and `Profile` |
 | `large-graph-table` | Warning: a graph reads a Parquet table of more than 25 MiB |
 
 ## Changing the suite

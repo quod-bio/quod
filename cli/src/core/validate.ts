@@ -23,6 +23,7 @@ export interface Report {
 }
 
 const MAX_ISSUES_PER_FILE = 25;
+const PROFILE = "https://quod.bio/spec/v0.1";
 /** The largest Parquet table a page should have to read for a graph: 25 MiB. */
 export const MAX_GRAPH_PARQUET_BYTES = 26_214_400;
 
@@ -46,7 +47,9 @@ function schemaIssues(file: string, data: any, errors: ErrorObject[]): Issue[] {
       if (e.keyword === "const") detail = ` ${JSON.stringify(e.params.allowedValue)}`;
       if (e.keyword === "enum") detail = ` ${JSON.stringify(e.params.allowedValues)}`;
       if (e.keyword === "contains") {
-        const wanted = (e.parentSchema as any)?.contains ?? (e.schema as any);
+        // Ajv does not return the schema unless verbose, so follow its path.
+        const at = e.schemaPath.split("/").slice(1, -1).reduce((schema: any, key) => schema?.[decodeURIComponent(key)], crateSchema as any);
+        const wanted = at?.contains;
         detail = ` ${JSON.stringify(wanted?.properties?.["@id"]?.const ?? wanted?.const ?? wanted ?? "")}`;
         // The one `contains` on hasPart asks for content, which a pattern says badly.
         if (e.instancePath.endsWith("/hasPart")) detail = ": manuscript.md, preprint.json, a data/ file or a graphs/ module";
@@ -115,7 +118,10 @@ export function validateCrate(loaded: LoadedCrate, { draft = false } = {}): Repo
   for (const e of all) {
     const id = String(e["@id"]);
     if (id !== META) for (const target of refIds(e.hasPart)) if (id !== "./") resolveRef(id, "hasPart", target, true);
-    if (id !== META) for (const target of refIds(e.conformsTo)) resolveRef(id, "conformsTo", target, true);
+    // The root's profiles are web addresses, not files; the schema already asks for the Quod profile's entity.
+    if (id !== META) {
+      for (const target of refIds(e.conformsTo)) if (id !== "./" || target !== PROFILE) resolveRef(id, "conformsTo", target, id !== "./");
+    }
     if (/^(data|graphs)\//.test(id) && !parts.has(id) && !onDisk.has(id)) fail(id, "has an entity but the file is missing");
     const file = onDisk.get(id);
     if (file && id.startsWith("data/") && e.sha256 !== undefined && e.sha256 !== file.sha256) {
