@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { request } from "node:http";
+import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -133,6 +133,112 @@ test("login times out and validates its flags", { timeout: 60_000 }, async () =>
   assert.match(run("--timeout", "soon").stderr, /invalid --timeout/);
   assert.match(run("--auth-url", "http://evil.example/auth").stderr, /https/);
   assert.match(run("--auth-url", "file:///etc/passwd").stderr, /https/);
+});
+
+/** A server whose exchange endpoint accepts only "quod_login_good". */
+async function mockHost() {
+  const seen: { method?: string; url?: string; type?: string; body: { code: string; state: string } }[] = [];
+  const server = createServer(async (incoming, response) => {
+    let text = "";
+    for await (const chunk of incoming) text += chunk;
+    const body = JSON.parse(text);
+    seen.push({ method: incoming.method, url: incoming.url, type: incoming.headers["content-type"], body });
+    const good = body.code === "quod_login_good";
+    response.writeHead(good ? 200 : 401, { "content-type": "application/json", connection: "close" });
+    response.end(JSON.stringify(good
+      ? { access_token: "access-paste", refresh_token: "refresh-paste", expires_at: 2_000_000_000, handle: "paste-user", email: "p@example.test" }
+      : { error: `bad code ${body.code}` }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  after(() => void server.close());
+  return { host: `http://127.0.0.1:${(server.address() as { port: number }).port}`, server, seen };
+}
+
+/** Runs `login --paste`, writing `input` to its stdin once the prompt is up. */
+async function paste(config: string, host: string, input: string, end = true) {
+  const child = spawn(process.execPath, [cli, "login", "--paste", "--no-browser", "--host", host], { env: env(config) });
+  children.push(child);
+  let stdout = "";
+  let stderr = "";
+  let sent = false;
+  child.stdout.on("data", (chunk) => (stdout += chunk));
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+    if (sent || !stderr.includes("Paste the one-time code")) return;
+    sent = true;
+    child.stdin.write(input);
+    if (end) child.stdin.end();
+  });
+  const status = await new Promise<number | null>((done) => child.once("close", done));
+  return { status, stdout, stderr };
+}
+
+test("login --paste exchanges a pasted code and stores the login", { timeout: 60_000 }, async () => {
+  const { host, seen } = await mockHost();
+  const config = join(temp, "paste");
+  // Stdin stays open, as a terminal does after one line.
+  const result = await paste(config, host, "  quod_login_good \n", false);
+  assert.equal(result.status, 0, result.stderr);
+  const url = new URL(/^ {2}(http\S+)$/m.exec(result.stdout)![1]!);
+  assert.equal(url.origin + url.pathname, `${host}/auth`);
+  assert.deepEqual([...url.searchParams.keys()], ["cli_paste", "state"]);
+  assert.equal(url.searchParams.get("cli_paste"), "1");
+  const state = url.searchParams.get("state")!;
+  assert.match(state, /^[0-9a-f]{48}$/);
+  assert.ok(result.stderr.includes(`Paste the one-time code from ${host}/auth: `));
+  assert.deepEqual(seen, [{
+    method: "POST", url: "/api/auth/cli-exchange", type: "application/json", body: { code: "quod_login_good", state },
+  }]);
+  assert.match(result.stdout, /^Signed in as @paste-user$/m);
+  assert.doesNotMatch(result.stdout + result.stderr, /quod_login_|access-paste|refresh-paste/);
+  assert.deepEqual(stored(config), {
+    handle: "paste-user", access_token: "access-paste", refresh_token: "refresh-paste", expires_at: 2_000_000_000,
+  });
+});
+
+test("login --paste keeps the earlier login when it fails", { timeout: 60_000 }, async () => {
+  const { host, server } = await mockHost();
+  const config = join(temp, "paste-fail");
+  assert.equal((await paste(config, host, "quod_login_good")).status, 0); // no newline before end of input
+  const before = readFileSync(join(config, "credentials.json"), "utf8");
+  const failure = async (input: string, message: RegExp) => {
+    const result = await paste(config, host, input);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+    assert.doesNotMatch(result.stdout + result.stderr, /quod_login_/);
+    assert.equal(readFileSync(join(config, "credentials.json"), "utf8"), before);
+  };
+  await failure("quod_login_replayed\n", /code was not accepted \(HTTP 401\).*expired or already used/);
+  await failure("\n", /no code was entered/);
+  await failure("", /no code was entered/);
+  await new Promise((done) => server.close(done));
+  await failure("quod_login_good\n", /could not reach/);
+});
+
+test("login points to --paste, also when 127.0.0.1 cannot be bound", { timeout: 60_000 }, async () => {
+  const config = join(temp, "tip");
+  const normal = await startLogin(config, "--timeout", "1");
+  assert.equal(await normal.exit, 1);
+  assert.match(normal.output(), /run quod-bio login --paste/);
+
+  const refuse = `import { Server } from "node:net";
+Server.prototype.listen = function () {
+  process.nextTick(() => this.emit("error", new Error("listen EPERM")));
+  return this;
+};`;
+  const blocked = spawnSync(
+    process.execPath,
+    ["--import", `data:text/javascript,${encodeURIComponent(refuse)}`, cli, "login", "--no-browser"],
+    { env: env(config), encoding: "utf8" },
+  );
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stderr, /could not listen on 127\.0\.0\.1: listen EPERM[\s\S]*quod-bio login --paste/);
+
+  const both = spawnSync(
+    process.execPath, [cli, "login", "--paste", "--host", "https://quod.bio", "--auth-url", AUTH],
+    { env: env(config), encoding: "utf8" },
+  );
+  assert.match(both.stderr, /either --host or --auth-url/);
 });
 
 test("a symbolic link in place of the config folder is refused", () => {
