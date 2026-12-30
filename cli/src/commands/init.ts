@@ -133,17 +133,18 @@ function template({ slug, title, doi, date }: { slug: string; title: string; doi
   const abstract = "Replace this with the abstract, verbatim from your preprint.";
   const parts = ["preprint.json", "PROMPT.md", "data/example.csv", "data/example.schema.json", "graphs/overview.js"];
   const crate = {
-    "@context": ["https://w3id.org/ro/crate/1.1/context", { quod: "https://quod.bio/ns/v0.1#" }],
+    "@context": ["https://w3id.org/ro/crate/1.3/context", { quod: "https://quod.bio/ns/v0.1#" }],
     "@graph": [
       {
         "@id": "ro-crate-metadata.json",
         "@type": "CreativeWork",
-        conformsTo: [{ "@id": "https://w3id.org/ro/crate/1.1" }, { "@id": "https://quod.bio/spec/v0.1" }],
+        conformsTo: { "@id": "https://w3id.org/ro/crate/1.3" },
         about: { "@id": "./" },
       },
       {
         "@id": "./",
         "@type": "Dataset",
+        conformsTo: { "@id": "https://quod.bio/spec/v0.1" },
         name: title,
         description: abstract,
         datePublished: date,
@@ -161,7 +162,7 @@ function template({ slug, title, doi, date }: { slug: string; title: string; doi
       { "@id": "#author", "@type": "Person", name: "Author Name" },
       { "@id": preprintId, "@type": "ScholarlyArticle", name: title, license },
       { "@id": license["@id"], "@type": "CreativeWork", name: "CC BY 4.0" },
-      { "@id": "https://quod.bio/spec/v0.1", "@type": "CreativeWork", name: "Quod Profile v0.1" },
+      { "@id": "https://quod.bio/spec/v0.1", "@type": ["CreativeWork", "Profile"], name: "Quod Profile v0.1" },
       { "@id": "preprint.json", "@type": "File", name: "Preprint text and metadata", encodingFormat: "application/json" },
       { "@id": "PROMPT.md", "@type": "File", name: "AI assistant starter prompt", encodingFormat: "text/markdown" },
       {

@@ -520,6 +520,125 @@
           "rule": "layout-property"
         }
       ]
+    },
+    {
+      "path": "invalid/ro-crate-1-1",
+      "about": "A whole RO-Crate 1.1 crate, which is no longer accepted.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "context"
+        },
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "descriptor-conforms"
+        },
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "root-conforms"
+        },
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "profile-type"
+        }
+      ]
+    },
+    {
+      "path": "invalid/context-1-1",
+      "about": "The RO-Crate 1.1 context.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "context"
+        }
+      ]
+    },
+    {
+      "path": "invalid/context-1-2",
+      "about": "The RO-Crate 1.2 context.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "context"
+        }
+      ]
+    },
+    {
+      "path": "invalid/descriptor-1-1",
+      "about": "A descriptor that says it follows RO-Crate 1.1.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "descriptor-version"
+        }
+      ]
+    },
+    {
+      "path": "invalid/profile-in-descriptor",
+      "about": "The Quod profile on the descriptor, not on the root dataset.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "descriptor-conforms"
+        },
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "root-conforms"
+        }
+      ]
+    },
+    {
+      "path": "invalid/root-conforms-missing",
+      "about": "A root dataset that names no profile.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "root-conforms"
+        }
+      ]
+    },
+    {
+      "path": "invalid/root-conforms-wrong",
+      "about": "A root dataset that names RO-Crate where the Quod profile belongs.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "root-conforms-value"
+        },
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "unknown-profile"
+        }
+      ]
+    },
+    {
+      "path": "invalid/profile-entity-missing",
+      "about": "A profile that has no entity of its own.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "profile-entity"
+        }
+      ]
+    },
+    {
+      "path": "invalid/profile-entity-type",
+      "about": "A profile entity that is not typed as a Profile.",
+      "ok": false,
+      "errors": [
+        {
+          "file": "ro-crate-metadata.json",
+          "rule": "profile-type"
+        }
+      ]
     }
   ]
 }

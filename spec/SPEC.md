@@ -1,7 +1,7 @@
 # Quod Standard v0.1
 
 A Quod is one paper, or one dataset, as a folder: a **Quod Profile of
-[RO-Crate 1.1](https://w3id.org/ro/crate/1.1)** (`ro-crate-metadata.json`) with
+[RO-Crate 1.3](https://w3id.org/ro/crate/1.3)** (`ro-crate-metadata.json`) with
 [Frictionless Table Schemas](https://datapackage.org/standard/table-schema/) for column types and units.
 Profile URI: `https://quod.bio/spec/v0.1`. Licence of this document: CC-BY-4.0.
 
@@ -42,19 +42,33 @@ its data and figures, a paper's text alone, a figure with its data, or a dataset
 ## 2. `ro-crate-metadata.json`
 
 ```json
-"@context": ["https://w3id.org/ro/crate/1.1/context", { "quod": "https://quod.bio/ns/v0.1#" }]
+"@context": ["https://w3id.org/ro/crate/1.3/context", { "quod": "https://quod.bio/ns/v0.1#" }]
 ```
+
+v0.1 is strictly RO-Crate 1.3 LTS: a validator MUST reject a crate with the context or `conformsTo` of RO-Crate 1.1,
+1.2 or any other version.
 
 `@graph` holds flat entities with unique `@id`s. The structured values of `quod:fullData`, `quod:sources`,
 `quod:inputs` and `quod:layout` are the one exception: they stay inline.
 
 **Metadata descriptor:** `@id: "ro-crate-metadata.json"`, `@type: "CreativeWork"`, `about: {"@id": "./"}`,
-`conformsTo: [{"@id": "https://w3id.org/ro/crate/1.1"}, {"@id": "https://quod.bio/spec/v0.1"}]`.
+`conformsTo: {"@id": "https://w3id.org/ro/crate/1.3"}`: that one reference, not an array. The Quod profile does not
+go here.
+
+**Profile entity:** as for any [RO-Crate profile](https://w3id.org/ro/crate/1.3), the profile the root dataset
+conforms to has its own entity in `@graph`:
+
+```json
+{ "@id": "https://quod.bio/spec/v0.1", "@type": ["CreativeWork", "Profile"], "name": "Quod Profile v0.1" }
+```
+
+`Profile` is a term of the RO-Crate 1.3 context. `@type` MUST include both values, and `name` MUST NOT be empty.
 
 **Root dataset** (`@id: "./"`, `@type: "Dataset"`), all required unless marked:
 
 | Property | Value |
 | --- | --- |
+| `conformsTo` | `{"@id": "https://quod.bio/spec/v0.1"}`, the canonical form. A crate that also follows other profiles gives an array that contains it, with an entity for each |
 | `name` | The paper's title, verbatim (of the latest preprint version); without a paper, the title of the dataset |
 | `description` | Plain text, normally the abstract or a description of the dataset |
 | `datePublished` | `YYYY-MM-DD` of the latest preprint version, or of the dataset |
@@ -102,8 +116,8 @@ key MUST be in `tables`, each list non-empty and without repeats, and each colum
 does not name comes with every column. Graphs of wide tables SHOULD use it: a Parquet reader then fetches and
 decodes only those columns.
 
-**Conformance** is the JSON Schema plus these checks: `@id`s are unique; every `hasPart` and `conformsTo`
-reference resolves to an entity and a file; `manuscript.md` or `preprint.json`, if present, and every file in `data/` and `graphs/` are in `hasPart`; table names match file names and no two tables, local or external, share one; graph inputs name local tables,
+**Conformance** is the JSON Schema plus these checks: `@id`s are unique; every `hasPart` reference and
+table `conformsTo` resolves to an entity and a file; every profile the root dataset names has an entity; `manuscript.md` or `preprint.json`, if present, and every file in `data/` and `graphs/` are in `hasPart`; table names match file names and no two tables, local or external, share one; graph inputs name local tables,
 their columns and file keys; `quod:layout` names sections and graphs that exist; each module's `meta` matches its entity; tables validate against their schemas; twins and
 hashes match. Checking MUST NOT need the network: whether an external table is still at its `url`, unchanged, is a
 separate check that a validator MAY offer (`quod-bio check --verify-remote`). [`conformance/`](conformance/) holds

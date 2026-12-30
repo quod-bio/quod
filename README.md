@@ -14,7 +14,7 @@ It is built on existing FAIR standards, with zero lock-in.
 [Discord](https://discord.gg/mCPzFCGhs) · [Bluesky](https://bsky.app/profile/quod-bio.bsky.social) ·
 [Spec](spec/SPEC.md)
 
-- [x] [Open FAIR standard](spec/SPEC.md): `RO-Crate 1.1`, `Frictionless` and `Croissant`.
+- [x] [Open FAIR standard](spec/SPEC.md): `RO-Crate 1.3`, `Frictionless` and `Croissant`.
 - [x] [Typed data tables](spec/SPEC.md#21-parquet-tables): `CSV`, `Parquet` and schema-validated pointers to
   [external tables](spec/SPEC.md#22-external-tables).
 - [x] [Sandboxed interactive figures](spec/SPEC.md#41-sandbox-and-host): `SVG` and `WebGL` under
@@ -214,7 +214,7 @@ A Quod is a plain folder. You can read it, diff it and host it without any Quod 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/quod-architecture-dark.svg">
-    <img alt="How Quod works: a Quod folder of manuscript, tables, schemas, graphs and ro-crate-metadata.json, built on RO-Crate 1.1, Frictionless Table Schema, Croissant and KaTeX, and used by the static viewer, the Python SDK, the MCP server and llms.txt, and hosting on quod.bio or GitHub Pages." src="docs/quod-architecture-light.svg">
+    <img alt="How Quod works: a Quod folder of manuscript, tables, schemas, graphs and ro-crate-metadata.json, built on RO-Crate 1.3, Frictionless Table Schema, Croissant and KaTeX, and used by the static viewer, the Python SDK, the MCP server and llms.txt, and hosting on quod.bio or GitHub Pages." src="docs/quod-architecture-light.svg">
   </picture>
 </p>
 
@@ -222,7 +222,7 @@ A Quod is a plain folder. You can read it, diff it and host it without any Quod 
 
 Where none does, the [standard](spec/SPEC.md) adds a small profile of its own, openly licensed under CC BY 4.0.
 
-- **[RO-Crate 1.1](https://w3id.org/ro/crate/1.1):** `ro-crate-metadata.json` records authors, licence,
+- **[RO-Crate 1.3](https://w3id.org/ro/crate/1.3):** `ro-crate-metadata.json` records authors, licence,
   files and provenance.
 - **[Frictionless Table Schema](https://datapackage.org/standard/table-schema/):** each table in `data/` has
   column types, units and descriptions.

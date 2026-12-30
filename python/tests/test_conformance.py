@@ -10,6 +10,8 @@ import pytest
 
 import quod_bio
 from conftest import CONFORMANCE
+from quod_bio._errors import QuodError
+from quod_bio._schema import check_metadata
 
 CASES = [c for c in json.loads((CONFORMANCE / "cases.json").read_text(encoding="utf-8"))["cases"] if c["ok"]]
 IDS = [c["path"].split("/")[1] for c in CASES]
@@ -17,6 +19,28 @@ IDS = [c["path"].split("/")[1] for c in CASES]
 
 def expected_rows(case: dict) -> dict:
     return json.loads((CONFORMANCE / "expected" / case["path"].split("/")[1] / "rows.json").read_text(encoding="utf-8"))
+
+
+# The rules about which standard a crate follows are all in the JSON Schema, so this package checks them too.
+VERSION_RULES = {"context", "descriptor-version", "descriptor-conforms", "root-conforms", "root-conforms-value", "profile-entity", "profile-type"}
+ALL_CASES = json.loads((CONFORMANCE / "cases.json").read_text(encoding="utf-8"))["cases"]
+VERSION_CASES = [c["path"] for c in ALL_CASES if not c["ok"] and {e["rule"] for e in c["errors"]} & VERSION_RULES]
+
+
+@pytest.mark.parametrize("path", VERSION_CASES)
+def test_the_wrong_standard_is_refused(path):
+    metadata = json.loads((CONFORMANCE / path / "ro-crate-metadata.json").read_text(encoding="utf-8"))
+    with pytest.raises(QuodError, match="would not be valid"):
+        check_metadata(metadata)
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_valid_crates_pass_the_bundled_schema(case):
+    check_metadata(json.loads((CONFORMANCE / case["path"] / "ro-crate-metadata.json").read_text(encoding="utf-8")))
+
+
+def test_every_version_case_is_covered():
+    assert len(VERSION_CASES) == 9
 
 
 def test_every_valid_case_is_covered():

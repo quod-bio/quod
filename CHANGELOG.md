@@ -9,7 +9,7 @@ All notable changes to this project are recorded here. The format is based on
 
 ### Added
 
-- **Standard (v0.1):** an [RO-Crate profile with Frictionless table schemas](spec/SPEC.md) for a paper,
+- **Standard (v0.1):** an [RO-Crate 1.3 profile with Frictionless table schemas](spec/SPEC.md) for a paper,
   its data and its graphs, with the paper's text in `manuscript.md` or `preprint.json`.
 - **Tables:** CSV and Parquet, each with a table schema, and external tables that are described in the
   Quod and hosted elsewhere.
@@ -27,6 +27,10 @@ All notable changes to this project are recorded here. The format is based on
 - **Examples:** two real papers as Quods, in [`examples/`](examples/README.md).
 
 ### Changed
+
+- **RO-Crate 1.3 only:** the standard moves from RO-Crate 1.1 to 1.3 LTS. `@context` is that of 1.3, the
+  descriptor's `conformsTo` is `https://w3id.org/ro/crate/1.3`, and the root dataset's `conformsTo` names the Quod
+  profile, which has a `["CreativeWork", "Profile"]` entity. `check` and `quod_bio` reject 1.1 and 1.2 crates.
 
 - **Viewer design:** Quod Design System 1.0. Archivo replaces Schibsted Grotesk, corners are square with `+` marks on
   figures, and every colour, size and time comes from one token file. Quod draws its own controls, tooltips and

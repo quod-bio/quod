@@ -9,7 +9,7 @@ The normative rules are [`spec/SPEC.md`](../spec/SPEC.md) and [`spec/schema/`](.
 Every paper repository uses a lowercase hyphenated `<slug>` (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) and produces:
 
 ```
-ro-crate-metadata.json      # Quod RO-Crate 1.1 descriptor (provenance, licence, tables, graphs)
+ro-crate-metadata.json      # Quod RO-Crate 1.3 descriptor (provenance, licence, tables, graphs)
 preprint.json               # Verbatim author text & bibliographic metadata (schema: quod-preprint/1)
 README.md                   # Human summary: contents, headline finding, provenance, curation notes
 PROMPT.md                   # AI-assistant starter prompt with 3 concrete, data-grounded tasks
@@ -73,14 +73,15 @@ Run both checks before curating anything. If either fails, **stop and report a b
 
 ---
 
-## 4. `ro-crate-metadata.json` (Quod RO-Crate 1.1 Profile)
+## 4. `ro-crate-metadata.json` (Quod RO-Crate 1.3 Profile)
 
 Copy the shape of [`examples/culex-pipiens-pangenome`](../examples/culex-pipiens-pangenome/ro-crate-metadata.json); `npm test` validates every example against the schema.
 ```json
-"@context": ["https://w3id.org/ro/crate/1.1/context", { "quod": "https://quod.bio/ns/v0.1#" }]
+"@context": ["https://w3id.org/ro/crate/1.3/context", { "quod": "https://quod.bio/ns/v0.1#" }]
 ```
-1. **Descriptor** (`@id: "ro-crate-metadata.json"`, `@type: "CreativeWork"`, `about: { "@id": "./" }`, `conformsTo`: both `https://w3id.org/ro/crate/1.1` and `https://quod.bio/spec/v0.1`).
+1. **Descriptor** (`@id: "ro-crate-metadata.json"`, `@type: "CreativeWork"`, `about: { "@id": "./" }`, `conformsTo: { "@id": "https://w3id.org/ro/crate/1.3" }`).
 2. **Root Dataset** (`./`):
+   - `conformsTo: { "@id": "https://quod.bio/spec/v0.1" }`, with its entity in `@graph`: `{ "@id": "https://quod.bio/spec/v0.1", "@type": ["CreativeWork", "Profile"], "name": "Quod Profile v0.1" }`.
    - `name` (verbatim latest title), `description`, `datePublished`, `license` (CC BY 4.0 or CC0 URI), `author` (`Person` list in paper order), `publisher` (`https://quod.bio`, `Organization`, `Quod`).
    - `isBasedOn`: the `ScholarlyArticle` (DOI + licence) and pinned source `Dataset`s (URL/DOI + licence).
    - `quod:slug`; `quod:headlineFinding` (**≤260 chars**, one third-person sentence for a general scientific reader, jargon spelled out, verified numbers only); `quod:attribution` (citation + `"Reformatted by Quod; no values were changed."`); `quod:curationNotes` (numbered audit trail: versions, licence basis, reshapes, renames/drops, missing counts, derived columns, cross-checks, reproduced vs unreproduced); optional `quod:fullData` (`[{ name, contentSize, sha256, url, license }]`). For an original that is a Parquet or CSV table, add `tableName`, `schema` (`data/<tableName>.schema.json`), `encodingFormat` and, if known, `rowCount`, so its columns are described; run `quod-bio check --verify-remote`. Graphs cannot read it.

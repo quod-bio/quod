@@ -68,17 +68,18 @@ function crateFiles({ slug, title, preprint, tables }: Metadata): Record<string,
     ...tables.flatMap(({ name }) => [`data/${name}.csv`, `data/${name}.schema.json`]),
   ];
   const crate = {
-    "@context": ["https://w3id.org/ro/crate/1.1/context", { quod: "https://quod.bio/ns/v0.1#" }],
+    "@context": ["https://w3id.org/ro/crate/1.3/context", { quod: "https://quod.bio/ns/v0.1#" }],
     "@graph": [
       {
         "@id": "ro-crate-metadata.json",
         "@type": "CreativeWork",
-        conformsTo: [{ "@id": "https://w3id.org/ro/crate/1.1" }, { "@id": "https://quod.bio/spec/v0.1" }],
+        conformsTo: { "@id": "https://w3id.org/ro/crate/1.3" },
         about: { "@id": "./" },
       },
       {
         "@id": "./",
         "@type": "Dataset",
+        conformsTo: { "@id": "https://quod.bio/spec/v0.1" },
         name: title,
         description: preprint?.abstract ?? "Replace this with a description of the dataset: what was measured, how and why.",
         datePublished: preprint?.datePublished ?? new Date().toISOString().slice(0, 10),
@@ -104,7 +105,7 @@ function crateFiles({ slug, title, preprint, tables }: Metadata): Record<string,
       ...authors.map((name, i) => ({ "@id": `#author-${i + 1}`, "@type": "Person", name })),
       ...(preprintId ? [{ "@id": preprintId, "@type": "ScholarlyArticle", name: title, license: licenseRef }] : []),
       { "@id": license["@id"], "@type": "CreativeWork", name: license.name },
-      { "@id": "https://quod.bio/spec/v0.1", "@type": "CreativeWork", name: "Quod Profile v0.1" },
+      { "@id": "https://quod.bio/spec/v0.1", "@type": ["CreativeWork", "Profile"], name: "Quod Profile v0.1" },
       ...(preprint ? [{ "@id": "preprint.json", "@type": "File", name: "Preprint text and metadata", encodingFormat: "application/json" }] : []),
       { "@id": "PROMPT.md", "@type": "File", name: "AI assistant starter prompt", encodingFormat: "text/markdown" },
       ...tables.flatMap(({ name, file }) => [

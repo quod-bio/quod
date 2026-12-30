@@ -14,7 +14,7 @@ const crateDir = join(temp, "crate");
 const csv = `name,n\n${Array.from({ length: ROWS }, (_, i) => `"µ ""${i}"", [}",${i}\n`).join("")}`;
 const twin = `[\n${Array.from({ length: ROWS }, (_, i) => JSON.stringify({ name: `µ "${i}", [}`, n: i })).join(",\n")}\n]\n`;
 const crate = {
-  "@context": "https://w3id.org/ro/crate/1.1/context",
+  "@context": "https://w3id.org/ro/crate/1.3/context",
   "@graph": [
     { "@id": "./", "@type": "Dataset", name: "Twins", hasPart: [{ "@id": "data/big.csv" }] },
     { "@id": "data/big.csv", "@type": "File", conformsTo: { "@id": "data/big.schema.json" }, "quod:tableName": "big" },
