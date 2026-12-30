@@ -2,12 +2,20 @@ import { externalFormat, type TableFormat } from "../../cli/src/core/crate.js";
 import type { TableSchema } from "../../cli/src/core/csv.js";
 import { ABSTRACT, arrange, findSection, type Layout, preprintSections, type TopSection } from "../../cli/src/core/layout.js";
 import { Anchors, type Manuscript } from "../../cli/src/core/manuscript.js";
-import { httpUrl, html, type Markup, raw, scriptJson } from "./html.js";
+import { httpUrl, html, linkUrl, type Markup, raw, scriptJson } from "./html.js";
 import { faviconUrl, icon, quodMark } from "./icons.js";
 import { renderManuscript } from "./manuscript.js";
 import { CHAT_LINKS, type ChatText } from "./prompt.js";
 import { contentsAside, type NavItem, type NavLink, type TocEntry, type TocGroup } from "./toc.js";
 import type { DataFile, ExternalTable, FullDataFile, Graph, Overview, Preprint, Section, Table } from "./types.js";
+
+/**
+ * The whole Quod as one .zip, which the host makes and serves: where it is, or that it is over the host's limit.
+ * Sizes are in bytes.
+ */
+export type DownloadQuod =
+  | { url: string; size?: number; filename?: string }
+  | { tooLarge: true; size?: number; limit?: number };
 
 export type PageModel = {
   slug: string;
@@ -17,6 +25,8 @@ export type PageModel = {
   canonicalUrl: string | null;
   baseHref: string | null;
   makeOneUrl: string;
+  /** Absent where no server makes a .zip: the page then offers none. */
+  downloadQuod?: DownloadQuod;
   headJsonLd: unknown[];
   /** Absent in a crate without preprint.json: the page then has an overview header in its place. */
   preprint?: Preprint;
@@ -238,9 +248,32 @@ function facts({ preprint, manuscript, dataset, licenseUrl, doi, tables, externa
     </dl>`;
 }
 
+/** The button for the whole Quod, or nothing: without a .zip, or with an address that is not a safe link. */
+function downloadQuodButton({ downloadQuod, slug }: PageModel): Markup | null {
+  if (!downloadQuod || "tooLarge" in downloadQuod) return null;
+  const { url, size, filename = `${slug}.zip` } = downloadQuod;
+  const href = linkUrl(url);
+  return href ? html`<a class="q-btn q-btn--ghost q-zip" href="${href}" download="${filename}">${icon("download", 20)}Download Quod${size === undefined ? null : html` <span class="q-mono q-muted">.zip · ${fileSize(size)}</span>`}</a>` : null;
+}
+
+/** At the head of the Data view: the .zip and what it leaves out, or why there is none. */
+function wholeQuod(model: PageModel): Markup | null {
+  const { downloadQuod, tables, external: remote } = model;
+  if (downloadQuod && "tooLarge" in downloadQuod) {
+    const { size, limit } = downloadQuod;
+    const cap = limit === undefined ? "" : `${fileSize(limit)} `;
+    const why = size === undefined
+      ? `too large to download as one zip${cap && ` (the limit is ${cap.trim()})`}`
+      : `${fileSize(size)} (over the ${cap}zip limit)`;
+    return html`<p class="q-note">This Quod is ${why} — download individual ${tables.length ? "tables" : "files"} below or open it with quod-bio.</p>`;
+  }
+  const button = downloadQuodButton(model);
+  return button && html`<div class="q-data__zip">${button}${remote.length ? html`<p class="q-note">External tables are hosted elsewhere and linked individually below.</p>` : null}</div>`;
+}
+
 /** What a reader does with the work. Citing it is the one lime button of the view. */
-const actions = ({ doi }: PageModel) => html`
-    <div class="q-pre__actions">${copyButton("#citation", "Copy citation", "q-btn q-btn--primary")}${doi ? copyButton("#paper-doi", "Copy DOI", "q-btn q-btn--ghost") : null}<a class="q-btn q-btn--ghost" href="#data">${icon("data", 20)}Open data</a></div>`;
+const actions = (model: PageModel) => html`
+    <div class="q-pre__actions">${copyButton("#citation", "Copy citation", "q-btn q-btn--primary")}${model.doi ? copyButton("#paper-doi", "Copy DOI", "q-btn q-btn--ghost") : null}<a class="q-btn q-btn--ghost" href="#data">${icon("data", 20)}Open data</a>${downloadQuodButton(model)}</div>`;
 
 const kindPlate = (kind: string, name: "draft" | "file" | "figure" | "data") => html`<p class="q-kind"><span class="q-plate">${icon(name)}${kind}</span></p>`;
 
@@ -509,7 +542,7 @@ function dataFrame(model: PageModel, crateSize: number): Markup {
   return html`
 <section class="q-frame q-data" id="data" aria-labelledby="data-title">
   <header class="q-data__head"><h2 class="q-data__title" id="data-title" tabindex="-1">Data</h2>
-    <p class="q-note">Download each table${tables.every(({ format }) => format === "csv") ? " as CSV or JSON" : ""}, or discuss the ${paper ? "paper" : "dataset"} with an AI assistant.</p></header>
+    <p class="q-note">Download each table${tables.every(({ format }) => format === "csv") ? " as CSV or JSON" : ""}, or discuss the ${paper ? "paper" : "dataset"} with an AI assistant.</p>${wholeQuod(model)}</header>
   ${tables.length ? html`<section class="q-data__sec" id="${DATA.tables}" aria-labelledby="tables-h">
     <div class="q-data__bar"><h3 id="tables-h">Data tables</h3></div>
     ${cards ? tables.map(tableSection) : html`<ul class="q-rows">${tables.map(tableRow)}</ul>`}

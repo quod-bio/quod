@@ -368,6 +368,41 @@ test("the top bar's button leads to the Quod homepage, unless a host gives anoth
   assert.equal(target(readFileSync(join(outDir, "index.html"), "utf8")), "https://quod.bio");
 });
 
+test("a Quod has a Download Quod button only where the host gives a safe .zip address", () => {
+  const crateDir = join(temp, "probe-crate-zip");
+  const probe = writeProbeCrate(crateDir, evil);
+  const build = (downloadQuod?: Parameters<typeof emitPageBundle>[0]["downloadQuod"]) => {
+    const outDir = join(temp, "zip");
+    emitPageBundle({ crateDir, ...probe, downloadQuod }, outDir);
+    return readFileSync(join(outDir, "index.html"), "utf8");
+  };
+  const buttons = (html: string) => [...html.matchAll(/<a class="q-btn q-btn--ghost q-zip" href="([^"]*)" download="([^"]*)">/g)].map(([, href, name]) => [href, name]);
+  assert.doesNotMatch(build(), /Download Quod|q-data__zip/);
+  for (const url of ["javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)", "data:application/zip,x", "//other.example/a.zip", "/\\other.example/a.zip", ""]) {
+    assert.doesNotMatch(build({ url }), /Download Quod|q-data__zip/, JSON.stringify(url));
+  }
+  for (const url of ["quod.zip", "/api/quods/probe.zip?v=2", "https://example.org/probe.zip"]) {
+    assert.deepEqual(buttons(build({ url })).map(([href]) => href), [url, url]);
+  }
+  const html = build({ url: "probe.zip", size: 4_200_000, filename: 'a"b.zip' });
+  assert.deepEqual(buttons(html), [["probe.zip", "a&quot;b.zip"], ["probe.zip", "a&quot;b.zip"]]);
+  assert.match(html, /Download Quod <span class="q-mono q-muted">\.zip · 4\.2 MB<\/span>/);
+  const large = build({ tooLarge: true, size: 250_000_000, limit: 100_000_000 });
+  assert.match(large, /This Quod is 250 MB \(over the 100 MB zip limit\) — download individual tables below or open it with quod-bio\./);
+  assert.doesNotMatch(large, /Download Quod|q-zip/);
+  assert.match(build({ tooLarge: true }), /This Quod is too large to download as one zip — download/);
+  assert.doesNotMatch(html, /hosted elsewhere and linked individually/);
+  // Without a paper the overview has the button; an external table is not in the .zip, and the Data view says so.
+  const root = probe.crate["@graph"].find((entity: any) => entity["@id"] === "./");
+  root["quod:fullData"] = [{ name: "big.csv", contentSize: 1, sha256: "0".repeat(64), url: "https://example.org/big.csv", license: "x", encodingFormat: "text/csv", tableName: "big", schema: "data/points.schema.json" }];
+  const outDir = join(temp, "zip-dataset");
+  emitPageBundle({ crateDir, crate: probe.crate, downloadQuod: { url: "probe.zip" } }, outDir);
+  const dataset = readFileSync(join(outDir, "index.html"), "utf8");
+  assert.match(dataset, /id="overview"[\s\S]*q-zip[\s\S]*id="data"/);
+  assert.equal(buttons(dataset).length, 2);
+  assert.match(dataset, /External tables are hosted elsewhere and linked individually below\./);
+});
+
 // A host's editor reads these from the stylesheet as text, without resolving var().
 test("the stylesheet keeps the names and literal values that hosts read", () => {
   const css = readFileSync(join(viewer, "quod-page.css"), "utf8");
@@ -558,6 +593,44 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
       assert.deepEqual(errors, [], hash);
       const early = await page.locator("head script:not([src], [type])").textContent();
       assert.equal(await page.evaluate((script) => { delete document.documentElement.dataset.view; (0, eval)(script!); return document.documentElement.dataset.view; }, early), expected, `${hash} before the script`);
+      await tab.close();
+    }
+  });
+
+  test("Download Quod is in the header and the Data view, on a desktop and a phone, with and without JavaScript", async () => {
+    const crateDir = join(temp, "probe-crate-zip-browser");
+    emitPageBundle({
+      crateDir: example,
+      crate: readJson(join(example, "ro-crate-metadata.json")),
+      preprint: readJson(join(example, "preprint.json")),
+      downloadQuod: { url: "quod.zip", size: 4_200_000 },
+    }, join(temp, "site", "zip"));
+    emitPageBundle({ crateDir, ...writeProbeCrate(crateDir, evil), downloadQuod: { tooLarge: true, size: 250_000_000, limit: 100_000_000 } }, join(temp, "site", "large"));
+    writeFileSync(join(temp, "site", "zip", "quod.zip"), "PK");
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      for (const colorScheme of ["dark", "light"] as const) {
+        for (const javaScriptEnabled of [true, false]) {
+          const what = `${viewport.width} ${colorScheme} js=${javaScriptEnabled}`;
+          const { page, outside, errors, context: tab } = await open("/zip/", { viewport, colorScheme, javaScriptEnabled });
+          const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          for (const where of ["#preprint .q-pre__actions", "#data .q-data__head"]) {
+            if (javaScriptEnabled && where.startsWith("#data")) await page.goto(`${site}/zip/#data`);
+            const button = page.locator(`${where} a.q-zip`);
+            assert.equal(await button.isVisible(), true, `${what} ${where}`);
+            const box = (await button.boundingBox())!;
+            assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, `${what} ${where}: ${JSON.stringify(box)}`);
+            assert.equal(await sideways(), 0, `${what} ${where}`);
+          }
+          const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#data a.q-zip").click()]);
+          assert.equal(file.suggestedFilename(), `${readJson(join(example, "ro-crate-metadata.json"))["@graph"].find((e: any) => e["@id"] === "./")["quod:slug"]}.zip`);
+          assert.deepEqual([outside, errors], [[], []], what);
+          await tab.close();
+        }
+      }
+      const { page, context: tab } = await open("/large/#data", { viewport });
+      await page.getByText("This Quod is 250 MB (over the 100 MB zip limit)").waitFor();
+      assert.equal(await page.locator("a.q-zip").count(), 0);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
       await tab.close();
     }
   });

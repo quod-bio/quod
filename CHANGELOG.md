@@ -17,6 +17,8 @@ All notable changes to this project are recorded here. The format is based on
   checksum verification), `build`, `dev`, `publish` to GitHub Pages or quod.bio, `login` (with `--paste` where localhost is blocked) and `logout`.
 - **Viewer:** a static page with the paper, live sandboxed graphs with PNG and SVG export, and the data
   with its schemas. Builds include Croissant metadata and `llms.txt`.
+- **Download Quod:** a host that serves the whole Quod as a `.zip` can pass `downloadQuod` to the viewer, which
+  then offers it in the header and the Data view, or says why the Quod is too large for one.
 - **MCP server:** `quod-bio mcp`, a local, read-only stdio server to inspect a Quod, list, query and
   summarise its tables, check it and read its paper.
 - **Python library (`quod_bio`):** [open and author Quods](python/README.md), load tables into pandas,

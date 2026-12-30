@@ -45,6 +45,16 @@ A host may describe other versions of a Quod by setting `window.__QUOD_HOST_META
 `{ "author": { "handle": "…", "url": "…" }, "versions": [{ "label": "v2", "url": "…", "current": true }] }`.
 The page then shows a version menu and the handle under the title. A self-hosted copy shows neither.
 
+## Download Quod
+
+A host that serves a whole Quod as a `.zip` passes `downloadQuod` to `emitPageBundle` (or sets it on `PageModel`).
+The page makes no `.zip` itself, so `quod-bio build` passes nothing and shows no button.
+
+- `{ url, size?, filename? }`: a **Download Quod** button in the header and at the top of the Data view. `url` is an
+  http(s) URL or a path on the same site; anything else shows no button. `size` is in bytes, and `filename` defaults
+  to `<slug>.zip`. Where there are external tables, the Data view says that they are hosted elsewhere.
+- `{ tooLarge: true, size?, limit? }`: no button, and a note in the Data view. Sizes are in bytes.
+
 ## Layout
 
 `quod:layout` ([spec](../spec/SPEC.md), section 2.3) reaches `renderPage` as `PageModel.layout`, which a host that

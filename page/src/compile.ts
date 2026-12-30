@@ -10,7 +10,7 @@ import { parquetRowCount, readParquet } from "../../cli/src/core/parquet.js";
 import { summarizeRows } from "../../cli/src/core/summary.js";
 import { httpUrl } from "./html.js";
 import { buildPrompt } from "./prompt.js";
-import { type PageModel, renderPage } from "./render.js";
+import { type DownloadQuod, type PageModel, renderPage } from "./render.js";
 import type { Crate, DataFile, Entity, ExternalTable, Graph, Overview, Preprint, Table } from "./types.js";
 
 /** Rows shown in the preview of each table on a page with no graphs. */
@@ -38,6 +38,11 @@ export type PageBundleInput = {
   basePath?: string;
   /** Target of "Make your own". Default: https://quod.bio. */
   makeOneUrl?: string;
+  /**
+   * The "Download Quod" button, for a host that serves the whole Quod as a .zip; this function makes none.
+   * `url` is an http(s) URL or a path on the same site. With `tooLarge` the Data view says why there is no .zip.
+   */
+  downloadQuod?: DownloadQuod;
 };
 
 /** dist/page, from the bundled CLI (dist/cli/index.js) or from this source file. */
@@ -247,6 +252,7 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
     canonicalUrl: base && (base.endsWith("/") ? base : `${base}/`),
     baseHref: basePath !== "/" && basePath.startsWith("/") ? basePath : null,
     makeOneUrl: httpUrl(input.makeOneUrl) ?? "https://quod.bio",
+    downloadQuod: input.downloadQuod,
     headJsonLd: [input.headJsonLd ?? []].flat().map((value) => (typeof value === "string" ? JSON.parse(value) : value)),
     preprint,
     manuscript,

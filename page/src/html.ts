@@ -29,6 +29,15 @@ export function html(strings: TemplateStringsArray, ...values: Value[]): Markup 
 /** JSON for a <script> element: no `<`, so the content cannot close the element or open a comment. */
 export const scriptJson = (value: unknown): Markup => new Markup(JSON.stringify(value).replaceAll("<", "\\u003c"));
 
+/**
+ * A link a host may give: an http(s) URL or a path on the same site, as given, else null. Protocol-relative
+ * addresses are refused, and so are spaces and backslashes, which a browser may read as part of one.
+ */
+export function linkUrl(value: unknown): string | null {
+  if (typeof value !== "string" || !value || /[\u0000-\u0020\u007f\\]/.test(value) || value.startsWith("//")) return null;
+  return /^[a-z][a-z0-9+.-]*:/i.test(value) ? httpUrl(value) : value;
+}
+
 /** An http(s) URL as given, or null: crate values must never become javascript: links. */
 export function httpUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;

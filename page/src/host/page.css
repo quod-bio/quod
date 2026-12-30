@@ -527,6 +527,8 @@ html:not(.js) .q-graph__box { display: none; }
 .q-data { padding: var(--space-7) var(--q-inset) var(--space-8); }
 .q-data__title { font: var(--type-headline-lg); letter-spacing: var(--type-headline-lg-tracking); }
 .q-data__head .q-note { margin-top: var(--space-2); font: var(--type-body); }
+.q-data__zip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin-top: var(--space-4); }
+.q-data__head .q-data__zip .q-note { margin: 0; font: var(--type-body-sm); }
 .q-data__sec { margin-top: var(--space-7); }
 .q-data__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); min-height: var(--size-control-md); margin-bottom: var(--space-3); }
 .q-data__bar h3 { font: var(--type-title); letter-spacing: var(--type-title-tracking); }
