@@ -18,14 +18,14 @@ We make a **no-lock-in commitment**:
   format.
 - Any Quod can be created, validated, viewed, and self-hosted with the open-source CLI and static
   viewer without using the hosted `quod.bio` service.
-- Standard URIs and schemas remain public and versioned so published crates stay readable over time.
+- Standard URIs and schemas remain public and versioned so published Quods stay readable over time.
 
 ## Spec RFC process
 
 Changes to `spec/` follow three steps (see [`spec/CONTRIBUTING.md`](spec/CONTRIBUTING.md) for
 schema and test details):
 
-1. **Open a Spec RFC issue** using the [Spec RFC template](.github/ISSUE_TEMPLATE/spec-rfc.yml).
+1. **Open a Spec RFC issue** using the [Quod Standard form](.github/ISSUE_TEMPLATE/standard-feedback.yml).
    Explain the scientific or tooling use case, backwards-compatibility impact, and alignment with
    RO-Crate, Frictionless, and FAIR principles.
 2. **Community discussion and maintainer review.** Once the project is public, non-trivial spec
@@ -46,15 +46,17 @@ community maintainers.
 
 ## Versioning policy
 
+How a release is made is described in [`RELEASING.md`](RELEASING.md).
+
 - **CLI and viewer (`quod-bio` npm package):** semantic versioning (`0.1.x` for bug fixes and
   compatible improvements). While on `0.x`, minor versions (`0.2.0`, `0.3.0`) may introduce
   breaking changes with clear release notes.
 - **The Quod Standard (`spec/`):** conservative, versioned profile URIs
   (`https://quod.bio/spec/v0.1`, `https://quod.bio/spec/v0.2`, `https://quod.bio/spec/v1.0`) and
   matching namespaces (`https://quod.bio/ns/vX.Y#`).
-  - Within a version (such as `v0.1`), changes are additive or clarifying so previously valid crates
+  - Within a version (such as `v0.1`), changes are additive or clarifying so previously valid Quods
     remain valid.
-  - Breaking changes require a new version URI and namespace so already-published crates remain
+  - Breaking changes require a new version URI and namespace so already-published Quods remain
     valid against the version they declare.
 
 ## Planned v0.2 graduation of `spec/`
@@ -65,4 +67,4 @@ CLI validator, viewer, and examples can be changed and tested atomically in a si
 At **v0.2**—alongside multi-language implementations such as a Python SDK and Parquet support—the
 plan is to graduate `spec/` into its own standalone **`quod-bio/spec`** repository with a
 language-agnostic conformance test suite. Canonical `https://quod.bio/spec/*` URIs will be
-preserved across the move so existing crates and references continue to resolve without change.
+preserved across the move so existing Quods and references continue to resolve without change.

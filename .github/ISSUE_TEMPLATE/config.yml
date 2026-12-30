@@ -1,8 +1,11 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
-  - name: Quod Documentation
+  - name: Discord
+    url: https://discord.gg/mCPzFCGhs
+    about: Questions, help and discussion.
+  - name: Documentation
     url: https://docs.quod.bio
-    about: Guides, CLI reference, and standard documentation.
-  - name: Quod Open Source
-    url: https://quod.bio/open-source
-    about: Overview of the open-source toolchain, licences, and roadmap.
+    about: Guides, CLI reference and the standard.
+  - name: Report a security problem
+    url: https://github.com/quod-bio/quod/blob/main/SECURITY.md
+    about: Email team@hello.quod.bio. Do not open a public issue.

@@ -1,14 +1,15 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/quod-banner-dark.svg">
-    <img alt="Quod — Living preprints. Human- and Agent-readable Open Science." src="docs/quod-banner-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+    <img alt="Quod — Living Preprints. Better Open Science." src="assets/banner-light.svg">
   </picture>
 </p>
 
 # Quod
 
 Quod is an open-source standard and toolchain for living preprints and structured scientific datasets.
-It is built on existing FAIR standards, with zero lock-in.
+It is built on existing FAIR standards (RO-Crate 1.3 LTS), with zero lock-in. Scientists and open-source
+contributors are welcome.
 
 [Website](https://quod.bio) · [Docs](https://docs.quod.bio) ·
 [Discord](https://discord.gg/mCPzFCGhs) · [Bluesky](https://bsky.app/profile/quod-bio.bsky.social) ·
@@ -40,6 +41,26 @@ Full documentation is at **[docs.quod.bio](https://docs.quod.bio)**.
 - [Authoring guide for AI agents](agents/AGENTS.md)
 
 To contribute, start with [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Shared on Quod badge
+
+Published your work on quod.bio? Add the badge to your own repository and link it to your Quod. Replace
+`handle/slug` with your Quod's address:
+
+```md
+[![Shared on Quod](https://raw.githubusercontent.com/quod-bio/quod/main/assets/shared-on-quod.svg)](https://quod.bio/handle/slug)
+```
+
+To match the reader's light or dark theme:
+
+```html
+<a href="https://quod.bio/handle/slug">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quod-bio/quod/main/assets/shared-on-quod-dark.svg">
+    <img alt="Shared on Quod" src="https://raw.githubusercontent.com/quod-bio/quod/main/assets/shared-on-quod.svg">
+  </picture>
+</a>
+```
 
 ## Community & Support
 
@@ -268,7 +289,8 @@ Contributions to the CLI, viewer, standard, and examples are welcome. See
 [`CONTRIBUTING.md`](CONTRIBUTING.md) for local setup, licensing, and PR workflow, and
 [`GOVERNANCE.md`](GOVERNANCE.md) for stewardship, the Spec RFC process, versioning, and the
 planned v0.2 graduation of `spec/` to `quod-bio/spec`. More on the open-source project at
-[quod.bio/open-source](https://quod.bio/open-source). Changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
+[quod.bio/open-source](https://quod.bio/open-source). Changes are listed in [`CHANGELOG.md`](CHANGELOG.md), and
+[`RELEASING.md`](RELEASING.md) describes how releases are made.
 
 ## Licence
 

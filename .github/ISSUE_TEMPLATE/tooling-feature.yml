@@ -1,0 +1,36 @@
+name: Open-source tooling feature or proposal
+description: Suggest an improvement to the CLI, viewer, Python SDK or MCP server
+title: "Proposal: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component
+      options:
+        - CLI
+        - Viewer
+        - Python SDK
+        - MCP server
+        - Examples
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The behaviour, command or API you would like.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and workarounds

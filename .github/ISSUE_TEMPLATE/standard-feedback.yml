@@ -1,0 +1,46 @@
+name: The Quod Standard
+description: Feedback or a proposed change to the spec, RO-Crate 1.3 profile, schemas or tables
+title: "Standard: "
+labels: ["standard"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for The Quod Standard in `spec/`. A change that affects what counts as a valid Quod
+        is an RFC: see [`GOVERNANCE.md`](https://github.com/quod-bio/quod/blob/main/GOVERNANCE.md#spec-rfc-process).
+        Small wording fixes and obvious schema bugs can go straight to a pull request.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Specification text
+        - RO-Crate 1.3 profile
+        - JSON Schemas or table schemas
+        - Parquet or external tables
+        - Conformance tests
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What should change, and why
+      description: The paper, dataset or research workflow that needs it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed wording, JSON or schema
+      description: An example `ro-crate-metadata.json`, table schema or `SPEC.md` text.
+  - type: textarea
+    id: alignment
+    attributes:
+      label: Alignment with existing standards
+      description: How it fits RO-Crate 1.3, Frictionless Table Schema, Croissant and the FAIR principles.
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Backwards compatibility
+      description: Do Quods that are valid today stay valid?

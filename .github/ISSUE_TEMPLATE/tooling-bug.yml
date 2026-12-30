@@ -1,0 +1,50 @@
+name: Open-source tooling bug
+description: Something is broken in the CLI, viewer, Python SDK or MCP server
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report security problems here; see [`SECURITY.md`](https://github.com/quod-bio/quod/blob/main/SECURITY.md).
+        Remove tokens and private data from anything you paste.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component
+      options:
+        - CLI
+        - Viewer
+        - Python SDK
+        - MCP server
+        - Examples
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Commands, files or a small Quod that shows the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected and actual behaviour
+      description: Include error output. You can drag screenshots in here.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`quod-bio --version`, the Python package version, or a commit SHA."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Node or Python version, and browser for viewer bugs.
+    validations:
+      required: true
