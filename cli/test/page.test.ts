@@ -259,7 +259,7 @@ before(async () => {
     promptMd: readFileSync(join(example, "PROMPT.md"), "utf8"),
     headJsonLd: [{ "@type": "Dataset", name: "</script><script>alert(1)</script>" }],
     basePath: "/culex-repo/",
-    makeOneUrl: "https://quod.bio/make",
+    makeOneUrl: "https://example.org/make",
   }, culexOut);
   emitPageBundle({ crateDir, ...probe, promptMd: "About {{title}} {{unknown}}", basePath: "https://example.org/probe" }, probeOut);
 });
@@ -352,11 +352,20 @@ test("the built Culex page is self-contained, relative and verbatim", () => {
     assert.ok(existsSync(join(culexOut, decodeURIComponent(url))), `missing ${url}`);
   }
   assert.doesNotMatch(html, /<\/script><script>alert/);
-  assert.match(html, /href="https:\/\/quod\.bio\/make"/);
   assert.doesNotMatch(/id="citation">([^<]*)</.exec(html)![1], /quod/i);
   // Curation notes are Quod's own words, so they stay out of the page.
   assert.ok(!html.includes("Preprint licence cc_by: bioRxiv API"));
   assert.ok(existsSync(join(culexOut, "assets/THIRD-PARTY-LICENSES.txt")));
+});
+
+test("the top bar's button leads to the Quod homepage, unless a host gives another web address", () => {
+  const target = (html: string) => /<a class="[^"]*q-nav__cta" href="([^"]*)"/.exec(html)![1];
+  assert.equal(target(readFileSync(join(probeOut, "index.html"), "utf8")), "https://quod.bio");
+  assert.equal(target(readFileSync(join(culexOut, "index.html"), "utf8")), "https://example.org/make");
+  const crateDir = join(temp, "probe-crate-button");
+  const outDir = join(temp, "button");
+  emitPageBundle({ crateDir, ...writeProbeCrate(crateDir, evil), makeOneUrl: "javascript:alert(1)" }, outDir);
+  assert.equal(target(readFileSync(join(outDir, "index.html"), "utf8")), "https://quod.bio");
 });
 
 // A host's editor reads these from the stylesheet as text, without resolving var().

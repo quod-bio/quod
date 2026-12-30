@@ -49,6 +49,10 @@ test("index.html has static JSON-LD for the crate and Croissant, and rel=describ
   assert.deepEqual(blocks[1], JSON.parse(read(first, "croissant.json")));
 });
 
+test("the button of a built page leads to the Quod homepage", () => {
+  assert.match(read(first, "index.html"), /<a class="[^"]*q-nav__cta" href="https:\/\/quod\.bio"/);
+});
+
 test("index.html says what a reader without JavaScript needs", () => {
   const html = read(first, "index.html");
   const preprint = JSON.parse(read(example, "preprint.json"));
