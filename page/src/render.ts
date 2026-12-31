@@ -17,6 +17,9 @@ export type DownloadQuod =
   | { url: string; size?: number; filename?: string }
   | { tooLarge: true; size?: number; limit?: number };
 
+/** A copied file. The pixel size of an image keeps its place on the page until it loads. */
+export type Asset = { path: string; size: number; width?: number; height?: number };
+
 export type PageModel = {
   slug: string;
   description: string;
@@ -37,13 +40,13 @@ export type PageModel = {
   affiliations: string[];
   dataset: Overview;
   /** Paper figures and supplementary files that were copied into the site, by their preprint.json path. */
-  assets: Map<string, { path: string; size: number }>;
+  assets: Map<string, Asset>;
   graphs: Graph[];
   tables: Table[];
   files: DataFile[];
   /** Full datasets hosted elsewhere, without a schema here. */
   fullData: FullDataFile[];
-  /** Those with one. Graphs cannot read them; the Data view says what they hold and how to load them. */
+  /** Those with one. Graphs cannot read them; the Data section says what they hold and how to load them. */
   external: ExternalTable[];
   /** The author's `quod:layout`, if any. Names it does not find are ignored. */
   layout?: Layout;
@@ -53,25 +56,17 @@ export type PageModel = {
 
 const LICENSE_NAMES = { cc_by: "CC BY 4.0", cc0: "CC0 1.0" };
 
-/** The frames this crate has something to show in. */
-const viewsOf = ({ preprint, manuscript, graphs }: PageModel): string[] => [
-  ...(preprint || manuscript ? ["preprint"] : []),
-  ...(unplaced(graphs, manuscript).length ? ["visualise"] : []),
-  "data",
-];
-
-const FOCUS_VIEWS = { manuscript: "preprint", figures: "visualise", data: "data" } as const;
-
-/** The view the page opens on: the author's choice if it has something to show, else the first that has. */
-function landingOf(model: PageModel): string {
-  const views = viewsOf(model);
-  const wanted = model.layout?.focus && FOCUS_VIEWS[model.layout.focus];
-  return wanted && views.includes(wanted) ? wanted : views[0]!;
+/**
+ * Whether Data comes before the paper: the author's `focus` is the data, or the figures and some are not in the
+ * text. Without a paper there is only Data, under the overview.
+ */
+function dataFirst({ preprint, manuscript, layout, graphs }: PageModel): boolean {
+  if (!preprint && !manuscript) return false;
+  return layout?.focus === "data" || (layout?.focus === "figures" && graphs.some(({ id }) => !inText(manuscript).has(id)));
 }
 
-/** Graphs that manuscript.md does not show inline; these are listed under Visualise. */
-const unplaced = (graphs: Graph[], manuscript?: Manuscript) =>
-  graphs.filter(({ id }) => !manuscript?.figures.some((figure) => figure.graph === id));
+/** The graphs that manuscript.md places in its text. */
+const inText = (manuscript?: Manuscript) => new Set((manuscript?.figures ?? []).map(({ graph }) => graph));
 
 const findGraph = (graphs: Graph[], wanted: string) => graphs.find(({ id }) => id === wanted);
 
@@ -100,6 +95,9 @@ const copyButton = (target: string, label: string, className: string, iconOnly =
 <button type="button" class="${className} q-js" data-copy="${target}"${iconOnly ? html` aria-label="${label}" title="${label}"` : null}>${iconOnly
     ? html`${icon("copy")}${icon("done")}`
     : html`<span class="q-swap"><span>${icon("copy", 20)}${label}</span><span class="q-swap__done" aria-hidden="true">${icon("done", 20)}Copied</span></span>`}</button>`;
+
+/** An image of the paper. With its size known, the text below it does not move when it loads. */
+const image = ({ path, width, height }: Asset, alt: string) => html`<img src="${path}" alt="${alt}"${width && height ? html` width="${width}" height="${height}"` : null} loading="lazy" decoding="async">`;
 
 /** The authors' text as written, with bare web addresses made clickable. */
 function prose(text: string): (Markup | string)[] {
@@ -152,7 +150,7 @@ function preprintBody({ assets, layout }: PageModel, preprint: Preprint): { arti
   const figureBlock = () => (preprint.figures?.length ? block("Figures", "main", () => preprint.figures!.map(({ label, caption, path }, i) => {
       const file = assets.get(path);
       contents.push({ kind: "figure", id: `fig-${i + 1}`, label });
-      return html`<figure class="q-pre__fig" id="fig-${i + 1}">${file ? html`<a class="q-pre__img" href="${file.path}" target="_blank" rel="noopener" title="Open the full figure"><img src="${file.path}" alt="${label}" loading="lazy" decoding="async"></a>` : null}
+      return html`<figure class="q-pre__fig" id="fig-${i + 1}">${file ? html`<a class="q-pre__img" href="${file.path}" target="_blank" rel="noopener" title="Open the full figure">${image(file, label)}</a>` : null}
 <figcaption><strong>${label}</strong> ${prose(caption)}</figcaption></figure>`;
     })) : undefined);
   let figures = lastMain < 0 ? figureBlock() : undefined;
@@ -233,8 +231,8 @@ const finding = (text: string) => html`<p class="q-finding"><span class="q-findi
 const affiliationLine = ({ affiliations }: PageModel) =>
   affiliations.length ? html`<p class="q-pre__affiliations">${affiliations.join(" · ")}</p>` : null;
 
-/** Published, DOI, licence and what is inside, as a ruled strip. */
-function facts({ preprint, manuscript, dataset, licenseUrl, doi, tables, external: remote, graphs }: PageModel): Markup {
+/** Published, DOI, licence and what is inside, as a ruled strip. `figures` is where the figures start. */
+function facts({ preprint, dataset, licenseUrl, doi, tables, external: remote, graphs }: PageModel, figures: string): Markup {
   const date = preprint?.datePublished ?? dataset.datePublished;
   const fact = (label: string, value: Markup | string) => html`<div><dt>${label}</dt><dd class="q-mono">${value}</dd></div>`;
   const all = tables.length + remote.length;
@@ -244,7 +242,7 @@ function facts({ preprint, manuscript, dataset, licenseUrl, doi, tables, externa
       ${doi ? fact("DOI", external(`https://doi.org/${doi}`, html`<span id="paper-doi">${doi}</span>`)) : null}
       ${fact("Licence", external(licenseUrl, preprint ? LICENSE_NAMES[preprint.license] : licenceName(licenseUrl)))}
       ${all ? fact("Data", html`<a href="#data">${count(all, "table")}</a>`) : null}
-      ${graphs.length ? fact("Figures", unplaced(graphs, manuscript).length ? html`<a href="#visualise">${count(graphs.length, "live figure")}</a>` : count(graphs.length, "live figure")) : null}
+      ${graphs.length ? fact("Figures", html`<a href="${figures}">${count(graphs.length, "live figure")}</a>`) : null}
     </dl>`;
 }
 
@@ -256,7 +254,7 @@ function downloadQuodButton({ downloadQuod, slug }: PageModel): Markup | null {
   return href ? html`<a class="q-btn q-btn--ghost q-zip" href="${href}" download="${filename}">${icon("download", 20)}Download Quod${size === undefined ? null : html` <span class="q-mono q-muted">.zip · ${fileSize(size)}</span>`}</a>` : null;
 }
 
-/** At the head of the Data view: the .zip and what it leaves out, or why there is none. */
+/** At the head of the Data section: the .zip and what it leaves out, or why there is none. */
 function wholeQuod(model: PageModel): Markup | null {
   const { downloadQuod, tables, external: remote } = model;
   if (downloadQuod && "tooLarge" in downloadQuod) {
@@ -271,14 +269,14 @@ function wholeQuod(model: PageModel): Markup | null {
   return button && html`<div class="q-data__zip">${button}${remote.length ? html`<p class="q-note">External tables are hosted elsewhere and linked individually below.</p>` : null}</div>`;
 }
 
-/** What a reader does with the work. Citing it is the one lime button of the view. */
+/** What a reader does with the work. Citing it is the one lime button of the header. */
 const actions = (model: PageModel) => html`
     <div class="q-pre__actions">${copyButton("#citation", "Copy citation", "q-btn q-btn--primary")}${model.doi ? copyButton("#paper-doi", "Copy DOI", "q-btn q-btn--ghost") : null}<a class="q-btn q-btn--ghost" href="#data">${icon("data", 20)}Open data</a>${downloadQuodButton(model)}</div>`;
 
 const kindPlate = (kind: string, name: "draft" | "file" | "figure" | "data") => html`<p class="q-kind"><span class="q-plate">${icon(name)}${kind}</span></p>`;
 
 /** The paper, from preprint.json or manuscript.md, under its title and provenance. */
-function paperFrame(model: PageModel, article: Markup[], hero: Markup | null): Markup {
+function paperFrame(model: PageModel, article: Markup[], hero: Markup | null, figures: string): Markup {
   const { preprint, dataset, description } = model;
   const title = preprint?.title ?? dataset.name;
   return html`
@@ -288,7 +286,7 @@ function paperFrame(model: PageModel, article: Markup[], hero: Markup | null): M
     <h1 class="q-pre__title" id="paper-title" tabindex="-1">${title}</h1>
     <p class="q-pre__authors">${(preprint?.authors ?? dataset.authors).join(", ")}</p>
     ${preprint ? null : affiliationLine(model)}
-    ${hostSlot}${actions(model)}${facts(model)}
+    ${hostSlot}${actions(model)}${facts(model, figures)}
     ${finding(description)}
   </div></header>${hero}${staticSummary(model)}
   <div class="q-pre__cols q-pre__body">
@@ -299,7 +297,7 @@ function paperFrame(model: PageModel, article: Markup[], hero: Markup | null): M
 
 // ---------- Overview, in place of the preprint ----------
 
-function overview(model: PageModel, hero: Markup | null): Markup {
+function overview(model: PageModel, hero: Markup | null, figures: string): Markup {
   const { dataset, description, fullData, graphs } = model;
   const { name, authors, curationNotes } = dataset;
   const about = [
@@ -311,32 +309,34 @@ function overview(model: PageModel, hero: Markup | null): Markup {
 <header class="q-over q-pre__head" id="overview">
   <div class="q-column q-pre__intro">
     ${graphs.length ? kindPlate("Overview", "figure") : kindPlate("Dataset", "data")}
-    <h1 class="q-pre__title" id="paper-title">${name}</h1>
+    <h1 class="q-pre__title" id="paper-title" tabindex="-1">${name}</h1>
     <p class="q-pre__authors">${authors.join(", ")}</p>
     ${affiliationLine(model)}
-    ${hostSlot}${actions(model)}${facts(model)}
+    ${hostSlot}${actions(model)}${facts(model, figures)}
     ${finding(description)}
     ${hero ? null : about}
   </div>
 </header>${hero}${hero && about.some(Boolean) ? html`<div class="q-over q-pre__head"><div class="q-column q-pre__intro">${about}</div></div>` : null}${staticSummary(model)}`;
 }
 
-// ---------- Visualise ----------
+// ---------- Figures ----------
 
 type Figure = { number: number; caption: string };
 
 /**
  * A graph's card. In a manuscript it is a numbered figure whose one caption is the Markdown's own text, or
- * the graph's if the text gives none. `anchor` is its id, `label` a line above the title.
+ * the graph's if the text gives none. `label` is a line above the title, `level` that of its heading. A graph has
+ * one card on the page, so `#g-<id>` always leads to it.
  */
-function graphPart(model: PageModel, graph: Graph, { figure, anchor = `g-${graph.id}`, label }: { figure?: Figure; anchor?: string; label?: string } = {}): Markup {
+function graphPart(model: PageModel, graph: Graph, { figure, label, level = 2 }: { figure?: Figure; label?: string; level?: number } = {}): Markup {
+  const anchor = `g-${graph.id}`;
   const { id, title, subtitle, caption, source, kind, tables: tableNames, files: fileKeys } = graph;
   const tool = (action: string, label: string, content: Markup | string) => html`<button type="button" class="q-tool${typeof content === "string" ? " q-tool--text q-mono" : ""}" data-action="${action}" aria-label="${label}" title="${label}" disabled>${content}</button>`;
   const inputs = [
     ...model.tables.filter(({ name }) => tableNames.includes(name)).map(({ name, format, file, schemaPath }) => html`<a class="q-file" href="${file.path}" download>${name}.${format}</a> (<a href="${schemaPath}">schema</a>)`),
     ...model.files.filter(({ key }) => fileKeys.includes(key)).map(({ path }) => html`<a class="q-file" href="${path}" download>${path.split("/").at(-1)}</a>`),
   ];
-  const heading = raw(figure ? "p" : "h2");
+  const heading = raw(figure ? "p" : `h${level}`);
   return html`
 <article class="q-graph${figure ? " q-graph--inline" : ""} q-graph--framed" id="${anchor}" data-graph="${id}" aria-labelledby="${anchor}-title">
   <header class="q-graph__head">
@@ -355,21 +355,24 @@ function graphPart(model: PageModel, graph: Graph, { figure, anchor = `g-${graph
 
 const HERO = "Key figure";
 
-/**
- * `heroFigure` below the title and headline finding. If the graph has another place on the page, that keeps
- * the `#g-<id>` anchor and this one is a copy for the script. `view`: the one view to show it in.
- */
-const heroBand = (model: PageModel, graph: Graph, { copy, view }: { copy: boolean; view?: string }) => html`
-<section class="q-hero${copy ? " q-js" : ""}"${view ? html` data-on="${view}"` : null} aria-label="${HERO}">${graphPart(model, graph, { ...(copy ? { anchor: "hero" } : {}), label: HERO })}</section>`;
+/** The line above a graph's title: that it is the key figure, and its number in the text. */
+const figureLabel = ({ manuscript }: PageModel, { id }: Graph, hero: boolean) => {
+  const number = manuscript?.figures.find(({ graph }) => graph === id)?.number;
+  return [hero ? HERO : null, number ? `Figure ${number}` : null].filter(Boolean).join(" · ") || undefined;
+};
 
-/** Where the text places a graph that is already live at the top of the same view: its caption, and the way there. */
-const heroPointer = ({ id, title, caption }: Graph, figure: Figure) => html`
-<figure class="q-pre__fig q-figref" id="g-${id}"><figcaption><strong>Figure ${figure.number}. ${title}</strong> ${figure.caption || caption} <a class="q-js" href="#hero">Shown at the top of the page ↑</a></figcaption></figure>`;
+/** `heroFigure`, below the title and headline finding. */
+const heroBand = (model: PageModel, graph: Graph) => html`
+<section class="q-hero" id="hero" aria-label="${HERO}">${graphPart(model, graph, { label: figureLabel(model, graph, true) })}</section>`;
 
-const visualiseFrame = (model: PageModel, graphs: Graph[], hero?: Graph) => html`
-<section class="q-frame q-vis" id="visualise" aria-label="Figures" tabindex="-1">
-  ${graphs.map((graph) => graphPart(model, graph, graph === hero ? { label: HERO } : {}))}
-</section>`;
+/** Where the text places a graph that is live elsewhere on the page: its caption, and the way there. */
+const figurePointer = ({ id, title, caption }: Graph, figure: Figure, where: string) => html`
+<figure class="q-pre__fig q-figref"><figcaption><strong>Figure ${figure.number}. ${title}</strong> ${figure.caption || caption} <a href="#g-${id}">${where} ↑</a></figcaption></figure>`;
+
+/** The figures in Data: all of them if Data comes first, else those that are not already above it. */
+const figuresPart = (model: PageModel, graphs: Graph[], hero?: Graph) => html`<section class="q-data__sec q-vis" id="visualise" aria-labelledby="figures-h">
+    <div class="q-data__bar"><h3 id="figures-h" tabindex="-1">Figures</h3></div>${graphs.map((graph) => html`${graph === hero ? html`<span id="hero"></span>` : null}${graphPart(model, graph, { level: 4, label: figureLabel(model, graph, graph === hero) })}`)}
+  </section>`;
 
 // ---------- Data ----------
 
@@ -532,10 +535,10 @@ function fullDataRow(files: FullDataFile[]): Markup {
 </details></li>`;
 }
 
-/** The anchors of the Data view's sections. The script in <head> knows them by their first word. */
+/** The anchors of the parts of Data. */
 const DATA = { tables: "data-tables", external: "data-external", files: "data-files", citation: "data-citation", ai: "data-ai" } as const;
 
-function dataFrame(model: PageModel, crateSize: number): Markup {
+function dataFrame(model: PageModel, crateSize: number, figures: Markup | null): Markup {
   const { preprint, manuscript, graphs, tables, files, fullData, external: remote, prompt, attribution } = model;
   const paper = Boolean(preprint || manuscript);
   const cards = graphs.length === 0;
@@ -543,6 +546,7 @@ function dataFrame(model: PageModel, crateSize: number): Markup {
 <section class="q-frame q-data" id="data" aria-labelledby="data-title">
   <header class="q-data__head"><h2 class="q-data__title" id="data-title" tabindex="-1">Data</h2>
     <p class="q-note">Download each table${tables.every(({ format }) => format === "csv") ? " as CSV or JSON" : ""}, or discuss the ${paper ? "paper" : "dataset"} with an AI assistant.</p>${wholeQuod(model)}</header>
+  ${figures}
   ${tables.length ? html`<section class="q-data__sec" id="${DATA.tables}" aria-labelledby="tables-h">
     <div class="q-data__bar"><h3 id="tables-h">Data tables</h3></div>
     ${cards ? tables.map(tableSection) : html`<ul class="q-rows">${tables.map(tableRow)}</ul>`}
@@ -579,31 +583,29 @@ function dataFrame(model: PageModel, crateSize: number): Markup {
 // ---------- Page ----------
 
 /**
- * Runs before first paint: the saved theme, and which frame to show, so nothing flashes. It also drops
- * <base>, which would send #links away from /index.html and break a copy served somewhere else. It is
- * only needed where the address lacks its final slash.
+ * Runs before first paint, so nothing flashes: the saved theme, and whether the top bar repeats the title, which it
+ * does not while the title itself is on screen. It also drops <base>, which would send #links away from
+ * /index.html and break a copy served somewhere else. It is only needed where the address lacks its final slash.
+ * It hides nothing: a host may drop either script and the whole page can still be read.
  */
-const boot = (views: string[], landing: string) => `(function(d){var t,b=document.querySelector("base");if(b&&new URL(b.href).pathname!==location.pathname+"/")b.remove();
+const boot = (titleFirst: boolean) => `(function(d){var t,b=document.querySelector("base");if(b&&new URL(b.href).pathname!==location.pathname+"/")b.remove();
 try{t=localStorage.getItem("quod-theme")}catch(e){}
 if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
-d.dataset.theme=t;d.classList.add("js");
-var h=location.hash,a=${JSON.stringify(views)},v=h==="#visualise"||h.indexOf("#g-")===0?"visualise":/^#(data$|data-|t-)/.test(h)?"data":/^#(preprint$|paper-|hero$|s-|fig-|fn)/.test(h)?"preprint":${JSON.stringify(landing)};
-d.dataset.view=a.indexOf(v)<0?a[0]:v})(document.documentElement)`;
+d.dataset.theme=t;d.classList.add("js");${titleFirst ? 'if(!location.hash)d.setAttribute("data-heading","")' : ""}})(document.documentElement)`;
 
 export function renderPage(model: PageModel, crateSize: number): string {
-  const { preprint, manuscript, dataset, description, headJsonLd, canonicalUrl, baseHref, makeOneUrl, slug, graphs, tables, files, chat, doi } = model;
+  const { preprint, manuscript, dataset, description, headJsonLd, canonicalUrl, baseHref, makeOneUrl, slug, graphs, tables, files, chat, doi, layout } = model;
   const title = preprint?.title ?? dataset.name;
-  const views = viewsOf(model);
-  const landing = landingOf(model);
-  const heroGraph = model.layout?.heroFigure === undefined ? undefined : findGraph(graphs, model.layout.heroFigure);
   const paper = Boolean(preprint || manuscript);
-  const rest = arrange(unplaced(graphs, manuscript), model.layout?.figures, findGraph);
-  // Where the page opens on the figures, the key figure comes first and is not listed again. With a paper the
-  // title is on another view, so there it leads the list; without one it is in the band under the title.
-  const leads = heroGraph && landing === "visualise" && rest.includes(heroGraph) ? heroGraph : undefined;
-  if (leads) rest.unshift(...rest.splice(rest.indexOf(leads), 1));
-  const band = heroGraph ? heroBand(model, heroGraph, { copy: paper || !leads, view: paper ? undefined : landing }) : null;
-  const listed = paper ? rest : rest.filter((graph) => graph !== leads);
+  const leads = dataFirst(model);
+  const top = leads ? "data" : paper ? "preprint" : "overview";
+
+  // Every graph runs once. With Data first they are all there, the key figure at the head. Otherwise the key figure is
+  // under the title, the graphs of the text are in the text, and Data has the rest.
+  const heroGraph = layout?.heroFigure === undefined ? undefined : findGraph(graphs, layout.heroFigure);
+  const ordered = arrange(graphs, [...(heroGraph ? [heroGraph.id] : []), ...(layout?.figures ?? [])], findGraph);
+  const placed = inText(manuscript);
+  const listed = leads ? ordered : ordered.filter((graph) => graph !== heroGraph && !placed.has(graph.id));
   /** Where the page finds the rows a graph asks for: a CSV's JSON twin, or the Parquet file and how to read it. */
   const tableInput = (name: string, wanted?: string[]) => {
     const { format, file, json, schema } = tables.find((table) => table.name === name)!;
@@ -617,7 +619,6 @@ export function renderPage(model: PageModel, crateSize: number): string {
     slug,
     doi,
     chat,
-    landing,
     graphs: graphs.map(({ id, title, path, tables: names, files: keys, tableColumns }) => ({
       id,
       title,
@@ -635,20 +636,25 @@ export function renderPage(model: PageModel, crateSize: number): string {
     ({ article, contents, math } = renderManuscript(manuscript, {
       graph: (name, figure) => {
         const graph = graphs.find(({ id }) => id === name);
-        return graph && { markup: graph === heroGraph ? heroPointer(graph, figure) : graphPart(model, graph, { figure }), title: graph.title };
+        const where = leads ? "Shown above, in Data" : graph === heroGraph ? "Shown at the top of the page" : undefined;
+        return graph && { markup: where ? figurePointer(graph, figure, where) : graphPart(model, graph, { figure }), title: graph.title };
       },
-      image: (path) => model.assets.get(path)?.path,
-    }, model.layout?.sections));
+      image: (path, alt) => {
+        const file = model.assets.get(path);
+        return file && { path: file.path, markup: image(file, alt) };
+      },
+    }, layout?.sections));
   }
-  // Every figure, wherever it is shown: those in the text first, then the ones only the figures view has.
-  const figureLinks: NavLink[] = [
-    ...contents.flatMap((entry) => (entry.kind === "figure" ? [{ label: entry.label, href: `#${entry.id}` }] : [])),
-    ...rest.map(({ id, title: label }) => ({ label, href: `#g-${id}` })),
-  ];
+  // Every figure, wherever it is shown: those the layout names, then the others as they follow on the page.
+  const textFigures: NavLink[] = contents.flatMap((entry) => (entry.kind === "figure" ? [{ label: entry.label, href: `#${entry.id}` }] : []));
+  const live = ordered.map(({ id, title: label }) => textFigures.find(({ href }) => href === `#g-${id}`) ?? { label, href: `#g-${id}` });
+  const figureLinks = arrange([...new Set(leads ? [...live, ...textFigures] : [...textFigures, ...live])],
+    [heroGraph?.id ?? "", ...(layout?.figures ?? [])], (links, id) => links.find(({ href }) => href === `#g-${id}`));
+  const firstOf = (links: NavLink[]) => (listed.length ? "#visualise" : links[0]?.href ?? "");
   const tableLinks = (names: string[]): NavLink[] => names.map((name) => ({ label: name, href: `#t-${name}` }));
   // Beside a paper the lists start folded, but for a few figures; each opens as its part is read.
-  const data: NavItem[] = [
-    { label: "Figures", href: rest.length ? "#visualise" : figureLinks[0]?.href ?? "", links: figureLinks, open: !paper || figureLinks.length <= 8 },
+  const parts: NavItem[] = [
+    { label: "Figures", href: firstOf(figureLinks), links: figureLinks, open: !paper || figureLinks.length <= 8 },
     { label: "Data tables", href: `#${DATA.tables}`, links: tableLinks(tables.map(({ name }) => name)), open: !paper },
     { label: "External tables", href: `#${DATA.external}`, links: tableLinks(model.external.map(({ tableName }) => tableName)), open: !paper },
     {
@@ -658,7 +664,11 @@ export function renderPage(model: PageModel, crateSize: number): string {
       open: !paper,
     },
   ].filter(({ links }) => links.length);
-  data.push({ label: "Citation", href: `#${DATA.citation}` }, { label: "Discuss with AI", href: `#${DATA.ai}` });
+  parts.push({ label: "Citation", href: `#${DATA.citation}` }, { label: "Discuss with AI", href: `#${DATA.ai}` });
+  const data = dataFrame(model, crateSize, listed.length ? figuresPart(model, listed, heroGraph) : null);
+  const hero = heroGraph && !leads ? heroBand(model, heroGraph) : null;
+  const main = paper ? [paperFrame(model, article, hero, firstOf(live)), data] : [overview(model, hero, firstOf(live)), data];
+  if (leads) main.reverse();
   // frame-src 'none' does not touch the srcdoc graph iframes; it stops a graph navigating its iframe to
   // another site. script-src cannot be set here: the iframes inherit this policy and need inline scripts.
   return `<!doctype html>\n${html`<html lang="en">
@@ -675,7 +685,7 @@ ${canonicalUrl ? html`<link rel="canonical" href="${canonicalUrl}">` : null}
 <link rel="describedby" href="ro-crate-metadata.json">
 <link rel="alternate" type="text/markdown" href="llms.txt">
 <link rel="icon" href="${faviconUrl}">
-<script>${raw(boot(views, landing))}</script>
+<script>${raw(boot(!leads))}</script>
 <link rel="stylesheet" href="assets/quod-fonts.css">
 <link rel="stylesheet" href="assets/quod-page.css">
 ${math ? html`<link rel="stylesheet" href="assets/katex/katex.min.css">\n` : null}
@@ -683,14 +693,14 @@ ${math ? html`<link rel="stylesheet" href="assets/katex/katex.min.css">\n` : nul
 ${headJsonLd.map((value) => html`<script type="application/ld+json">${scriptJson(value)}</script>\n`)}</head>
 <body>
 <header class="q-nav">
-  <a class="q-nav__brand" href="#${landing}">${quodMark(24)}<span>Quod</span></a>
-  <a class="q-nav__paper" href="#${views[0]}" title="${title}"><span class="q-nav__title">${title}</span>${doi ? html`<span class="q-nav__doi q-mono">${doi}</span>` : null}</a>
+  <a class="q-nav__brand" href="#${top}">${quodMark(24)}<span>Quod</span></a>
+  <a class="q-nav__paper" href="#${paper ? "preprint" : "overview"}" title="${title}"><span class="q-nav__title">${title}</span>${doi ? html`<span class="q-nav__doi q-mono">${doi}</span>` : null}</a>
   <button type="button" class="q-tool q-nav__theme q-js" aria-label="Switch theme" title="Switch theme">${icon("light", 20)}${icon("dark", 20)}</button>
   <a class="q-btn q-btn--ghost q-nav__cta" href="${makeOneUrl}" aria-label="Make your own Quod"><span class="q-nav__long">Make your own</span>${icon("next", 20)}</a>
 </header>
 <div class="q-shell">
-${contentsAside(paper, contents, data)}
-<main>${paper ? paperFrame(model, article, band) : overview(model, band)}${rest.length ? visualiseFrame(model, listed, leads) : null}${dataFrame(model, crateSize)}</main>
+${contentsAside(paper, contents, parts, leads)}
+<main>${main}</main>
 </div>
 <script type="application/json" id="quod-config">${scriptJson(config)}</script>
 </body>

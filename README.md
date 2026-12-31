@@ -151,8 +151,9 @@ footnotes and LaTeX math, and `![Caption](graphs/fig1.js)` places a live graph i
 <details>
 <summary><b>Arranging the page</b></summary>
 
-`quod:layout` on the root dataset of `ro-crate-metadata.json` is optional. It chooses the view the page opens on, the
-order of sections and figures, and one key figure to show live below the headline finding:
+`quod:layout` on the root dataset of `ro-crate-metadata.json` is optional. It chooses whether the
+page starts with the paper or with its figures and data, the order of sections and figures, and one key figure to show
+live below the headline finding:
 
 ```json
 "quod:layout": { "focus": "manuscript", "sections": ["abstract", "results"], "figures": ["fig2", "fig1"], "heroFigure": "fig2" }

@@ -5,6 +5,21 @@ All notable changes to this project are recorded here. The format is based on
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). See the
 [versioning policy](GOVERNANCE.md#versioning-policy).
 
+## [Unreleased]
+
+### Changed
+
+- **Viewer:** the page is one document that scrolls from the paper into its data, instead of views that replace each
+  other, so browser search and print cover all of it. The sidebar follows the reader through both. With `quod:layout`
+  `focus` set to `data`, or to `figures` where some are not in the text, Data comes first, headed by the figures.
+- **Figures** are on the page once each. Data lists only those that are not in the paper above it, and the sidebar
+  lists them all and leads to each where it is. Links to `#preprint`, `#visualise`, `#data`, sections, graphs and tables
+  work as before; `#publication`, `#tables`, `#files`, `#ai`, `#fig-<graph>` and `?view=data` work too.
+
+### Fixed
+
+- Images of the paper keep their place while they load, so a link to a part below them lands on it.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added

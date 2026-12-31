@@ -11,7 +11,8 @@ import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type Browser, type BrowserContextOptions, chromium, type FrameLocator, type Page } from "playwright";
 import { emitPageBundle } from "../../page/src/compile.js";
-import { follow, sidebar } from "./nav.js";
+import { imageSize } from "../../page/src/image-size.js";
+import { follow, landed, outline, sidebar } from "./nav.js";
 
 const SANDBOX = "allow-scripts";
 const CSP = "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'";
@@ -272,9 +273,12 @@ after(async () => {
 });
 
 /** A page that records anything it asks of another origin, and every error it logs. */
-async function open(path: string, options: BrowserContextOptions = {}) {
+async function open(path: string, { still = false, ...options }: BrowserContextOptions & { still?: boolean } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "dark", reducedMotion: "reduce", ...options });
   context.setDefaultTimeout(15000);
+  // `still`: graphs do not start as they come near, only where a link leads. They keep their place, and a small CI
+  // runner its time: each one is a frame of its own with a copy of the libraries.
+  if (still) await context.addInitScript(() => { IntersectionObserver.prototype.observe = () => {}; });
   const page = await context.newPage();
   const outside: string[] = [];
   const errors: string[] = [];
@@ -431,6 +435,14 @@ test("a missing JSON twin is generated, and files outside the crate are refused"
   }, join(temp, "refused")), /outside the output folder/);
 });
 
+test("an image has its size in the HTML, so that one that loads late moves nothing", () => {
+  assert.deepEqual(imageSize(readFileSync(fileURLToPath(new URL("fixtures/markdown-paper/assets/pipeline.png", import.meta.url)))), { width: 1280, height: 240 });
+  assert.deepEqual(imageSize(Buffer.from("47494638396128001400", "hex")), { width: 40, height: 20 });
+  // A JPEG with an APP0 and a Huffman table before its progressive frame of 300 by 200.
+  assert.deepEqual(imageSize(Buffer.from("ffd8ffe000040000ffc400040000ffc2000b0800c8012c01011100", "hex")), { width: 300, height: 200 });
+  for (const other of ["", "ffd8", "ffd8ffe0ffff", "52494646000000005745425056503820"]) assert.equal(imageSize(Buffer.from(other, "hex")), undefined, other);
+});
+
 test("files the build has hashed keep their bytes, and stale ones are replaced", () => {
   const crateDir = join(temp, "probe-crate-built");
   const { crate, preprint } = writeProbeCrate(crateDir, evil);
@@ -447,14 +459,14 @@ test("files the build has hashed keep their bytes, and stale ones are replaced",
 });
 
 describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
-  test("Culex under a /<repo>/ path: three frames, three graphs, nothing from outside", async () => {
+  test("Culex under a /<repo>/ path: one page, three graphs, nothing from outside", async () => {
     const { page, outside, errors, context: tab } = await open("/culex-repo/");
     const title = readJson(join(example, "preprint.json")).title;
     assert.equal(await page.locator("#paper-title").innerText(), title);
     assert.equal(await page.locator("#quod-static").count(), 0, "the static summary is gone once the page starts");
     assert.equal(await page.locator("h1").count(), 1);
     assert.equal(await page.locator("#paper-title").evaluate((node) => getComputedStyle(node).textAlign), "left");
-    assert.deepEqual(await page.locator(".q-frame:visible").evaluateAll((all) => all.map((node) => node.id)), ["preprint"]);
+    assert.deepEqual(await outline(page), { parts: ["preprint", "data"], graphs: ["g-shared-alleles", "g-absence-tests", "g-synteny-dotplots"] });
 
     const more = page.locator(".q-toc__more");
     assert.equal(await more.getAttribute("open"), null);
@@ -473,7 +485,9 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     }
 
     await follow(page, "#data");
-    // Until the next frame is painted, Chromium still sends clicks to the graph iframes just hidden here.
+    await follow(page, "#data-tables");
+    await landed(page, "#data-tables");
+    // Until the next frame is painted, Chromium still sends clicks to the graph iframes that were just here.
     await page.evaluate(async () => { for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame); });
     assert.equal(await page.locator(".q-row__main[open]").count(), 0);
     const row = page.locator(".q-row", { hasText: "d_statistics" });
@@ -494,22 +508,25 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     const claude = (await page.locator('[data-chat="Claude"]').getAttribute("href"))!;
     assert.ok(claude.startsWith("https://claude.ai/new?q=") && claude.length < 6100, `${claude.length}`);
 
+    const left = await page.evaluate(() => scrollY);
     await page.goBack();
-    assert.equal(await page.locator("html").getAttribute("data-view"), "visualise");
+    await landed(page, "#data");
+    await page.goBack();
+    await until(() => page.evaluate(() => [location.hash, scrollY] as const), ([hash, y]) => hash === "#visualise" && y < left, "the figures, where they were left");
     assert.deepEqual(outside, []);
     assert.deepEqual(errors, []);
     await tab.close();
   });
 
   test("a phone gets compact graphs, a contents bar and no sideways scroll", async () => {
-    const { page, errors, context: tab } = await open("/culex-repo/", { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+    const { page, errors, context: tab } = await open("/culex-repo/", { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, still: true });
     assert.equal(await page.locator(".q-toc__body").isVisible(), false);
     await page.locator(".q-toc__toggle").tap();
     await page.locator(".q-toc__body").getByText("Introduction").tap();
     assert.equal(await page.locator(".q-toc__body").isVisible(), false);
     for (const view of ["preprint", "visualise", "data"]) {
       await follow(page, `#${view}`);
-      await page.waitForFunction((id) => document.documentElement.dataset.view === id, view);
+      await landed(page, `#${view}`);
       assert.equal(await page.locator(".q-toc__body").isVisible(), false, "the drawer closes");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375, view);
     }
@@ -523,7 +540,7 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
   for (const [device, viewport] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 844 }]] as const) {
     for (const colorScheme of ["dark", "light"] as const) {
       test(`one sidebar leads everywhere: ${device}, ${colorScheme}`, async () => {
-        const { page, outside, errors, context: tab } = await open("/culex-repo/", { viewport, colorScheme, ...(device === "phone" ? { isMobile: true, hasTouch: true } : {}) });
+        const { page, outside, errors, context: tab } = await open("/culex-repo/", { viewport, colorScheme, still: true, ...(device === "phone" ? { isMobile: true, hasTouch: true } : {}) });
         const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         const view = () => page.locator("html").getAttribute("data-view");
         assert.equal(await page.locator(".q-pager").count(), 0);
@@ -544,15 +561,16 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
         for (const file of ["ro-crate-metadata.json", "croissant.json", "llms.txt"]) assert.equal(await page.locator(`.q-toc__item[href="${file}"]`).count(), 1);
 
         for (const [href, expected, current] of [
-          ["#visualise", "visualise", null], ["#g-absence-tests", "visualise", "#g-absence-tests"], ["#data-tables", "data", "#data-tables"],
-          ["#t-inversions", "data", "#t-inversions"], ["#data-citation", "data", null], ["#data-ai", "data", null],
-          ["#s-introduction", "preprint", "#s-introduction"], ["#data", "data", "#data-tables"], ["#preprint", "preprint", "#s-introduction"],
+          ["#visualise", "data", "#visualise"], ["#g-absence-tests", "data", "#g-absence-tests"], ["#data-tables", "data", "#data-tables"],
+          ["#t-inversions", "data", "#t-inversions"], ["#data-citation", "data", "#data-citation"], ["#data-ai", "data", "#data-ai"],
+          ["#s-introduction", "preprint", "#s-introduction"], ["#data", "data", "#visualise"], ["#preprint", "preprint", "#s-abstract"],
         ] as const) {
           await follow(page, href);
-          await until(view, (value) => value === expected, `${href} to open its view`);
+          await landed(page, href);
+          await until(view, (value) => value === expected, `${href} to be in its group`);
           await until(() => page.evaluate(() => location.hash), (value) => value === href, `${href} in the address`);
           assert.equal(await sideways(), 0, href);
-          if (current) await until(() => page.locator('.q-toc [aria-current="true"]').getAttribute("href"), (value) => value === current, `${href} to be marked`);
+          await until(() => page.locator('.q-toc [aria-current="true"]').getAttribute("href"), (value) => value === current, `${href} to be marked`);
           assert.equal(await page.locator(".q-toc__group a[data-current]").textContent(), expected === "preprint" ? "Publication" : "Data");
           assert.ok(await page.locator(href).evaluate((node) => { const { top, bottom } = node.getBoundingClientRect(); return top < innerHeight && bottom > 0; }), `${href} is on screen`);
           if (device === "phone") assert.equal(await page.locator(".q-toc__body").isVisible(), false, "the drawer closes");
@@ -563,7 +581,7 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
       });
 
       test(`figures have room inside their frame: ${device}, ${colorScheme}`, async () => {
-        const { page, context: tab } = await open("/culex-repo/#g-absence-tests", { viewport, colorScheme });
+        const { page, context: tab } = await open("/culex-repo/#g-absence-tests", { viewport, colorScheme, still: true });
         await graph(page, "absence-tests");
         await page.evaluate("globalThis.__name = (value) => value"); // esbuild wraps the named function below in it
         const inset = await page.locator("#g-absence-tests").evaluate((figure) => {
@@ -581,23 +599,120 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     }
   }
 
-  test("an address opens its view, before the page's script and after it", async () => {
-    for (const [hash, expected, current] of [
-      ["", "preprint", "#s-abstract"], ["#preprint", "preprint", "#s-abstract"], ["#visualise", "visualise", "#g-shared-alleles"], ["#data", "data", "#data-tables"],
-      ["#s-results-synteny", "preprint", "#s-results-synteny"], ["#g-synteny-dotplots", "visualise", "#g-synteny-dotplots"], ["#t-d_statistics", "data", "#t-d_statistics"],
-      ["#data-files", "data", "#data-files"], ["#gone", "preprint", "#s-abstract"], ["#%E0%A4%A", "preprint", "#s-abstract"],
+  test("an address leads to its place, also by its other names", async () => {
+    const marked = (page: Page, current: string, what: string) => until(() => page.locator('.q-toc [aria-current="true"]').getAttribute("href"), (value) => value === current, `${what} to be marked`);
+    const group = (page: Page) => page.locator("html").getAttribute("data-view");
+    // As the page is opened.
+    for (const [address, place, expected, current] of [
+      ["", null, "preprint", "#s-abstract"], ["#gone", null, "preprint", "#s-abstract"], ["#%E0%A4%A", null, "preprint", "#s-abstract"], ["?view=other", null, "preprint", "#s-abstract"],
+      ["#s-results-synteny", "#s-results-synteny", "preprint", "#s-results-synteny"], ["#view=data", "#data", "data", "#visualise"], ["?view=data", "#data", "data", "#visualise"],
+      ["#fig-synteny-dotplots", "#g-synteny-dotplots", "data", "#g-synteny-dotplots"], ["#t-d_statistics", "#t-d_statistics", "data", "#t-d_statistics"], ["#citation", "#data-citation", "data", "#data-citation"],
     ] as const) {
-      const { page, errors, context: tab } = await open(`/culex-repo/${hash}`);
-      assert.equal(await page.locator("html").getAttribute("data-view"), expected, hash);
-      await until(() => page.locator('.q-toc [aria-current="true"]').getAttribute("href"), (value) => value === current, `${hash} to be marked`);
-      assert.deepEqual(errors, [], hash);
-      const early = await page.locator("head script:not([src], [type])").textContent();
-      assert.equal(await page.evaluate((script) => { delete document.documentElement.dataset.view; (0, eval)(script!); return document.documentElement.dataset.view; }, early), expected, `${hash} before the script`);
+      const { page, errors, context: tab } = await open(`/culex-repo/${address}`, { still: true });
+      if (place) await landed(page, place);
+      else assert.equal(await page.evaluate(() => scrollY), 0, address);
+      await marked(page, current, address);
+      assert.equal(await group(page), expected, address);
+      assert.deepEqual(errors, [], address);
       await tab.close();
+    }
+    // On the open page, as a link in a host's own frame or a reader's edit gives it.
+    const { page, errors, context: tab } = await open("/culex-repo/", { still: true });
+    for (const [hash, place, expected, current] of [
+      ["#data", "#data", "data", "#visualise"], ["#publication", "#preprint", "preprint", "#s-abstract"], ["#view=data", "#data", "data", "#visualise"], ["#preprint", "#preprint", "preprint", "#s-abstract"],
+      ["#visualise", "#visualise", "data", "#visualise"], ["#s-results-synteny", "#s-results-synteny", "preprint", "#s-results-synteny"], ["#figures", "#visualise", "data", "#visualise"],
+      ["#g-synteny-dotplots", "#g-synteny-dotplots", "data", "#g-synteny-dotplots"], ["#fig-absence-tests", "#g-absence-tests", "data", "#g-absence-tests"],
+      ["#tables", "#data-tables", "data", "#data-tables"], ["#files", "#data-files", "data", "#data-files"], ["#citation", "#data-citation", "data", "#data-citation"], ["#ai", "#data-ai", "data", "#data-ai"],
+    ] as const) {
+      await page.evaluate((to) => { location.hash = to; }, hash);
+      await marked(page, current, hash);
+      await landed(page, place);
+      assert.equal(await group(page), expected, hash);
+    }
+    assert.deepEqual(errors, []);
+    await tab.close();
+  });
+
+  test("the paper scrolls on into the data, and the sidebar follows through both", async () => {
+    const { page, errors, context: tab } = await open("/culex-repo/", { still: true });
+    const seen = await page.evaluate(async () => {
+      const steps: { group: string; view: string; current: string; marked: number; order: number }[] = [];
+      const links = [...document.querySelectorAll<HTMLAnchorElement>(".q-toc__body a")];
+      for (;;) {
+        for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
+        const current = document.querySelectorAll<HTMLAnchorElement>('.q-toc [aria-current="true"]');
+        steps.push({
+          group: document.querySelector(".q-toc__group a[data-current]")!.textContent!, view: document.documentElement.dataset.view!,
+          current: current[0]!.hash, marked: current.length, order: links.indexOf(current[0]!),
+        });
+        if (innerHeight + scrollY >= document.documentElement.scrollHeight - 1) return steps;
+        scrollBy(0, innerHeight * 0.75); // each step is painted, in software on CI; layout.test.ts takes small ones
+      }
+    });
+    assert.ok(seen.every(({ marked }) => marked === 1), "one place is marked at every step");
+    assert.deepEqual(seen.map(({ order }) => order), seen.map(({ order }) => order).sort((a, b) => a - b), "the mark only moves down");
+    assert.deepEqual([...new Set(seen.map(({ group }) => group))], ["Publication", "Data"]);
+    assert.deepEqual([...new Set(seen.map(({ view }) => view))], ["preprint", "data"]);
+    const marks = seen.map(({ current }) => current);
+    assert.equal(marks[0], "#s-abstract");
+    assert.equal(marks.at(-1), "#data-ai");
+    assert.ok(new Set(marks).size > 15, `${new Set(marks).size} places marked`);
+    const [paper, data] = await page.evaluate(() => ["#preprint", "#data"].map((id) => document.querySelector(id)!.getBoundingClientRect()).map(({ top, bottom }) => [top, bottom]));
+    assert.ok(data![0]! >= paper![1]! && data![0]! - paper![1]! < 200, "one follows the other");
+    assert.deepEqual(errors, []);
+    await tab.close();
+  });
+
+  test("graphs start as they come near, and at once where a link leads, not where a glide passes", async () => {
+    const { page, errors, context: tab } = await open("/culex-repo/", { reducedMotion: "no-preference" });
+    const states = () => page.locator(".q-graph__canvas").evaluateAll((all) => all.map((node) => (node as HTMLElement).dataset.state));
+    assert.deepEqual(await states(), ["idle", "idle", "idle"], "far below the title");
+    await page.evaluate(() => { (globalThis as any).first = new Promise((done) => new MutationObserver(([change]) => done((change!.target as Element).closest(".q-graph")!.id)).observe(document.querySelector("#data")!, { subtree: true, attributeFilter: ["data-state"] })); });
+    await follow(page, "#g-synteny-dotplots");
+    assert.equal(await page.evaluate(() => (globalThis as any).first), "g-synteny-dotplots");
+    await landed(page, "#g-synteny-dotplots");
+    await page.locator('#g-synteny-dotplots [data-state="ready"]').waitFor();
+    await follow(page, "#data-ai");
+    await landed(page, "#data-ai");
+    await follow(page, "#preprint");
+    await landed(page, "#preprint");
+    assert.equal((await states())[0], "idle", "two glides went past it");
+    assert.deepEqual(errors, []);
+    await tab.close();
+
+    const old = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await old.addInitScript(() => { delete (window as any).IntersectionObserver; });
+    const plain = await old.newPage();
+    await plain.goto(`${site}/culex-repo/`);
+    await until(() => plain.locator('[data-state="ready"]').count(), (ready) => ready === 3, "every graph, without IntersectionObserver");
+    await old.close();
+  });
+
+  test("the whole page prints, and a host that drops either script still shows all of it", async () => {
+    const { page, context: tab } = await open("/culex-repo/");
+    await page.emulateMedia({ media: "print" });
+    assert.deepEqual((await outline(page)).parts, ["preprint", "data"]);
+    assert.equal(await page.locator(".q-nav:visible, .q-toc:visible").count(), 0);
+    assert.ok(await page.locator("#data").evaluate((node) => node.getBoundingClientRect().width > innerWidth * 0.9), "over the whole sheet");
+    await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+    await until(() => page.locator('[data-state="ready"]').count(), (ready) => ready === 3, "every graph");
+    await tab.close();
+
+    const html = readFileSync(join(culexOut, "index.html"), "utf8");
+    const boot = /<script>[\s\S]*?<\/script>/;
+    const module = /<script type="module"[\s\S]*?<\/script>/;
+    for (const [name, drop] of [["boot", [boot]], ["module", [module]], ["both", [boot, module]]] as const) {
+      writeFileSync(join(culexOut, `no-${name}.html`), drop.reduce((text, script) => text.replace(script, ""), html));
+      const { page: bare, errors, context: other } = await open(`/culex-repo/no-${name}.html`);
+      const { parts, graphs } = await outline(bare);
+      assert.deepEqual([parts, graphs.length], [["preprint", "data"], 3], name);
+      assert.ok(await bare.locator("#data-tables").isVisible());
+      assert.deepEqual(errors, [], name);
+      await other.close();
     }
   });
 
-  test("Download Quod is in the header and the Data view, on a desktop and a phone, with and without JavaScript", async () => {
+  test("Download Quod is in the header and in Data, on a desktop and a phone, with and without JavaScript", async () => {
     const crateDir = join(temp, "probe-crate-zip-browser");
     emitPageBundle({
       crateDir: example,
@@ -614,7 +729,6 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
           const { page, outside, errors, context: tab } = await open("/zip/", { viewport, colorScheme, javaScriptEnabled });
           const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
           for (const where of ["#preprint .q-pre__actions", "#data .q-data__head"]) {
-            if (javaScriptEnabled && where.startsWith("#data")) await page.goto(`${site}/zip/#data`);
             const button = page.locator(`${where} a.q-zip`);
             assert.equal(await button.isVisible(), true, `${what} ${where}`);
             const box = (await button.boundingBox())!;
@@ -635,10 +749,10 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     }
   });
 
-  test("without JavaScript the sidebar is unfolded and every view can be read", async () => {
+  test("without JavaScript the sidebar is unfolded and the whole page can be read", async () => {
     for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
       const { page, context: tab } = await open("/culex-repo/", { javaScriptEnabled: false, viewport });
-      assert.deepEqual(await page.locator(".q-frame:visible").count(), 3);
+      assert.deepEqual((await outline(page)).parts, ["preprint", "data"]);
       assert.equal(await page.locator(".q-toc__fold:visible, .q-toc__toggle:visible, .q-toc__top:visible").count(), 0);
       const link = page.locator('.q-toc__item[href="#t-inversions"]');
       assert.ok(await link.isVisible());
@@ -649,8 +763,8 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
     }
   });
 
-  test("on a phone, links land just clear of the contents bar in every view", async () => {
-    const { page, errors, context: tab } = await open("/culex-repo/", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test("on a phone, links land just clear of the contents bar in every part", async () => {
+    const { page, errors, context: tab } = await open("/culex-repo/", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, still: true });
     const links = await page.locator('.q-toc__body a[href^="#"]').evaluateAll((all) => all.map((link) => link.getAttribute("href")!));
     const table = links.find((hash) => hash.startsWith("#t-"))!;
     const section = links.filter((hash) => hash.startsWith("#s-"))[2]!;
