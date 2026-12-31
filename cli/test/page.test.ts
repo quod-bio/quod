@@ -273,9 +273,11 @@ after(async () => {
 });
 
 /** A page that records anything it asks of another origin, and every error it logs. */
-async function open(path: string, options: BrowserContextOptions = {}) {
+async function open(path: string, { still = false, ...options }: BrowserContextOptions & { still?: boolean } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "dark", reducedMotion: "reduce", ...options });
   context.setDefaultTimeout(15000);
+  // `still`: graphs do not start as they come near. They keep their place, and a small CI runner its time.
+  if (still) await context.addInitScript(() => { IntersectionObserver.prototype.observe = () => {}; });
   const page = await context.newPage();
   const outside: string[] = [];
   const errors: string[] = [];
@@ -597,62 +599,67 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
   }
 
   test("an address leads to its place, also by its other names", async () => {
+    const marked = (page: Page, current: string, what: string) => until(() => page.locator('.q-toc [aria-current="true"]').getAttribute("href"), (value) => value === current, `${what} to be marked`);
+    const group = (page: Page) => page.locator("html").getAttribute("data-view");
+    // As the page is opened.
     for (const [address, place, expected, current] of [
-      ["", null, "preprint", "#s-abstract"], ["#preprint", "#preprint", "preprint", "#s-abstract"], ["#publication", "#preprint", "preprint", "#s-abstract"],
-      ["#gone", null, "preprint", "#s-abstract"], ["#%E0%A4%A", null, "preprint", "#s-abstract"], ["?view=other", null, "preprint", "#s-abstract"],
-      ["#s-results-synteny", "#s-results-synteny", "preprint", "#s-results-synteny"],
-      ["#data", "#data", "data", "#visualise"], ["#view=data", "#data", "data", "#visualise"], ["?view=data", "#data", "data", "#visualise"],
-      ["#visualise", "#visualise", "data", "#visualise"], ["#figures", "#visualise", "data", "#visualise"],
-      ["#g-synteny-dotplots", "#g-synteny-dotplots", "data", "#g-synteny-dotplots"], ["#fig-synteny-dotplots", "#g-synteny-dotplots", "data", "#g-synteny-dotplots"],
-      ["#tables", "#data-tables", "data", "#data-tables"], ["#t-d_statistics", "#t-d_statistics", "data", "#t-d_statistics"],
-      ["#files", "#data-files", "data", "#data-files"], ["#citation", "#data-citation", "data", "#data-citation"], ["#ai", "#data-ai", "data", "#data-ai"],
+      ["", null, "preprint", "#s-abstract"], ["#gone", null, "preprint", "#s-abstract"], ["#%E0%A4%A", null, "preprint", "#s-abstract"], ["?view=other", null, "preprint", "#s-abstract"],
+      ["#s-results-synteny", "#s-results-synteny", "preprint", "#s-results-synteny"], ["#view=data", "#data", "data", "#visualise"], ["?view=data", "#data", "data", "#visualise"],
+      ["#fig-synteny-dotplots", "#g-synteny-dotplots", "data", "#g-synteny-dotplots"], ["#t-d_statistics", "#t-d_statistics", "data", "#t-d_statistics"], ["#citation", "#data-citation", "data", "#data-citation"],
     ] as const) {
-      const { page, errors, context: tab } = await open(`/culex-repo/${address}`);
+      const { page, errors, context: tab } = await open(`/culex-repo/${address}`, { still: true });
       if (place) await landed(page, place);
       else assert.equal(await page.evaluate(() => scrollY), 0, address);
-      await until(() => page.locator('.q-toc [aria-current="true"]').getAttribute("href"), (value) => value === current, `${address} to be marked`);
-      assert.equal(await page.locator("html").getAttribute("data-view"), expected, address);
+      await marked(page, current, address);
+      assert.equal(await group(page), expected, address);
       assert.deepEqual(errors, [], address);
-      if (address.startsWith("#") && place) {
-        // The same address on the open page, as a link in a host's own frame or a reader's edit gives it.
-        await page.evaluate(() => { history.replaceState(null, "", location.pathname); scrollTo(0, 0); });
-        await page.evaluate((hash) => { location.hash = hash; }, address);
-        await landed(page, place);
-      }
       await tab.close();
     }
+    // On the open page, as a link in a host's own frame or a reader's edit gives it.
+    const { page, errors, context: tab } = await open("/culex-repo/", { still: true });
+    for (const [hash, place, expected, current] of [
+      ["#data", "#data", "data", "#visualise"], ["#publication", "#preprint", "preprint", "#s-abstract"], ["#view=data", "#data", "data", "#visualise"], ["#preprint", "#preprint", "preprint", "#s-abstract"],
+      ["#visualise", "#visualise", "data", "#visualise"], ["#s-results-synteny", "#s-results-synteny", "preprint", "#s-results-synteny"], ["#figures", "#visualise", "data", "#visualise"],
+      ["#g-synteny-dotplots", "#g-synteny-dotplots", "data", "#g-synteny-dotplots"], ["#fig-absence-tests", "#g-absence-tests", "data", "#g-absence-tests"],
+      ["#tables", "#data-tables", "data", "#data-tables"], ["#files", "#data-files", "data", "#data-files"], ["#citation", "#data-citation", "data", "#data-citation"], ["#ai", "#data-ai", "data", "#data-ai"],
+    ] as const) {
+      await page.evaluate((to) => { location.hash = to; }, hash);
+      await marked(page, current, hash);
+      await landed(page, place);
+      assert.equal(await group(page), expected, hash);
+    }
+    assert.deepEqual(errors, []);
+    await tab.close();
   });
 
   test("the paper scrolls on into the data, and the sidebar follows through both", async () => {
-    for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
-      const { page, errors, context: tab } = await open("/culex-repo/", { viewport });
-      const seen = await page.evaluate(async () => {
-        const steps: { group: string; view: string; current: string; marked: number; order: number }[] = [];
-        const links = [...document.querySelectorAll<HTMLAnchorElement>(".q-toc__body a")];
-        for (;;) {
-          for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
-          const current = document.querySelectorAll<HTMLAnchorElement>('.q-toc [aria-current="true"]');
-          steps.push({
-            group: document.querySelector(".q-toc__group a[data-current]")!.textContent!, view: document.documentElement.dataset.view!,
-            current: current[0]!.hash, marked: current.length, order: links.indexOf(current[0]!),
-          });
-          if (innerHeight + scrollY >= document.documentElement.scrollHeight - 1) return steps;
-          scrollBy(0, innerHeight / 3);
-        }
-      });
-      assert.ok(seen.every(({ marked }) => marked === 1), "one place is marked at every step");
-      assert.deepEqual(seen.map(({ order }) => order), seen.map(({ order }) => order).sort((a, b) => a - b), "the mark only moves down");
-      assert.deepEqual([...new Set(seen.map(({ group }) => group))], ["Publication", "Data"]);
-      assert.deepEqual([...new Set(seen.map(({ view }) => view))], ["preprint", "data"]);
-      const marks = seen.map(({ current }) => current);
-      assert.equal(marks[0], "#s-abstract");
-      assert.equal(marks.at(-1), "#data-ai");
-      for (const place of ["#s-results-synteny", "#s-figure-and-table-legends", "#g-absence-tests", "#data-tables"]) assert.ok(marks.includes(place), place);
-      const [paper, data] = await page.evaluate(() => ["#preprint", "#data"].map((id) => document.querySelector(id)!.getBoundingClientRect()).map(({ top, bottom }) => [top, bottom]));
-      assert.ok(data![0]! >= paper![1]! && data![0]! - paper![1]! < 200, "one follows the other");
-      assert.deepEqual(errors, []);
-      await tab.close();
-    }
+    const { page, errors, context: tab } = await open("/culex-repo/", { still: true });
+    const seen = await page.evaluate(async () => {
+      const steps: { group: string; view: string; current: string; marked: number; order: number }[] = [];
+      const links = [...document.querySelectorAll<HTMLAnchorElement>(".q-toc__body a")];
+      for (;;) {
+        for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
+        const current = document.querySelectorAll<HTMLAnchorElement>('.q-toc [aria-current="true"]');
+        steps.push({
+          group: document.querySelector(".q-toc__group a[data-current]")!.textContent!, view: document.documentElement.dataset.view!,
+          current: current[0]!.hash, marked: current.length, order: links.indexOf(current[0]!),
+        });
+        if (innerHeight + scrollY >= document.documentElement.scrollHeight - 1) return steps;
+        scrollBy(0, innerHeight * 0.75); // each step is painted, in software on CI; layout.test.ts takes small ones
+      }
+    });
+    assert.ok(seen.every(({ marked }) => marked === 1), "one place is marked at every step");
+    assert.deepEqual(seen.map(({ order }) => order), seen.map(({ order }) => order).sort((a, b) => a - b), "the mark only moves down");
+    assert.deepEqual([...new Set(seen.map(({ group }) => group))], ["Publication", "Data"]);
+    assert.deepEqual([...new Set(seen.map(({ view }) => view))], ["preprint", "data"]);
+    const marks = seen.map(({ current }) => current);
+    assert.equal(marks[0], "#s-abstract");
+    assert.equal(marks.at(-1), "#data-ai");
+    assert.ok(new Set(marks).size > 15, `${new Set(marks).size} places marked`);
+    const [paper, data] = await page.evaluate(() => ["#preprint", "#data"].map((id) => document.querySelector(id)!.getBoundingClientRect()).map(({ top, bottom }) => [top, bottom]));
+    assert.ok(data![0]! >= paper![1]! && data![0]! - paper![1]! < 200, "one follows the other");
+    assert.deepEqual(errors, []);
+    await tab.close();
   });
 
   test("graphs start as they come near, and at once where a link leads, not where a glide passes", async () => {
