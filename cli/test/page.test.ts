@@ -276,7 +276,8 @@ after(async () => {
 async function open(path: string, { still = false, ...options }: BrowserContextOptions & { still?: boolean } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "dark", reducedMotion: "reduce", ...options });
   context.setDefaultTimeout(15000);
-  // `still`: graphs do not start as they come near. They keep their place, and a small CI runner its time.
+  // `still`: graphs do not start as they come near, only where a link leads. They keep their place, and a small CI
+  // runner its time: each one is a frame of its own with a copy of the libraries.
   if (still) await context.addInitScript(() => { IntersectionObserver.prototype.observe = () => {}; });
   const page = await context.newPage();
   const outside: string[] = [];
@@ -518,7 +519,7 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
   });
 
   test("a phone gets compact graphs, a contents bar and no sideways scroll", async () => {
-    const { page, errors, context: tab } = await open("/culex-repo/", { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+    const { page, errors, context: tab } = await open("/culex-repo/", { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, still: true });
     assert.equal(await page.locator(".q-toc__body").isVisible(), false);
     await page.locator(".q-toc__toggle").tap();
     await page.locator(".q-toc__body").getByText("Introduction").tap();
@@ -539,7 +540,7 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
   for (const [device, viewport] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 844 }]] as const) {
     for (const colorScheme of ["dark", "light"] as const) {
       test(`one sidebar leads everywhere: ${device}, ${colorScheme}`, async () => {
-        const { page, outside, errors, context: tab } = await open("/culex-repo/", { viewport, colorScheme, ...(device === "phone" ? { isMobile: true, hasTouch: true } : {}) });
+        const { page, outside, errors, context: tab } = await open("/culex-repo/", { viewport, colorScheme, still: true, ...(device === "phone" ? { isMobile: true, hasTouch: true } : {}) });
         const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         const view = () => page.locator("html").getAttribute("data-view");
         assert.equal(await page.locator(".q-pager").count(), 0);
@@ -580,7 +581,7 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
       });
 
       test(`figures have room inside their frame: ${device}, ${colorScheme}`, async () => {
-        const { page, context: tab } = await open("/culex-repo/#g-absence-tests", { viewport, colorScheme });
+        const { page, context: tab } = await open("/culex-repo/#g-absence-tests", { viewport, colorScheme, still: true });
         await graph(page, "absence-tests");
         await page.evaluate("globalThis.__name = (value) => value"); // esbuild wraps the named function below in it
         const inset = await page.locator("#g-absence-tests").evaluate((figure) => {
@@ -763,7 +764,7 @@ describe("in the browser", { concurrency: 4, timeout: 180000 }, () => {
   });
 
   test("on a phone, links land just clear of the contents bar in every part", async () => {
-    const { page, errors, context: tab } = await open("/culex-repo/", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const { page, errors, context: tab } = await open("/culex-repo/", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, still: true });
     const links = await page.locator('.q-toc__body a[href^="#"]').evaluateAll((all) => all.map((link) => link.getAttribute("href")!));
     const table = links.find((hash) => hash.startsWith("#t-"))!;
     const section = links.filter((hash) => hash.startsWith("#s-"))[2]!;
