@@ -9,6 +9,7 @@ import { extname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
+import { landed, outline } from "./nav.js";
 
 const cli = fileURLToPath(new URL("../../dist/cli/index.js", import.meta.url));
 const temp = mkdtempSync(join(tmpdir(), "quod-flex-page-"));
@@ -96,8 +97,8 @@ async function open(path: string, options: BrowserContextOptions = {}) {
   return { context, page, problems };
 }
 
-/** The views the sidebar leads to. */
-const views = (page: Page) => page.locator(".q-toc__body a").evaluateAll((links) => links.map((link) => link.getAttribute("href")).filter((href) => ["#preprint", "#visualise", "#data"].includes(href!)));
+/** The parts of the page the sidebar leads to. */
+const parts = (page: Page) => page.locator(".q-toc__body a").evaluateAll((links) => links.map((link) => link.getAttribute("href")).filter((href) => ["#preprint", "#visualise", "#data"].includes(href!)));
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const firstColumn = (page: Page) => page.locator(".q-preview tbody tr:visible td:first-child").first().textContent();
 
@@ -106,7 +107,7 @@ describe("in the browser", () => {
     for (const colorScheme of ["dark", "light"] as const) {
       const { context, page, problems } = await open("dataset/", { colorScheme });
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), colorScheme);
-      assert.deepEqual(await views(page), ["#data"]);
+      assert.deepEqual(await parts(page), ["#data"]);
       assert.equal(await page.locator("#preprint, #visualise, #quod-static").count(), 0);
       assert.ok(await page.locator(".q-over h1").isVisible());
       assert.equal(await page.locator(".q-col").count(), 4);
@@ -139,26 +140,26 @@ describe("in the browser", () => {
 
   test("a preprint without graphs has a Publication and a Data group", async () => {
     const { context, page, problems } = await open("paper/");
-    assert.deepEqual(await views(page), ["#preprint", "#data"]);
-    assert.ok(await page.locator("#preprint").isVisible());
+    assert.deepEqual(await parts(page), ["#preprint", "#data"]);
+    assert.deepEqual((await outline(page)).parts, ["preprint", "data"]);
     await page.locator('.q-toc__group a[href="#data"]').click();
-    await page.locator(".q-col").first().waitFor(); // the view changes on hashchange, after the click returns
+    await landed(page, "#data");
+    assert.ok(await page.locator(".q-col").first().isVisible());
     assert.deepEqual(problems, []);
     await context.close();
   });
 
-  test("a figure without a preprint starts on its figures, under the overview, and exports", async () => {
+  test("a figure without a preprint heads the data, under the overview, and exports", async () => {
     const { context, page, problems } = await open("figure/");
-    assert.deepEqual(await views(page), ["#data", "#visualise"]);
+    assert.deepEqual(await parts(page), ["#data", "#visualise"]);
     assert.ok(await page.locator(".q-over h1").isVisible());
-    assert.ok(await page.locator("#visualise").isVisible());
-    assert.ok(!(await page.locator("#data").isVisible()));
+    assert.ok(await page.locator("#data > #visualise").isVisible());
     await page.locator('.q-graph__canvas[data-state="ready"]').waitFor();
     const download = page.waitForEvent("download");
     await page.locator('[data-action="export"]').click();
     assert.equal((await download).suggestedFilename(), "figure-overview.png");
     await page.locator('.q-toc__group a[href="#data"]').click();
-    await page.locator("#data").waitFor();
+    await landed(page, "#data");
     assert.deepEqual(problems, []);
     await context.close();
   });

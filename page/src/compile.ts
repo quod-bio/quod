@@ -9,6 +9,7 @@ import { readJsonArray, readTable, readText, sha256File, type TableSchema, type 
 import { parquetRowCount, readParquet } from "../../cli/src/core/parquet.js";
 import { summarizeRows } from "../../cli/src/core/summary.js";
 import { httpUrl } from "./html.js";
+import { imageSize } from "./image-size.js";
 import { buildPrompt } from "./prompt.js";
 import { type DownloadQuod, type PageModel, renderPage } from "./render.js";
 import type { Crate, DataFile, Entity, ExternalTable, Graph, Overview, Preprint, Table } from "./types.js";
@@ -40,7 +41,7 @@ export type PageBundleInput = {
   makeOneUrl?: string;
   /**
    * The "Download Quod" button, for a host that serves the whole Quod as a .zip; this function makes none.
-   * `url` is an http(s) URL or a path on the same site. With `tooLarge` the Data view says why there is no .zip.
+   * `url` is an http(s) URL or a path on the same site. With `tooLarge` the Data section says why there is no .zip.
    */
   downloadQuod?: DownloadQuod;
 };
@@ -221,13 +222,14 @@ export function emitPageBundle(input: PageBundleInput, outDir: string): { files:
     .map((ref: any) => (typeof ref === "string" ? ref : entities.get(ref["@id"])?.name)).filter(Boolean) as string[];
 
   const paperFiles: PageModel["assets"] = new Map();
+  const copyPaperFile = (path: string) => paperFiles.set(path, { ...copy(path), ...imageSize(readFileSync(join(outDir, path))) });
   for (const { path } of [...(preprint?.figures ?? []), ...(preprint?.supplementary ?? [])]) {
     // A remote path is not fetched or embedded: the page loads nothing from another site.
-    if (path && !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(path)) paperFiles.set(path, copy(path));
+    if (path && !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(path)) copyPaperFile(path);
   }
   for (const { image } of manuscript?.figures ?? []) {
     // A missing image is reported by `check`; a build that skipped it leaves the caption alone.
-    if (image && existsSync(join(crateDir, image))) paperFiles.set(image, copy(image));
+    if (image && existsSync(join(crateDir, image))) copyPaperFile(image);
   }
 
   // Math fonts are only copied for a manuscript that may use them.

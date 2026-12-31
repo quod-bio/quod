@@ -6,7 +6,7 @@ Licensed under [Apache-2.0](../LICENSE).
 | Path | What it is |
 |---|---|
 | `src/compile.ts` | `emitPageBundle(input, outDir)`, called by `quod-bio build` to write a Quod's page |
-| `src/render.ts` | The page's HTML: the top bar and the paper, figures and data views |
+| `src/render.ts` | The page's HTML: the top bar, the paper and the data, one under the other |
 | `src/manuscript.ts` | A parsed `manuscript.md` as HTML (the parser is `cli/src/core/manuscript.ts`) |
 | `src/toc.ts` | The sidebar: all navigation, in the groups Publication and Data |
 | `src/host/` | What runs on the page: navigation, theme, graph iframes, PNG composition |
@@ -34,9 +34,14 @@ The sidebar (a Contents drawer below 1024px) is the only navigation. **Publicati
 figures in its text; a Quod without a paper has no such group. **Data** has every figure, the tables, external tables,
 machine-readable files, the citation and the AI prompt.
 
-The page shows one view at a time, chosen by the address, so every part has a link: `#preprint`, `#visualise` and `#data`
-are the views; `#s-…` is a section, `#g-…` a graph, `#t-…` a table and `#data-…` a part of the Data view. These are
-public: do not rename them. Without JavaScript all views follow one another and the sidebar is unfolded.
+The page is one document that scrolls from the paper into Data, or from Data into the paper if the layout says so.
+Nothing is hidden, so browser search and print find all of it, and a host may drop either script. The sidebar has the
+groups in the same order and marks what is being read; `data-view` on `<html>` is `preprint` or `data`.
+
+Every part has a link: `#preprint` and `#data` are the two halves and `#visualise` the figures in Data; `#s-…` is a
+section, `#g-…` a graph, `#t-…` a table and `#data-…` a part of Data. These are public: do not rename them. The script
+also takes `#publication`, `#figures`, `#tables`, `#files`, `#citation`, `#ai`, `#fig-<graph>`, and `#view=…` or
+`?view=…` with any of these names. Without JavaScript the sidebar is unfolded.
 
 ## Host metadata
 
@@ -50,24 +55,31 @@ The page then shows a version menu and the handle under the title. A self-hosted
 A host that serves a whole Quod as a `.zip` passes `downloadQuod` to `emitPageBundle` (or sets it on `PageModel`).
 The page makes no `.zip` itself, so `quod-bio build` passes nothing and shows no button.
 
-- `{ url, size?, filename? }`: a **Download Quod** button in the header and at the top of the Data view. `url` is an
+- `{ url, size?, filename? }`: a **Download Quod** button in the header and at the top of Data. `url` is an
   http(s) URL or a path on the same site; anything else shows no button. `size` is in bytes, and `filename` defaults
-  to `<slug>.zip`. Where there are external tables, the Data view says that they are hosted elsewhere.
-- `{ tooLarge: true, size?, limit? }`: no button, and a note in the Data view. Sizes are in bytes.
+  to `<slug>.zip`. Where there are external tables, Data says that they are hosted elsewhere.
+- `{ tooLarge: true, size?, limit? }`: no button, and a note in Data. Sizes are in bytes.
 
 ## Layout
 
 `quod:layout` ([spec](../spec/SPEC.md), section 2.3) reaches `renderPage` as `PageModel.layout`, which a host that
 builds its own model can fill with `layoutOf(crate)` from `cli/src/core/layout.ts`. Everything is arranged in the
-HTML; `quod-page.js` only reads `landing`, the view to open, from `#quod-config`. The key figure is a copy of
-its graph with the id `hero`, started on its own, so `#g-<id>` always leads to the graph's own place. Only where a
-Quod without a paper opens on its figures is it the graph itself.
+HTML. The paper comes first and Data second; `focus: "data"`, or `focus: "figures"` where some graphs are not in the
+text, puts Data first.
+
+Each graph is on the page once, so `#g-<id>` always leads to the graph itself:
+
+- With the paper first, the key figure is below the headline finding, graphs placed in `manuscript.md` are in the text,
+  and Data lists the rest under Figures, or has no Figures part if there are none.
+- With Data first, Data lists them all: the key figure, then the order of the layout.
+- Where the text places a graph that is shown elsewhere, it keeps the caption and a link. The sidebar lists every figure.
+
+A graph starts as it comes near the screen, or at once when a link leads to it.
 
 ## Graph sandbox
 
-The page has only the views a crate has content for: the paper (with `preprint.json` or `manuscript.md`), the
-figures (with graphs not placed in the manuscript) and the data. Without either, an overview from the root dataset heads the page. Without graphs, Data gives each
-table column statistics and its first 50 rows, computed at build time.
+Without `preprint.json` or `manuscript.md`, an overview from the root dataset heads the page, above Data. Without
+graphs, Data gives each table column statistics and its first 50 rows, computed at build time.
 
 Graph code is untrusted. Each graph runs in an iframe with exactly `sandbox="allow-scripts"`, so it has an
 opaque origin, and with the Content Security Policy in [the spec](../spec/SPEC.md) (section 4.1).

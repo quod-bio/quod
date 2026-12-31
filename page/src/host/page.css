@@ -66,9 +66,6 @@ svg { flex: none; }
 html:not(.js) .q-js { display: none; }
 .js .q-static { display: none; }
 .q-static { max-width: var(--size-text-max); margin: 0 auto; padding: var(--space-5) var(--space-4); overflow-wrap: anywhere; }
-.js[data-view="preprint"] .q-frame:not(#preprint),
-.js[data-view="visualise"] .q-frame:not(#visualise),
-.js[data-view="data"] .q-frame:not(#data) { display: none; }
 
 .q-mono { font: var(--type-data); font-variant-numeric: tabular-nums; }
 .q-label { font: var(--type-label); letter-spacing: var(--type-label-tracking); text-transform: uppercase; }
@@ -198,7 +195,7 @@ html:not(.js) .q-js { display: none; }
 /* Newsreader's capitals sit above the middle of their line: 2px down puts them level with the mark and the links. */
 .q-nav__brand span { position: relative; top: 2px; }
 .q-nav__brand:hover { color: var(--text); }
-/* The paper's name stays in the bar once its own heading is out of view. */
+/* The paper's name is in the bar while its own heading is out of view. */
 .q-nav__paper {
   display: flex;
   flex: 1 1 0;
@@ -214,7 +211,7 @@ html:not(.js) .q-js { display: none; }
 .q-nav__paper:hover { color: var(--text); }
 .q-nav__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-nav__doi { flex: none; }
-[data-view="preprint"] .q-nav__paper { visibility: hidden; }
+[data-heading] .q-nav__paper { visibility: hidden; }
 .q-nav__theme { flex: none; width: var(--size-control-md); height: var(--size-control-md); border-color: var(--control-edge); }
 .q-nav__theme:hover { border-color: var(--rule-strong); }
 /* The icon is the mode you would switch to. */
@@ -230,9 +227,15 @@ html:not(.js) .q-js { display: none; }
 }
 @media (max-width: 359.98px) { .q-nav__cta svg { display: none; } }
 
-.q-frame { min-height: calc(100svh - var(--q-nav-h)); }
+/* ---------- Publication and Data: one page, with a strong rule and room on both sides where they meet ---------- */
 
-/* ---------- Shell: the contents tree beside the frames ---------- */
+/* A link to a part puts its rule just under the bars, out of sight. The last part fills a screen, so it can. */
+.q-frame { scroll-margin-top: calc(-1 * var(--q-clear) - 1px); }
+.q-frame:last-child { min-height: calc(100svh - var(--q-nav-h) - var(--q-bar-h) + 1px); }
+.q-frame + .q-frame { margin-top: var(--space-8); border-top: 1px solid var(--rule-strong); }
+.q-frame + .q-data { padding-top: var(--space-9); }
+
+/* ---------- Shell: the contents tree beside the page ---------- */
 
 .q-shell { display: grid; grid-template-columns: var(--q-toc-w) minmax(0, 1fr); align-items: start; }
 .q-shell > main { min-width: 0; }
@@ -432,22 +435,20 @@ h4.q-pre__h, h5.q-pre__h, h6.q-pre__h { margin: var(--space-5) 0 var(--space-1);
 /* ---------- Overview, in place of the preprint ---------- */
 
 .q-over { overflow-wrap: anywhere; }
-[data-heading] .q-nav__paper { visibility: hidden; }
 .q-over__about { max-width: var(--size-text-max); margin-top: var(--space-4); color: var(--text-muted); white-space: pre-line; }
 .q-over__sec { max-width: var(--size-text-max); margin-top: var(--space-5); font: var(--type-body-sm); }
 .q-over__sec h2 { margin-bottom: 6px; font: 600 14px/1.5 var(--font-family-sans); }
 .q-over__sec > ul:not(.q-files) { padding-left: 1.1rem; color: var(--text-muted); list-style: square; }
-.q-over ~ .q-frame { min-height: 0; }
 
 /* ---------- Figures ---------- */
 
 /* 75vw gives the 1200px and 1280px graph widths SPEC 4.1 tests at. 25px is a figure's own padding and border. */
-.q-vis, .q-hero { padding: var(--space-7) calc(max(var(--q-gutter), (100% - var(--q-wide)) / 2) - 25px); }
-.q-vis { --q-wide: clamp(720px, 75vw, 1280px); padding-bottom: var(--space-8); }
+.q-hero, .q-vis > .q-graph { --q-bleed: calc(max(var(--q-gutter), (100% - var(--q-wide)) / 2) - 25px); }
+.q-hero { padding: var(--space-7) var(--q-bleed); }
+/* In Data the figures are wider than the rest. */
+.q-vis > .q-graph { --q-wide: clamp(720px, 75vw, 1280px); margin-inline: var(--q-bleed); }
 /* The key figure, under the title, is wider than the text. */
 .q-hero { --q-wide: clamp(720px, 62vw, 1080px); border-bottom: 1px solid var(--rule); }
-.js[data-view="visualise"] .q-hero[data-on="data"], .js[data-view="data"] .q-hero[data-on="visualise"] { display: none; }
-.q-vis:not(:has(.q-graph)) { padding: 0; }
 .q-graph + .q-graph { margin-top: var(--space-7); }
 
 .q-graph__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-4); padding-bottom: var(--space-3); }
@@ -497,7 +498,8 @@ html:not(.js) .q-graph__box { display: none; }
 @media (max-width: 699.98px) {
   /* 351px of graph on a 375px phone, the width SPEC 4.1 tests at. The frame runs from edge to edge, so that what
      would be its margin and sides is padding: 12px beside the graph, and the text level with the page's. */
-  .q-vis, .q-hero { padding: var(--space-6) 0; }
+  .q-hero { padding: var(--space-6) 0; }
+  .q-vis > .q-graph { margin-inline: 0; }
   .q-graph--framed, .q-graph--inline { border-inline: 0; }
   .q-graph--framed::after, .q-graph--inline::after { content: none; }
   .q-graph--inline { margin-inline: calc(-1 * var(--q-gutter)); }
@@ -524,7 +526,8 @@ html:not(.js) .q-graph__box { display: none; }
 
 /* ---------- Data ---------- */
 
-.q-data { padding: var(--space-7) var(--q-inset) var(--space-8); }
+.q-data { padding-block: var(--space-7) var(--space-8); }
+.q-data > :not(.q-vis), .q-vis > .q-data__bar { margin-inline: var(--q-inset); }
 .q-data__title { font: var(--type-headline-lg); letter-spacing: var(--type-headline-lg-tracking); }
 .q-data__head .q-note { margin-top: var(--space-2); font: var(--type-body); }
 .q-data__zip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin-top: var(--space-4); }
@@ -635,6 +638,7 @@ pre.q-code { margin: 0 0 var(--space-5); padding: var(--space-4); overflow-x: au
 .q-data__foot { margin-top: var(--space-7); padding-top: var(--space-4); border-top: 1px solid var(--rule); color: var(--text-muted); font: var(--type-body-sm); overflow-wrap: anywhere; }
 @media (max-width: 699.98px) {
   .q-data { padding-block: var(--space-6) var(--space-7); }
+  .q-frame + .q-data { padding-top: var(--space-8); }
   .q-data__title { font-size: 32px; letter-spacing: var(--type-headline-md-tracking); }
   .q-row__meta { flex-basis: 100%; margin-left: 0; }
   .q-row__main > summary .q-row__meta { padding-left: 24px; }
@@ -695,6 +699,11 @@ pre.q-code { margin: 0 0 var(--space-5); padding: var(--space-4); overflow-x: au
 
 @media print {
   .q-nav, .q-toc, .q-js, .q-bar, .q-tip { display: none !important; }
+  .q-shell { display: block; }
+  .q-frame:last-child { min-height: 0; }
+  .q-frame + .q-frame { break-before: page; }
+  .q-graph, .q-pre__img { break-inside: avoid; }
+  .q-graph__canvas[data-state="idle"] { height: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

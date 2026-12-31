@@ -1,9 +1,10 @@
 // The browser half of the page. index.html already holds all the content (page/src/render.ts); this adds
-// the navigation between the views, theme, contents tree, copy buttons, assistant links and the graphs.
+// gliding to links, the theme, contents tree, copy buttons, assistant links and the graphs. The page is one
+// document that scrolls: nothing here hides a part of it, so it can be searched and printed whole.
 import { CHAT_LINKS, PAGE_URL } from "../prompt.ts";
 import { loadingDots, stoppedDots } from "./dots.js";
 import { composePng } from "./export-image.js";
-import { glide, glideTime } from "./glide.js";
+import { glide, glideTime, stopGlide } from "./glide.js";
 import { mountGraph } from "./graph-frame.js";
 import { boxScrollbars, pageScrollbar } from "./scrollbar.js";
 import { startTooltips } from "./tooltip.js";
@@ -15,6 +16,8 @@ const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)]
 
 // The summary for readers without JavaScript; this page says the same itself.
 $("#quod-static")?.remove();
+/** The first heading of the page: the title, or that of Data where the author puts it first. */
+const pageHeading = $("main h1, main h2");
 
 // ---------- Theme ----------
 
@@ -67,81 +70,102 @@ matchMedia("(prefers-color-scheme: light)").addEventListener("change", (event) =
   if (!savedTheme()) setTheme(event.matches ? "light" : "dark");
 });
 
-// ---------- Frames: one view at a time, chosen by the hash, so any #id on the page is a link ----------
+// ---------- Links: every #id on the page is a place to scroll to ----------
 
-const frames = $$(".q-frame");
-const viewListeners = [];
-const scrolls = new Map();
-let view = null;
+/** Other names for the parts of the page, in links from elsewhere. */
+const PLACES = {
+  publication: "preprint", paper: "preprint", manuscript: "preprint",
+  figures: "visualise", tables: "data-tables", files: "data-files", citation: "data-citation", ai: "data-ai",
+};
 
-/** The element on this page that a link or an address names. */
-function named(hash) {
-  try { return document.getElementById(decodeURIComponent(hash.slice(1))); } catch { return null; } // malformed
+/** The element a hash names: by its id, or as `#tables`, `#fig-<graph>` or `#view=data`. */
+function placeOf(hash) {
+  let name;
+  try { name = decodeURIComponent(hash.slice(1)).replace(/^view=/, ""); } catch { return null; } // malformed
+  const id = Object.hasOwn(PLACES, name) ? PLACES[name] : name;
+  return document.getElementById(id) ?? document.getElementById(id.replace(/^fig-/, "g-"))
+    ?? (id === "visualise" ? $(".q-graph") : null); // Data has no Figures part: the first one above it
 }
 
-function showView(id) {
-  if (view) scrolls.set(view, scrollY); // where it is left
-  view = id;
-  root.dataset.view = id;
-  for (const link of $$(".q-toc__group a")) {
-    if (link.hash === `#${id}`) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
-    // The figures view belongs to the Data group.
-    link.toggleAttribute("data-current", (link.hash === "#preprint") === (id === "preprint"));
-  }
-  for (const listener of viewListeners) listener(id);
+/** Whether `hash`, which led to `target`, is its id and not another name for it. */
+const namesItself = (target, hash) => decodeURIComponent(hash) === `#${target.id}`;
+
+/** Where the page stands with `target` just below its sticky bars. */
+function restingPlace(target) {
+  const margin = Number.parseFloat(getComputedStyle(root).scrollPaddingTop) + Number.parseFloat(getComputedStyle(target).scrollMarginTop);
+  return Math.round(Math.max(0, Math.min(root.scrollHeight - innerHeight, scrollY + target.getBoundingClientRect().top - margin)));
 }
 
-/** Leaves the keyboard at `target`, which need not be a control. */
+/** Leaves the keyboard at `target`, or at the heading of a part. It need not be a control. */
 function focusOn(target) {
-  if (!target.matches("a, button, input, [tabindex]")) target.tabIndex = -1;
-  target.focus({ preventScroll: true });
+  const place = (target.matches(".q-frame, .q-vis") && $("h1, h2, h3", target)) || target;
+  if (!place.matches("a, button, input, [tabindex]")) place.tabIndex = -1;
+  place.focus({ preventScroll: true });
 }
 
-/** Opens whatever hides `target`. */
+/** Opens whatever hides `target`, and says whether anything did. */
 function reveal(target) {
-  target.closest("details")?.setAttribute("open", "");
+  const outer = target.closest("details:not([open])");
+  outer?.setAttribute("open", "");
   // A table listed as a row opens to show what the link named.
   target.querySelector(":scope > details.q-row__main")?.setAttribute("open", "");
+  return Boolean(outer);
 }
 
-function route({ focus = true } = {}) {
-  const target = named(location.hash);
-  const frame = target?.closest(".q-frame") ?? document.getElementById(config.landing) ?? frames[0];
-  const changed = frame.id !== view;
-  if (changed) showView(frame.id);
-  if (target && target !== frame) {
-    reveal(target);
-    target.scrollIntoView();
-    for (const listener of glideListeners) { listener(target, 0); listener(null); } // there already
-  } else if (changed) {
-    const place = scrolls.get(frame.id);
-    if (target && place === undefined) target.scrollIntoView(); // below the overview, without a paper
-    else scrollTo(0, place ?? 0);
-  } else if (!location.hash) scrollTo(0, 0); // back to before the first link
-  if (changed && focus) focusOn(target && target !== frame ? target : $("[tabindex='-1']", frame) ?? frame);
-}
-
-history.scrollRestoration = "manual";
-addEventListener("hashchange", () => route());
-
-// A link to somewhere in the open view glides there, and leaves the keyboard at what it named.
+/** Called with the target and the time as the page leaves for it, then with null as it stops. */
 const glideListeners = [];
+
+/** The contents mark what a link named, if the page is there: Back returns to where the reader was instead. */
+function arrived(target) {
+  if (Math.abs(restingPlace(target) - scrollY) > 8) return;
+  for (const listener of glideListeners) { listener(target, 0); listener(null); }
+}
+
+/** The address as the page is opened: `#…`, or `?view=…`. The reader may have scrolled before the fonts came. */
+function openAddress() {
+  const target = placeOf(location.hash || `#${new URLSearchParams(location.search).get("view") ?? ""}`);
+  if (!target) return;
+  reveal(target);
+  startAt(target);
+  // A reload, or Back from another site, returns to where the reader was.
+  if (["reload", "back_forward"].includes(performance.getEntriesByType("navigation")[0]?.type)) return;
+  target.scrollIntoView();
+  arrived(target);
+  let still = true;
+  const moved = () => { still = false; };
+  for (const type of ["wheel", "touchstart", "keydown", "pointerdown", "popstate", "hashchange"]) addEventListener(type, moved, { once: true, passive: true });
+  document.fonts.ready.then(() => {
+    if (!still) return;
+    target.scrollIntoView();
+    arrived(target);
+  });
+}
+
+// The browser goes to an id by itself, and on Back to where the reader was. It cannot find another name, or what is folded.
+addEventListener("hashchange", () => {
+  const target = placeOf(location.hash);
+  if (!target) return;
+  startAt(target);
+  if (reveal(target) || !namesItself(target, location.hash)) target.scrollIntoView();
+  arrived(target);
+});
+addEventListener("popstate", stopGlide);
+
+// A link to somewhere on the page glides there, and leaves the keyboard at what it named.
 document.addEventListener("click", (event) => {
   const link = event.target.closest?.('a[href^="#"]');
   if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const top = link.classList.contains("q-toc__top");
-  const target = top ? $("#paper-title") ?? $("h1, h2") : named(link.hash);
-  // A link to the figures or the data starts at their top. Back, and a link to the paper, return to where it was left.
-  if (target?.matches(".q-frame:not(#preprint)") && target.id !== view) scrolls.delete(target.id);
-  if (!top && (!target || target.matches(".q-frame") || !target.closest(".q-frame, .q-hero, .q-over")?.checkVisibility())) return;
+  const target = top ? pageHeading : placeOf(link.hash);
+  if (!target) return;
   event.preventDefault();
   if (!top) {
     reveal(target);
-    if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+    startAt(target);
+    const hash = namesItself(target, link.hash) ? link.hash : `#${target.id}`;
+    if (location.hash !== hash) history.pushState(null, "", hash);
   }
-  const place = top ? 0 : scrollY + target.getBoundingClientRect().top - Number.parseFloat(getComputedStyle(root).scrollPaddingTop);
-  const goal = Math.round(Math.max(0, Math.min(root.scrollHeight - innerHeight, place)));
+  const goal = top ? 0 : restingPlace(target);
   const ms = glideTime(Math.abs(goal - scrollY));
   for (const listener of glideListeners) listener(top ? null : target, ms);
   glide(() => scrollY, (y) => scrollTo(0, y), goal, ms, () => {
@@ -155,11 +179,13 @@ document.addEventListener("click", (event) => {
 {
   const toc = $(".q-toc");
   const toggle = $(".q-toc__toggle");
-  const targetOf = (link) => (link.getAttribute("href").startsWith("#") ? named(link.hash) : null);
-  // The paper's sections are followed in the paper, and what Data lists in the other views: a figure in the text is
-  // listed there too, but reading the paper stays in Publication. A key figure under the title is outside the views.
+  const title = $("#paper-title");
+  const frames = $$(".q-frame");
+  const targetOf = (link) => (link.getAttribute("href").startsWith("#") ? placeOf(link.hash) : null);
+  // The paper's sections are followed in the paper, and what Data lists in Data: a figure in the text is listed there
+  // too, but reading the paper stays in Publication. A key figure under the title of a dataset is outside both.
   const items = $$(".q-toc__link, .q-toc__item").map((link) => ({ link, target: targetOf(link) })).filter(({ target }) => target)
-    .map((item) => ({ ...item, view: item.target.closest(".q-frame")?.id ?? config.landing }))
+    .map((item) => ({ ...item, view: item.target.closest(".q-frame")?.id ?? "data" }))
     .filter(({ link, view: at }) => link.matches(".q-toc__link") === (at === "preprint"));
   const order = [...items].sort((a, b) => (a.target.compareDocumentPosition(b.target) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
   const setOpen = (open) => {
@@ -211,23 +237,45 @@ document.addEventListener("click", (event) => {
     const edge = $(".q-toc__group", list).offsetHeight;
     if (at.height && (at.top < box.top + edge || at.bottom > box.bottom - edge)) list.scrollTop += at.top - box.top - box.height / 2;
   };
+  /** The group being read, Publication or Data, also as `data-view` on <html>. */
+  const setView = (id) => {
+    if (root.dataset.view === id) return;
+    root.dataset.view = id;
+    for (const link of $$(".q-toc__group a", toc)) {
+      const on = link.hash === `#${id}`;
+      link.toggleAttribute("data-current", on);
+      if (on) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  };
   const spy = () => {
-    root.toggleAttribute("data-deep", scrollY > 0 && ($("#paper-title")?.checkVisibility() ? $("#paper-title").getBoundingClientRect().bottom < 0 : scrollY > 400));
+    root.toggleAttribute("data-deep", scrollY > 0 && pageHeading.getBoundingClientRect().bottom < 0);
+    // The top bar names the paper while its title is off the screen.
+    const { top, bottom } = title.getBoundingClientRect();
+    root.toggleAttribute("data-heading", bottom > $(".q-nav").offsetHeight && top < innerHeight);
     if (gliding || (placed >= 0 && Math.abs(scrollY - placed) < 8)) return;
     placed = -1;
+    // What is being read starts above a line at 30% of the screen. Over the last stretch of the page, where the
+    // sections left cannot rise to it, the line moves down to meet them.
+    const max = root.scrollHeight - innerHeight;
+    const stretch = Math.min(max, innerHeight * 0.7);
+    const limit = innerHeight * (0.3 + 0.7 * (stretch > 0 ? Math.max(0, 1 - (max - scrollY) / stretch) : 0));
+    const passed = (target) => target.getBoundingClientRect().top <= limit;
+    const frame = frames.findLast(passed) ?? frames[0];
+    setView(frame.id);
     // The rows of a list of tables are too short to follow: one is marked only when it is chosen.
-    const here = order.filter((item) => item.view === view && !item.target.matches(".q-row"));
-    const limit = innerHeight * 0.3;
-    const atEnd = innerHeight + scrollY >= document.body.scrollHeight - 4 && scrollY > 0;
-    const passed = here.filter(({ target }) => target.getBoundingClientRect().top <= limit);
-    setCurrent((atEnd ? here.at(-1) : passed.at(-1) ?? here[0]) ?? null);
+    const here = order.filter((item) => item.view === frame.id && !item.target.matches(".q-row"));
+    setCurrent(here.findLast(({ target }) => passed(target)) ?? here[0] ?? null);
   };
   // On a click the line goes straight to its target in the time the page takes, past the sections between.
   glideListeners.push((target, ms) => {
     gliding = ms !== undefined;
     if (gliding) {
       aimed = items.find((one) => one.target === target) ?? null;
-      if (aimed) setCurrent(aimed, ms);
+      if (aimed) {
+        setView(aimed.view);
+        setCurrent(aimed, ms);
+      }
       return;
     }
     // A short last section cannot reach the top, so what was chosen stays marked until the reader scrolls.
@@ -252,17 +300,16 @@ document.addEventListener("click", (event) => {
     }
   });
   for (const group of $$("details", toc)) group.addEventListener("toggle", drawLine);
-  addEventListener("scroll", () => requestAnimationFrame(spy), { passive: true });
-  viewListeners.push(() => { placed = -1; requestAnimationFrame(spy); });
+  for (const type of ["scroll", "resize"]) addEventListener(type, () => requestAnimationFrame(spy), { passive: true });
+  spy();
 
   // The same sections, figures and tables are the marks of the page's scrollbar.
-  const linked = [...new Map($$(".q-toc__row > a", list).map((link) => [targetOf(link), link.textContent]))]
-    .map(([target, name]) => ({ name, target })).filter(({ target }) => target && !target.matches(".q-frame"));
-  const measure = pageScrollbar(() => {
+  const linked = [...new Map($$(".q-toc__group a, .q-toc__row > a", list).map((link) => [targetOf(link), link.textContent]))]
+    .map(([target, name]) => ({ name, target })).filter(({ target }) => target);
+  pageScrollbar(() => {
     const above = Number.parseFloat(getComputedStyle(root).scrollPaddingTop);
     return linked.filter(({ target }) => target.checkVisibility()).map(({ name, target }) => ({ name, top: scrollY + target.getBoundingClientRect().top - above })).sort((a, b) => a.top - b.top);
   });
-  viewListeners.push(() => measure());
 }
 for (const box of $$(".q-scroll, .q-preview__scroll")) boxScrollbars(box);
 
@@ -464,14 +511,6 @@ for (const preview of $$(".q-preview")) {
   });
 }
 
-// The bar names the dataset only once its own heading is out of view.
-{
-  const heading = $(".q-over h1");
-  if (heading) {
-    new IntersectionObserver(([entry]) => root.toggleAttribute("data-heading", entry.isIntersecting)).observe(heading);
-  }
-}
-
 // ---------- Graphs ----------
 
 const texts = new Map();
@@ -583,17 +622,35 @@ async function startGraph(section, graph) {
   }
 }
 
-{
-  // Each graph carries its own copy of the libraries, so start one only as it comes near the screen.
-  const byId = new Map(config.graphs.map((graph) => [graph.id, graph]));
-  const near = new IntersectionObserver((entries) => {
-    for (const { isIntersecting, target } of entries) {
-      if (!isIntersecting) continue;
-      near.unobserve(target);
-      startGraph(target, byId.get(target.dataset.graph));
-    }
-  }, { rootMargin: "800px 0px" });
-  for (const section of $$(".q-graph")) near.observe(section);
+// Each graph carries its own copy of the libraries, so one starts only as it comes near the screen, or as a link leads
+// to it. Those that a glide passes on its way elsewhere are looked at again where it stops.
+const graphs = new Map(config.graphs.map((graph) => [graph.id, graph]));
+const idle = new Set($$(".q-graph"));
+let near = null;
+
+function start(section) {
+  if (!idle.delete(section)) return;
+  near?.unobserve(section);
+  startGraph(section, graphs.get(section.dataset.graph));
 }
 
-route({ focus: false });
+/** Starts the figure that `target` is, or that heads it. */
+function startAt(target) {
+  const figure = target.matches(".q-graph") ? target : target.matches(".q-vis, .q-hero") ? $(".q-graph", target) : null;
+  if (figure) start(figure);
+}
+
+if ("IntersectionObserver" in window) {
+  let gliding = false;
+  near = new IntersectionObserver((entries) => {
+    if (!gliding) for (const { isIntersecting, target } of entries) if (isIntersecting) start(target);
+  }, { rootMargin: "800px 0px" });
+  glideListeners.push((_, ms) => {
+    gliding = Boolean(ms);
+    if (!gliding) for (const section of idle) { near.unobserve(section); near.observe(section); }
+  });
+  for (const section of idle) near.observe(section);
+} else for (const section of [...idle]) start(section);
+addEventListener("beforeprint", () => { for (const section of [...idle]) start(section); });
+
+openAddress();

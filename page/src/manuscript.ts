@@ -8,8 +8,8 @@ import type { TocEntry } from "./toc.js";
 export type ManuscriptParts = {
   /** A live graph, by file stem, or undefined when the crate has none of that name. */
   graph(name: string, figure: { number: number; caption: string }): { markup: Markup; title: string } | undefined;
-  /** A static image copied into the site, by crate path. */
-  image(path: string): string | undefined;
+  /** A static image copied into the site, by crate path: where it is, and its element. */
+  image(path: string, alt: string): { path: string; markup: Markup } | undefined;
 };
 
 /** `order`: the sections to show first (quod:layout). Figures keep the numbers of the text as written. */
@@ -50,8 +50,8 @@ export function renderManuscript(doc: Manuscript, parts: ManuscriptParts, order?
       return made.markup;
     }
     contents.push({ kind: "figure", id: `fig-${number}`, label: `Figure ${number}${alt ? `. ${alt}` : ""}` });
-    const src = parts.image(image!);
-    return html`<figure class="q-pre__fig" id="fig-${number}">${src ? html`<a class="q-pre__img" href="${src}" target="_blank" rel="noopener" title="Open the full figure"><img src="${src}" alt="${alt || `Figure ${number}`}" loading="lazy" decoding="async"></a>` : null}
+    const file = parts.image(image!, alt || `Figure ${number}`);
+    return html`<figure class="q-pre__fig" id="fig-${number}">${file ? html`<a class="q-pre__img" href="${file.path}" target="_blank" rel="noopener" title="Open the full figure">${file.markup}</a>` : null}
 <figcaption><strong>Figure ${number}</strong> ${alt}</figcaption></figure>`;
   };
 

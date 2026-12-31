@@ -82,7 +82,7 @@ conforms to has its own entity in `@graph`:
 | `quod:attribution` | Footer citation |
 | `quod:curationNotes` | Array of strings: the audit trail |
 | `quod:fullData` | Optional: `[{name, contentSize (bytes), sha256, url, license}]`, and `encodingFormat`, `tableName`, `schema` and `rowCount` for an external table (section 2.2) |
-| `quod:layout` | Optional: which view the page opens on, the order of sections and figures, and a key figure (section 2.3) |
+| `quod:layout` | Optional: what the page starts with, the order of sections and figures, and a key figure (section 2.3) |
 | `hasPart` | References to `manuscript.md` or `preprint.json` if present, every `data/` file and every graph (graphs in display order), with at least one of these; `PROMPT.md` if present SHOULD be listed |
 
 **Manuscript** (`manuscript.md`): `@type` `File` with `MediaObject` or `ScholarlyArticle`,
@@ -174,16 +174,18 @@ without `quod:layout` nothing changes.
 
 | Property | Value |
 | --- | --- |
-| `focus` | The view the page opens on: `"manuscript"`, `"figures"` or `"data"`. Default: `"manuscript"` if there is paper text, else `"figures"` if there are graphs, else `"data"` |
+| `focus` | What the page starts with: `"manuscript"`, `"figures"` or `"data"`. Default: `"manuscript"` if there is paper text, else `"figures"` if there are graphs, else `"data"` |
 | `sections` | Top-level sections of the paper, in the order to show them |
-| `figures` | Graph IDs (`<id>` of `graphs/<id>.js`), in the order to list them in the figures view |
+| `figures` | Graph IDs (`<id>` of `graphs/<id>.js`), in the order to list them |
 | `heroFigure` | The ID of one graph to show live directly below the title and headline finding |
 
 Layout only arranges. It MUST NOT hide anything, and it does not change any file, anchor, `llms.txt` or Croissant.
 There are no other properties: colours, fonts and other styling belong to the viewer, and validators MUST reject them.
 
-- **`focus`** is a preference. A link to a place on the page (`#…`) wins over it, and a view with nothing to show is
-  replaced by the default. The figures view lists the graphs that `manuscript.md` does not place in its text.
+- **`focus`** is a preference. A link to a place on the page (`#…`) wins over it, and a choice with nothing to show is
+  replaced by the default; `figures` needs a graph that `manuscript.md` does not place in its text. A viewer that shows
+  the Quod as one page puts the paper first and then the data, or for `figures` and `data` the data, headed by the
+  figures, and then the paper.
 - **`sections`** names each section by its slug or by its exact heading. In `manuscript.md` the slug is that of
   section 3.2 (`results` for the anchor `s-results`) and the top-level headings are those of the highest level used;
   in `preprint.json` it is the `id` of an entry of `sections`. A slug is tried first, then the first equal heading.
@@ -198,10 +200,10 @@ There are no other properties: colours, fonts and other styling belong to the vi
     `sections` MUST be empty or absent.
 - **`figures`** and **`heroFigure`** MUST name graphs of the Quod. Graphs that are not listed follow, in `hasPart`
   order.
-- **`heroFigure`** runs in the same locked iframe as any graph (section 4.1). It appears in the paper view or,
-  without paper text, in the view the page opens on. If the page opens on the figures view, it is also the first
-  figure there, before `figures`. A viewer SHOULD NOT run it twice in one view: where the text places it, the
-  caption and a link to it are enough.
+- **`heroFigure`** runs in the same locked iframe as any graph (section 4.1). If the page starts with the figures or
+  the data, and has paper text, it is instead the first of the figures there, before `figures`. A viewer SHOULD NOT run
+  a graph twice on one page: where the text places a graph that is shown elsewhere, the caption and a link to it are
+  enough.
 
 `focus`, `sections`, `figures` and `heroFigure` are checked by the JSON Schema for type, repeats and empty names; a
 validator MUST also check that the names exist.

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
 import { loadCrate } from "../src/core/crate.js";
 import { validateCrate } from "../src/core/validate.js";
-import { follow, sidebar } from "./nav.js";
+import { follow, landed, outline, sidebar } from "./nav.js";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const cli = join(repo, "dist/cli/index.js");
@@ -123,6 +123,58 @@ test("a build that skips the check ignores what it cannot use", () => {
   assert.ok(!html.includes('class="q-hero') && !html.includes('style="color'));
 });
 
+const FOCUS_DATA = { focus: "data", heroFigure: "scores", figures: ["both"] };
+const parts = (html: string) => all(html, /<section class="q-frame [^"]*" id="([^"]+)"/g);
+const graphIds = (html: string) => all(html, /<article class="q-graph[^"]*" id="([^"]+)"/g);
+const toc = (html: string) => all(html, /<p class="q-toc__group" id="q-toc-([^"]+)"/g);
+const inData = (html: string) => all(html.slice(html.indexOf('id="data"')), /<section class="q-data__sec[^"]*" id="([^"]+)"/g);
+/** Where the Figures list of the sidebar leads, in its order. */
+const figureLinks = (html: string) => all(/<a class="q-toc__item" href="[^"]*">Figures<\/a>[\s\S]*?<\/ul>/.exec(html)![0], /<li><div class="q-toc__row"><a class="q-toc__item" href="#([^"]+)"/g);
+
+test("the paper comes first, then Data, unless the focus is the data or figures outside the text", () => {
+  for (const [name, layout, order] of [
+    ["o-none", undefined, ["preprint", "data"]], ["o-paper", { focus: "manuscript" }, ["preprint", "data"]],
+    ["o-data", { focus: "data" }, ["data", "preprint"]], ["o-figures", { focus: "figures" }, ["data", "preprint"]],
+  ] as const) {
+    const html = page(name, PAPER, layout);
+    assert.deepEqual(parts(html), order, name);
+    assert.deepEqual(toc(html), order.map((id) => (id === "preprint" ? "publication" : "data")), `${name}: the sidebar has the same order`);
+    assert.match(html, new RegExp(`q-nav__brand" href="#${order[0]}"`));
+  }
+  assert.deepEqual(parts(page("o-in-text", MARKDOWN, { focus: "figures" })), ["preprint", "data"], "its one figure is in the text");
+  assert.deepEqual(parts(page("o-in-text-data", MARKDOWN, { focus: "data" })), ["data", "preprint"]);
+  const dataset = page("o-dataset", PAPER, { focus: "data" }, ["manuscript.md"]);
+  assert.deepEqual([parts(dataset), toc(dataset)], [["data"], ["data"]]);
+});
+
+test("every figure is on the page once, and the sidebar lists them all, each where it is", () => {
+  const cases = [
+    // The figures of the text and the key figure are above Data, which lists only the others.
+    ["f-none", PAPER, undefined, ["g-counts", "g-scores", "g-both"], ["g-counts", "g-scores", "g-both"], ["g-scores", "g-both"]],
+    ["f-hero", PAPER, { heroFigure: "scores" }, ["g-scores", "g-counts", "g-both"], ["g-scores", "g-counts", "g-both"], ["g-both"]],
+    ["f-order", PAPER, { figures: ["both"] }, ["g-counts", "g-both", "g-scores"], ["g-both", "g-counts", "g-scores"], ["g-both", "g-scores"]],
+    ["f-in-text", MARKDOWN, undefined, ["g-fig1"], ["g-fig1", "fig-2"], []],
+    ["f-hero-in-text", MARKDOWN, { heroFigure: "fig1" }, ["g-fig1"], ["g-fig1", "fig-2"], []],
+    // With Data first they are all there: the key figure, then in the order of the layout.
+    ["f-data", PAPER, FOCUS_DATA, ["g-scores", "g-both", "g-counts"], ["g-scores", "g-both", "g-counts"], ["g-scores", "g-both", "g-counts"]],
+    ["f-data-in-text", MARKDOWN, { focus: "data" }, ["g-fig1"], ["g-fig1", "fig-2"], ["g-fig1"]],
+  ] as const;
+  for (const [name, source, layout, onPage, links, listedInData] of cases) {
+    const html = page(name, source, layout);
+    assert.deepEqual(graphIds(html), onPage, name);
+    assert.deepEqual(figureLinks(html), links, `${name}: the sidebar`);
+    for (const id of links) assert.equal(html.split(`id="${id}"`).length, 2, `${name}: one #${id}`);
+    assert.equal(html.includes('id="visualise"'), listedInData.length > 0, `${name}: no empty Figures heading`);
+    if (listedInData.length) assert.deepEqual(listed(html), listedInData, name);
+    const rest = ["data-tables", "data-files", "data-citation", "data-ai"];
+    assert.deepEqual(inData(html), listedInData.length ? ["visualise", ...rest] : rest, name);
+  }
+  // Where the text has a figure that is shown above, it keeps the caption and leads there.
+  const html = page("f-data-pointer", PAPER, FOCUS_DATA);
+  assert.match(html, /<figure class="q-pre__fig q-figref"><figcaption><strong>Figure 1\. [^<]*<\/strong> The counts\. <a href="#g-counts">Shown above, in Data ↑<\/a>/);
+  assert.match(html, /id="g-counts"[\s\S]*?<p class="q-graph__number q-label">Figure 1<\/p>/);
+});
+
 // ---------- Browser ----------
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
@@ -155,7 +207,7 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
   before(async () => {
     page("hero", MARKDOWN, { sections: ["results"], heroFigure: "fig1" });
     page("all", PREPRINT, { focus: "figures", sections: ["results-synteny", "Abstract"], figures: ["shared-alleles"], heroFigure: "synteny-dotplots" });
-    page("focus-data", PAPER, { focus: "data", heroFigure: "scores", figures: ["both"] });
+    page("focus-data", PAPER, FOCUS_DATA);
     page("focus-figures", PAPER, { focus: "figures", heroFigure: "scores", figures: ["both"] });
     page("dataset", PAPER, { focus: "figures", heroFigure: "scores", figures: ["both"] }, ["manuscript.md"]);
     page("dataset-data", PAPER, { focus: "data", heroFigure: "scores" }, ["manuscript.md"]);
@@ -183,8 +235,7 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
     await tab.goto(`${origin}/${path}`, { waitUntil: "load" }); // a test waits for the graphs it needs
     return { context, tab, problems };
   }
-  const view = (tab: Page) => tab.evaluate(() => document.documentElement.dataset.view);
-  const graphs = (tab: Page) => tab.evaluate(() => [...document.querySelectorAll<HTMLElement>(".q-graph")].filter((graph) => graph.offsetParent).map(({ id }) => id));
+  const graphs = async (tab: Page) => (await outline(tab)).graphs;
 
   for (const colorScheme of ["dark", "light"] as const) {
     for (const [device, viewport] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]] as const) {
@@ -193,7 +244,7 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
         const hero = tab.locator("#hero");
         await hero.scrollIntoViewIfNeeded();
         await hero.locator('[data-state="ready"]').waitFor();
-        assert.deepEqual(await graphs(tab), ["hero"], "the text points to it instead of running it again");
+        assert.deepEqual(await graphs(tab), ["g-fig1"], "the text points to it instead of running it again");
         const iframe = hero.locator("iframe");
         assert.equal(await iframe.getAttribute("sandbox"), "allow-scripts");
         assert.match((await iframe.getAttribute("srcdoc"))!, /content="default-src 'none';[^"]*connect-src 'none'"/);
@@ -215,7 +266,7 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
     }
   }
 
-  test("a real paper with every property: both themes, desktop and phone, in both views", async () => {
+  test("a real paper with every property: both themes, desktop and phone, in both parts", async () => {
     const cases = (["dark", "light"] as const).flatMap((colorScheme) => [{ width: 1440, height: 900 }, { width: 390, height: 844 }].map((viewport) => ({ colorScheme, viewport })));
     for (const options of cases) {
       const { context, tab, problems } = await open("all/", options);
@@ -225,11 +276,15 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
         assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
         assert.deepEqual([...new Set(await tab.locator("iframe").evaluateAll((frames) => frames.map((frame) => frame.getAttribute("sandbox"))))], ["allow-scripts"]);
       };
-      assert.deepEqual(await graphs(tab), ["g-synteny-dotplots", "g-shared-alleles", "g-absence-tests"]);
+      assert.deepEqual(await outline(tab), { parts: ["data", "preprint"], graphs: ["g-synteny-dotplots", "g-shared-alleles", "g-absence-tests"] });
+      assert.equal(await tab.evaluate(() => scrollY), 0);
       await sound("#g-synteny-dotplots");
+      await follow(tab, "#g-absence-tests");
+      await landed(tab, "#g-absence-tests");
+      await sound("#g-absence-tests");
       await follow(tab, "#preprint");
-      await sound("#hero");
-      assert.deepEqual(await graphs(tab), ["hero"]);
+      await landed(tab, "#preprint");
+      assert.equal(await tab.locator("#preprint .q-graph").count(), 0);
       assert.deepEqual((await tab.locator("h2.q-pre__h").evaluateAll((nodes) => nodes.map(({ id }) => id))).slice(0, 3), ["s-results-synteny", "s-abstract", "s-introduction"]);
       assert.deepEqual(problems, []);
       await context.close();
@@ -237,13 +292,12 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
   });
 
   test("the key figure resets and exports, and the text links up to it", async () => {
-    const { context, tab, problems } = await open("hero/#g-fig1");
-    assert.equal(await view(tab), "preprint");
-    const pointer = tab.locator("figure#g-fig1");
+    const { context, tab, problems } = await open("hero/");
+    const pointer = tab.locator(".q-figref");
     assert.match((await pointer.textContent())!, /Figure 1\. Entropy along the motif Entropy of each position/);
-    await pointer.locator("a").click();
+    await pointer.locator("a").press("Enter"); // a click may go to the graph iframe that was there a frame ago
     await tab.locator('#hero [data-state="ready"]').waitFor();
-    assert.ok(await tab.locator("#hero").evaluate((node) => node.getBoundingClientRect().top < innerHeight / 2));
+    await landed(tab, "#g-fig1");
     for (const [action, extension] of [["export", "png"], ["svg", "svg"]]) {
       const [file] = await Promise.all([tab.waitForEvent("download"), tab.locator(`#hero [data-action="${action}"]`).click()]);
       assert.equal(file.suggestedFilename(), `motif-entropy-fig1.${extension}`);
@@ -255,45 +309,72 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
     await context.close();
   });
 
-  test("focus chooses the first view, and a link wins over it", async () => {
-    for (const [path, expected] of [
-      ["focus-data/", "data"], ["focus-data/#preprint", "preprint"], ["focus-data/#s-results", "preprint"], ["focus-data/#g-both", "visualise"],
-      ["focus-data/#nothing-here", "data"], ["focus-figures/", "visualise"], ["focus-figures/#data", "data"], ["focus-figures/#t-genes", "data"],
-      ["fallback/", "preprint"], ["fallback-data/", "data"], ["plain/", "preprint"], ["dataset/", "visualise"], ["dataset-data/", "data"],
+  test("the page opens at its top, whatever comes first, and a link wins over that", async () => {
+    for (const [path, order, place] of [
+      ["focus-data/", ["data", "preprint"], null], ["focus-data/#preprint", ["data", "preprint"], "#preprint"], ["focus-data/#s-results", ["data", "preprint"], "#s-results"],
+      ["focus-data/#g-both", ["data", "preprint"], "#g-both"], ["focus-data/#hero", ["data", "preprint"], "#hero"], ["focus-data/#nothing-here", ["data", "preprint"], null],
+      ["focus-figures/", ["data", "preprint"], null], ["focus-figures/#visualise", ["data", "preprint"], "#visualise"], ["focus-figures/#t-genes", ["data", "preprint"], "#t-genes"],
+      ["fallback/", ["preprint", "data"], null], ["fallback/#visualise", ["preprint", "data"], "#g-fig1"], ["plain/", ["preprint", "data"], null], ["plain/#data", ["preprint", "data"], "#data"],
+      ["fallback-data/", ["overview", "data"], null], ["dataset/", ["overview", "data"], null], ["dataset/#data", ["overview", "data"], "#data"], ["dataset-data/#hero", ["overview", "hero", "data"], "#hero"],
     ] as const) {
       const { context, tab, problems } = await open(path);
-      assert.equal(await view(tab), expected, path);
+      const { parts: found, graphs: ids } = await outline(tab);
+      assert.deepEqual(found.filter((id) => order.some((part) => part === id)), order, path);
+      assert.equal(new Set(ids).size, ids.length, path);
+      if (place) await landed(tab, place);
+      else assert.equal(await tab.evaluate(() => scrollY), 0, path);
       assert.deepEqual(problems, [], path);
       await context.close();
     }
-    const { context, tab } = await open("focus-data/");
-    await follow(tab, "#visualise");
-    await tab.waitForFunction(() => document.documentElement.dataset.view === "visualise");
-    await tab.goBack();
-    await tab.waitForFunction(() => document.documentElement.dataset.view === "data");
-    await context.close();
   });
 
-  test("the key figure leads the figures view it opens on, and is not run twice in any view", async () => {
-    for (const [path, expected] of [
-      ["focus-figures/", ["g-scores", "g-both"]], ["focus-figures/#preprint", ["hero", "g-counts"]],
-      ["focus-data/", []], ["focus-data/#visualise", ["g-both", "g-scores"]],
-      ["dataset/", ["g-scores", "g-both", "g-counts"]], ["dataset/#data", []], ["one-figure/", ["g-scores"]],
-      ["dataset-data/", ["hero"]], ["dataset-data/#visualise", ["g-counts", "g-scores", "g-both"]],
-    ] as [string, string[]][]) {
-      const { context, tab } = await open(path);
-      assert.deepEqual(await graphs(tab), expected, path);
+  test("with Data first the reader scrolls from the figures through the tables to the paper", async () => {
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      const { context, tab, problems } = await open("focus-data/", { viewport });
+      assert.equal(await tab.locator("h1, h2").first().textContent(), "Data");
+      const marks = await tab.evaluate(async () => {
+        const seen: string[] = [];
+        for (;;) {
+          for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
+          const mark = `${document.querySelector(".q-toc__group a[data-current]")!.textContent} ${document.querySelector<HTMLAnchorElement>('.q-toc [aria-current="true"]')!.hash}`;
+          if (seen.at(-1) !== mark) seen.push(mark);
+          if (innerHeight + scrollY >= document.documentElement.scrollHeight - 1) return seen;
+          scrollBy(0, 60);
+        }
+      });
+      assert.equal(new Set(marks).size, marks.length, "no mark comes back");
+      const wanted = ["Data #visualise", "Data #g-scores", "Data #g-both", "Data #g-counts", "Data #data-tables", "Data #data-files", "Publication #s-abstract", "Publication #s-results"];
+      assert.deepEqual(marks.filter((mark) => wanted.includes(mark)), wanted);
+      // Every figure of the sidebar, and the one the text names, leads to the figure itself, which runs once.
+      for (const id of ["g-counts", "g-both", "g-scores"]) {
+        await follow(tab, `#${id}`);
+        await landed(tab, `#${id}`);
+        await tab.locator(`#${id} [data-state="ready"]`).waitFor();
+      }
+      // By key: just after the page jumps, Chromium may still send a click to the graph iframe that was there.
+      await tab.locator(".q-figref a").press("Enter");
+      await landed(tab, "#g-counts");
+      assert.equal(await tab.locator("iframe").count(), 3);
+      assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      assert.deepEqual(problems, []);
       await context.close();
     }
-    // The band is outside the views when there is no paper; links to its graph still lead to it.
-    const { context, tab, problems } = await open("dataset/#data");
-    await tab.evaluate(() => { location.hash = "#g-scores"; });
-    await tab.locator('#g-scores [data-state="ready"]').waitFor();
-    assert.equal(await view(tab), "visualise");
-    const tops = await tab.evaluate(() => [".q-finding", ".q-hero", "#visualise"].map((selector) => document.querySelector(selector)!.getBoundingClientRect().top));
-    assert.deepEqual(tops, [...tops].sort((a, b) => a - b));
-    assert.deepEqual(problems, []);
-    await context.close();
+  });
+
+  test("without a paper the key figure is under the headline finding, and Data has the others", async () => {
+    for (const [path, expected] of [
+      ["dataset/", ["g-scores", "g-both", "g-counts"]], ["one-figure/", ["g-scores"]], ["dataset-data/", ["g-scores", "g-counts", "g-both"]],
+    ] as const) {
+      const { context, tab, problems } = await open(path);
+      assert.deepEqual(await graphs(tab), expected, path);
+      const tops = await tab.evaluate(() => [".q-finding", ".q-hero", "#data", "#data-tables"].map((selector) => document.querySelector(selector)!.getBoundingClientRect().top));
+      assert.deepEqual(tops, [...tops].sort((a, b) => a - b));
+      await follow(tab, "#g-scores");
+      await landed(tab, "#g-scores");
+      await tab.locator('#hero [data-state="ready"]').waitFor();
+      assert.deepEqual(problems, []);
+      await context.close();
+    }
   });
 
   test("the sidebar follows the layout, and a Quod without a paper has no Publication group", async () => {
@@ -301,23 +382,25 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
     for (const options of cases) {
       const data = ["Figures", "Data tables", "Machine-readable files", "Citation", "Discuss with AI"];
       const { context, tab, problems } = await open("focus-figures/", options);
-      assert.deepEqual(await sidebar(tab), { Publication: ["Abstract", "Introduction", "Results", "Data availability", "Footnotes"], Data: data });
+      const groups = await sidebar(tab);
+      assert.deepEqual(groups, { Data: data, Publication: ["Abstract", "Introduction", "Results", "Data availability", "Footnotes"] });
+      assert.deepEqual(Object.keys(groups), ["Data", "Publication"], "in the order of the page");
       const figures = tab.locator(".q-toc__item[href='#visualise']").locator("xpath=ancestor::li[1]/ul//a");
-      assert.deepEqual(await figures.evaluateAll((links) => links.map((link) => link.getAttribute("href"))), ["#g-counts", "#g-scores", "#g-both"], "every figure, those in the text first");
+      assert.deepEqual(await figures.evaluateAll((links) => links.map((link) => link.getAttribute("href"))), ["#g-scores", "#g-both", "#g-counts"]);
       assert.equal(await tab.locator('.q-toc__fig[href="#g-counts"]').count(), 1, "a figure in the text is in Publication too");
-      await follow(tab, "#g-counts");
-      await tab.waitForFunction(() => document.documentElement.dataset.view === "preprint");
-      await follow(tab, "#g-both");
-      await tab.waitForFunction(() => document.documentElement.dataset.view === "visualise");
-      assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      for (const href of ["#g-counts", "#s-results", "#g-both", "#preprint", "#data"]) {
+        await follow(tab, href);
+        await landed(tab, href);
+        assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, href);
+      }
       assert.deepEqual(problems, []);
       await context.close();
 
       const other = await open("dataset/", options);
       assert.deepEqual(await sidebar(other.tab), { Data: data });
-      for (const [href, expected] of [["#data", "data"], ["#g-scores", "visualise"], ["#t-genes", "data"], ["#visualise", "visualise"]] as const) {
+      for (const href of ["#data", "#g-scores", "#t-genes", "#visualise"]) {
         await follow(other.tab, href);
-        await other.tab.waitForFunction((id) => document.documentElement.dataset.view === id, expected);
+        await landed(other.tab, href);
         assert.equal(await other.tab.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, href);
       }
       assert.deepEqual(other.problems, []);
@@ -325,10 +408,10 @@ describe("in the browser", { timeout: 180000, concurrency: 3 }, () => {
     }
   });
 
-  test("without JavaScript every figure is still named once and nothing is hidden", async () => {
+  test("without JavaScript every figure is still there once and nothing is hidden", async () => {
     const { context, tab } = await open("hero/", { javaScriptEnabled: false });
-    assert.ok(!(await tab.locator("#hero").isVisible()));
-    assert.ok(await tab.locator("figure#g-fig1").isVisible());
+    assert.ok(await tab.locator("#hero #g-fig1").isVisible());
+    assert.ok(await tab.locator(".q-figref a").isVisible());
     await context.close();
     const other = await open("dataset/", { javaScriptEnabled: false });
     assert.ok(await other.tab.locator("#g-scores").isVisible());
